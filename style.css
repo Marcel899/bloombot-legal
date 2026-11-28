@@ -5978,3 +5978,8 @@ a.gacc:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 .czg .cz-find,.ofg .of-find{position:relative}
 .czg .sugs,.ofg .sugs{z-index:60;max-height:340px;overflow-y:auto;overscroll-behavior:contain}
 .czg .sugs.up,.ofg .sugs.up{top:auto;bottom:calc(100% + 6px)}
+/* Continue with Roblox (login dialog) */
+.lg-rbx{background:#e8eaee;color:#111318}
+.lg-rbx img{width:20px;height:20px}
+.lg-rbx:hover{filter:brightness(1.06)}
+.lg-rbx.busy{opacity:.7;cursor:wait}
