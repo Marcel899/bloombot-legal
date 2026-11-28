@@ -400,20 +400,37 @@
 
   /* ── posting ─────────────────────────────────────────────── */
   const MIN = 7, MAX = 200;
+  /* What's wrong with the ad right now (null = ready to post). */
+  function problem(t) {
+    if (t.length > MAX) return ["bad", (t.length - MAX) + " character" + (t.length - MAX === 1 ? "" : "s") + " too long. Keep it to 200."];
+    if (MONEY.test(t) || PRICE.test(t)) return ["bad", "No selling for Robux, money, gift cards, Nitro or crypto. Trade units for units."];
+    if (/https?:\/\/|www\.|discord\.gg/i.test(t)) return ["bad", "Links aren't allowed in trade ads."];
+    if (!t.length) return ["", ""];
+    if (t.length < MIN) return ["", "A little more: at least " + MIN + " characters."];
+    return null;
+  }
   function counter() {
-    const n = $("adtext").value.trim().length;
+    const t = $("adtext").value.trim(), n = t.length, p = problem(t);
     $("adcount").textContent = `${n}/${MAX}`;
-    $("adcount").classList.toggle("bad", n > MAX || (n > 0 && n < MIN));
-    $("postbtn").disabled = busy;
-    $("postbtn").classList.toggle("ready", n >= MIN && n <= MAX);
+    $("adcount").classList.toggle("bad", n > MAX);
+    $("postbtn").disabled = busy || !!p;
+    $("postbtn").classList.toggle("ready", !p);
+    const h = $("adhint");
+    h.className = "cz-hint" + (p ? (p[0] ? " " + p[0] : "") : " ok");
+    h.textContent = p ? p[1] : "Looks good. Post it to every Bloombot server.";
     preview();
   }
+  /* The preview is the real list row, so you see exactly what others will see. */
+  let myRb = "";
   function preview() {
     const t = $("adtext").value.trim();
     $("adempty").hidden = !!t;
     $("adprevbody").hidden = !t;
-    if (t) $("adprevbody").replaceChildren(adText(t));
-    else $("adprevbody").replaceChildren();
+    if (!t) { $("adprevbody").replaceChildren(); return; }
+    const r = row({ id: "preview", discord_id: me, discord_name: $("mename").textContent, discord_avatar: $("meav").src, roblox_name: myRb, content: t, created_at: new Date().toISOString() });
+    r.classList.add("preview");
+    const v = r.querySelector(".tr-view"); if (v) v.remove();
+    $("adprevbody").replaceChildren(r);
   }
   function status(kind, text) {
     const s = $("poststatus");
@@ -448,7 +465,7 @@
     counter();
   }
   /* Picked units as tiles: picture, name, amount stepper, bulk toggle. */
-  const EMPTY = { have: "Search a unit below to add it.", want: "Leave empty to ask for offers." };
+  const EMPTY = { have: "Search below to add the units you give.", want: "Leave empty to ask for offers." };
   function drawChips() {
     for (const [key, box, worth] of [["have", "hchips", "hworth"], ["want", "wchips", "wworth"]]) {
       const list = pick[key];
@@ -458,6 +475,7 @@
       if (!list.length) { $(box).replaceChildren(el("p", "cz-none", EMPTY[key])); continue; }
       $(box).replaceChildren(...list.map(r => {
         const c = el("div", "pchip" + (r.bulk ? " bulk" : "") + (r.fresh ? " fresh" : ""));
+        c.style.setProperty("--rc", rcol(r.item));
         r.fresh = false;
         c.title = r.item.est > 0 ? r.item.name + " \u00b7 " + BB.fmt(r.item.est) + " each" : r.item.name;
         const x = el("button", "px", "\u00d7");
@@ -509,7 +527,8 @@
   const adsForLevel = lv => lv >= 10 ? 3 : lv >= 5 ? 2 : 1;
   async function loadLimit() {
     try {
-      const { data: p } = await BB.sb.from("profiles").select("level, xp").eq("discord_id", me).maybeSingle();
+      const { data: p } = await BB.sb.from("profiles").select("level, xp, roblox_name, roblox_verified").eq("discord_id", me).maybeSingle();
+      if (p && p.roblox_name) { myRb = p.roblox_name; if (p.roblox_verified) verified.set(String(me), true); preview(); }
       const lv = p ? Number(p.level) || (p.xp != null ? BB.levelFromXp(p.xp).level : 1) : 1;
       maxAds = adsForLevel(lv);
     } catch (_) { maxAds = 1; }
@@ -603,14 +622,7 @@
     if (e) e.preventDefault();
     const content = $("adtext").value.trim();
     if (busy) return;
-    if (content.length < MIN || content.length > MAX) {
-      status("bad", content.length < MIN ? "Your ad is too short. Add a unit or write a bit more." : "Your ad is too long (200 characters max).");
-      return;
-    }
-    if (MONEY.test(content) || PRICE.test(content)) {
-      status("bad", "Trade ads can't sell or buy units for Robux, real money, gift cards, Nitro or crypto. Only trade units for other units.");
-      return;
-    }
+    if (problem(content)) { counter(); $("adhint").classList.add("shake"); setTimeout(() => $("adhint").classList.remove("shake"), 400); return; }
     if (!BB.sb || !BB.session) { status("bad", "You're logged out. Log in again and retry."); return; }
     if (!BB.requireDiscord()) { status("bad", "Connect Discord to post trade ads."); return; }
     busy = true;
@@ -713,7 +725,7 @@
     reset();
   };
   /* matches need the value list (to read ads) and your wishlist */
-  if (BB.offerLoad) BB.offerLoad().then(() => { if (ads.length) render(); }).catch(() => {});
+  if (BB.offerLoad) BB.offerLoad().then(() => { if (ads.length) render(); preview(); }).catch(() => {});
   document.addEventListener("bb:favs", () => { if (ads.length) render(); });
   $("adsort").onchange = reset;
   $("more").onclick = () => { shown += PAGE; render(); };

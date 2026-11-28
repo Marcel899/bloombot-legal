@@ -655,31 +655,32 @@ trades_body = hero("trading", "Trade ads", "Every live Bloombot trade ad, from e
 <p class="err" id="loginerr" hidden></p>
 </section>
 <section id="board" hidden>
-<form class="panel post cz" id="postform">
-<div class="cz-head"><img id="meav" alt=""><div class="cz-who"><strong>New trade ad</strong><span>as <b id="mename"></b> · shows in every Bloombot server</span></div><span class="cz-slots" id="slots" title="You can have 3 live trade ads at once"><i></i><i></i><i></i><b>0/3 live</b></span></div>
+<form class="panel post cz czg" id="postform">
+<div class="cz-head"><img id="meav" alt=""><div class="cz-who"><strong>New Trade Ad</strong><span>as <b id="mename"></b> · shows in every Bloombot server</span></div><span class="cz-slots" id="slots" title="You can have 3 live trade ads at once"><i></i><i></i><i></i><b>0/3 live</b></span></div>
 <div class="cz-grid" id="post">
 <section class="cz-side give" aria-label="You give">
-<div class="cz-band"><span class="cz-dot"></span><strong>You give</strong><em id="hworth"></em></div>
+<div class="cz-band"><strong>You Give</strong><em id="hworth"></em></div>
 <div class="cz-units" id="hchips"></div>
-<div class="picker cz-find"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM16 16l5 5"/></svg><input id="hq" type="search" autocomplete="off" placeholder="Add a unit…" aria-label="Add a unit you give"><div class="sugs" id="hsug" hidden></div></div>
+<div class="picker cz-find"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM16 16l5 5"/></svg><input id="hq" type="search" autocomplete="off" placeholder="Search a unit to give…" aria-label="Add a unit you give"><div class="sugs" id="hsug" hidden></div></div>
 <div class="cz-extras"><button class="tagb" type="button" data-tag="have-small" data-group="have-add"><img src="img/tiny_add.png" alt="">Small add</button><button class="tagb" type="button" data-tag="have-add" data-group="have-add"><img src="img/add.png" alt="">Add</button><button class="tagb" type="button" data-tag="have-big" data-group="have-add"><img src="img/big_add.png" alt="">Big add</button></div>
 </section>
-<div class="cz-swap" aria-hidden="true"><img src="img/trading.png" alt=""></div>
+<div class="cz-swap" aria-hidden="true"><img src="img/swap.png" alt=""></div>
 <section class="cz-side get" aria-label="You want">
-<div class="cz-band"><span class="cz-dot"></span><strong>You want</strong><em id="wworth"></em></div>
+<div class="cz-band"><strong>You Want</strong><em id="wworth"></em></div>
 <div class="cz-units" id="wchips"></div>
-<div class="picker cz-find"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM16 16l5 5"/></svg><input id="wq" type="search" autocomplete="off" placeholder="Add a unit…" aria-label="Add a unit you want"><div class="sugs" id="wsug" hidden></div></div>
+<div class="picker cz-find"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM16 16l5 5"/></svg><input id="wq" type="search" autocomplete="off" placeholder="Search a unit you want…" aria-label="Add a unit you want"><div class="sugs" id="wsug" hidden></div></div>
 <div class="cz-extras"><button class="tagb" type="button" data-tag="want-offers" data-group="want-kind"><img src="img/offer.png" alt="">Offers</button><button class="tagb" type="button" data-tag="want-any" data-group="want-kind"><img src="img/any.png" alt="">Any</button><button class="tagb" type="button" data-tag="want-add"><img src="img/add.png" alt="">Add</button><button class="tagb" type="button" data-tag="want-overpay"><img src="img/win.png" alt="">Overpay</button></div>
 </section>
 </div>
 <div class="cz-out">
-<div class="cz-out-top"><strong>Your ad</strong><button class="cz-edit" id="adedit" type="button" aria-expanded="false">Edit text</button><span id="adcount" class="count">0/200</span></div>
-<div class="cz-prev" id="adprev"><div id="adprevbody"></div><p class="cz-empty" id="adempty">Add units above, or <button type="button" id="adwrite">write it yourself</button>.</p></div>
+<div class="cz-out-top"><strong>Preview</strong><span class="cz-sub">how it shows in All trades</span><button class="cz-edit" id="adedit" type="button" aria-expanded="false">Edit text</button><span id="adcount" class="count">0/200</span></div>
+<div class="cz-prev" id="adprev"><div id="adprevbody"></div><p class="cz-empty" id="adempty">Pick units above, or <button type="button" id="adwrite">write it yourself</button>.</p></div>
 <textarea id="adtext" rows="2" maxlength="220" placeholder="e.g. tesla + 2x peashooter for beehive" aria-label="Your trade ad" hidden></textarea>
+<p class="cz-hint" id="adhint" aria-live="polite"></p>
 </div>
 <div class="cz-foot">
-<p class="cz-rules">7 to 200 characters · no links · no selling for Robux or money · 1 ad per 5 min · needs <code>/link</code></p>
-<div class="post-actions"><button class="brick dark sm" id="adclear" type="button">Clear</button><button class="brick green" id="postbtn" type="submit"><img src="img/plus.png" alt="">Post trade ad</button></div>
+<ul class="cz-rules" aria-label="Rules"><li>7–200 characters</li><li>No links</li><li>No Robux or money</li><li>1 ad per 5 min</li><li>Needs <code>/link</code></li></ul>
+<div class="post-actions"><button class="gbtn gb-gray" id="adclear" type="button">Clear</button><button class="gbtn gb-green cz-postb" id="postbtn" type="submit" disabled><img src="img/plus.png" alt="">Post Trade Ad</button></div>
 </div>
 <p class="post-status" id="poststatus" hidden></p>
 </form>
