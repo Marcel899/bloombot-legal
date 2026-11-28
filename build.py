@@ -333,9 +333,9 @@ def _nice_date(d):
     return f"{d.day} {d.strftime('%B %Y')}"
 
 
-def news_card(p, big=False):
+def news_card(p, big=False, covers=True):
     e = _html.escape
-    cover = (f'<img class="nw-cover" src="{e(p["image"])}" alt="" loading="lazy" decoding="async">' if p["image"] else "")
+    cover = (f'<img class="nw-cover" src="{e(p["image"])}" alt="" loading="lazy" decoding="async">' if p["image"] and covers else "")
     return (f'<a class="tile nw-card{" big" if big else ""}{" has-cover" if cover else ""}" href="{p["url"]}" data-tag="{e(p["tag"].lower())}">'
             f'{cover}<span class="nw-band weld g-{p["color"]}"><img src="img/{p["icon"]}.png" alt="">{_tag(p)}</span>'
             f'<span class="nw-cb"><span class="nw-when"><time datetime="{p["date"].isoformat()}">{_nice_date(p["date"])}</time><span aria-hidden="true">·</span><span>{p["mins"]} min read</span></span>'
@@ -398,7 +398,8 @@ FEATURES = [
     ("bullseye", "Strategies", "Loadouts and map guides from the community. Share your own.", "strategies.html", "purple"),
     ("medal_gold", "Levels & perks", "Earn XP for trading and helping out. Unlock ranks and banners.", "levels.html", "red"),
 ]
-tiles = "".join(f'<a class="tile tlink" href="{u}"><div class="weld g-{c}"><img src="img/{i}.png" alt=""><h3>{h.replace("&", "&amp;")}</h3></div><p>{p}</p><span class="more">Open &rarr;</span></a>' for i, h, p, u, c in FEATURES)
+TILE_GO = '<svg class="tgo" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>'
+tiles = "".join(f'<a class="tile tlink" href="{u}"><div class="weld g-{c}"><img src="img/{i}.png" alt=""><h3>{h.replace("&", "&amp;")}</h3>{TILE_GO}</div><p>{p}</p></a>' for i, h, p, u, c in FEATURES)
 
 
 def dc_msg(body, time="Today at 17:13"):
@@ -454,11 +455,12 @@ def xmas_card():
 """
 
 
-home_news = ('<section class="hnews"><div class="sec-head"><h2>Latest news</h2><a href="news.html">All news &rarr;</a></div><div class="nw-grid">' + "".join(news_card(p) for p in POSTS[:3]) + "</div></section>\n") if POSTS else ""
+home_news = ('<section class="hnews"><div class="sec-head"><h2>Latest news</h2><a href="news.html">All news &rarr;</a></div><div class="nw-grid">' + "".join(news_card(p, covers=False) for p in POSTS[:3]) + "</div></section>\n") if POSTS else ""
 home = f"""<section class="hero big">
 <div class="wrap hero-in">
 <h1 class="hero-mark"><img class="hero-flower" src="img/flower.png" alt=""><img class="hero-logo" src="img/logo.webp" alt="Bloombot, the Garden Tower Defense trading bot"></h1>
 <p class="sub">The free trading bot for Roblox Garden Tower Defense.<br class="br-wide"> Trade ads, live values and trade checks in every server.</p>
+<button type="button" class="hsearch" id="hsearch" aria-label="Search units, values and pages (Ctrl+K)"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Zm5.4-2.1L21 21"/></svg><span>Search any unit<span class="hs-eg">, like Grim Gardener</span></span><kbd>Ctrl K</kbd></button>
 <div class="ctas">
 <a class="brick discord big-cta" href="{INVITE}">{DISCORD_SVG}Add to Discord</a>
 <a class="brick purple big-cta" href="trades.html"><img src="img/trading.png" alt="">Browse trade ads</a>

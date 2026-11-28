@@ -32,6 +32,10 @@
     return r;
   }
 
+  /* Hero search: opens the site search (same as Ctrl+K) */
+  const hs = $("hsearch");
+  if (hs) hs.onclick = () => (BB.search ? BB.search() : $("qs") && $("qs").click());
+
   /* Discord demo tabs */
   const HINTS = {
     post: "Your ad goes to every server running Bloombot, not just one.",
@@ -90,9 +94,11 @@
       count($("st-ads"), data.ads);
       count($("st-values"), data.values);
       count($("st-strats"), data.strategies);
+      let shown = 0;
       for (const k of ["servers", "users"]) {
-        if (data[k] > 0) { count($("st-" + k), data[k]); $("st-" + k).parentElement.hidden = false; }
+        if (data[k] > 0) { count($("st-" + k), data[k]); $("st-" + k).parentElement.hidden = false; shown++; }
       }
+      $("stats").classList.toggle("full", shown === 2);   // phones then keep one row: servers, users, live ads
       $("stats").classList.add("ready");
     });
     try {

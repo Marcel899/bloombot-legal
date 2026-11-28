@@ -79,7 +79,7 @@ h1,h2,h3{font-family:"Nunito",system-ui,sans-serif;font-weight:800;letter-spacin
 
 /* hero */
 .hero{position:relative;overflow:hidden;isolation:isolate;text-align:center;padding:130px 0 104px}
-.hero::before{content:"";position:absolute;inset:-30px -30px 0;z-index:-2;background:url(img/garden.jpg) center 35%/cover;filter:blur(8px) saturate(1.1);-webkit-mask:linear-gradient(180deg,#000 45%,rgba(0,0,0,.6) 70%,transparent 100%);mask:linear-gradient(180deg,#000 45%,rgba(0,0,0,.6) 70%,transparent 100%)}
+.hero::before{content:"";position:absolute;inset:-30px -30px 0;z-index:-2;background:url(img/garden-blur.jpg) center 35%/cover;filter:blur(8px) saturate(1.1);-webkit-mask:linear-gradient(180deg,#000 45%,rgba(0,0,0,.6) 70%,transparent 100%);mask:linear-gradient(180deg,#000 45%,rgba(0,0,0,.6) 70%,transparent 100%)}
 .hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(12,16,36,.45) 0%,rgba(12,16,36,.3) 45%,rgba(19,21,27,.35) 75%,rgba(19,21,27,0) 100%)}
 .hero.big{padding:180px 0 150px}
 .hero-mark{margin:0;font-size:inherit;display:flex;align-items:center;justify-content:center;gap:clamp(12px,2.5vw,26px)}
@@ -5563,4 +5563,42 @@ body:has(dialog[open]) .xm-hero *,body:has(dialog[open]) .xm-hero *::before,body
 @media (max-width:640px){
   .pcard>.p-top{grid-template-columns:minmax(0,1fr);align-items:start;gap:10px}
   .pcard .p-who{padding:0}
+}
+
+/* ── Home v4 (2026-11-28): hero search, lighter tiles, even news cards, compact phone stats/steps ── */
+.hsearch{display:flex;align-items:center;gap:12px;width:100%;max-width:520px;height:54px;margin:24px auto 0;padding:0 10px 0 18px;border-radius:16px;border:2px solid rgba(255,255,255,.16);background:rgba(12,14,20,.74);color:#c7cfdd;font:700 1.02rem Nunito,system-ui,sans-serif;text-align:left;cursor:text;box-shadow:0 10px 26px -14px rgba(0,0,0,.8);transition:border-color .15s,background-color .15s}
+.hsearch:hover{border-color:rgba(255,255,255,.32);background:rgba(12,14,20,.86)}
+.hsearch:focus{outline:none}
+.hsearch:focus-visible{outline:3px solid #14aeea;outline-offset:3px}
+.hsearch svg{width:21px;height:21px;flex:none;color:#8dbbff}
+.hsearch>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hsearch kbd{flex:none;font:700 .74rem ui-monospace,Consolas,monospace;padding:4px 8px;border-radius:7px;background:#14171d;border:1px solid #333948;color:var(--muted)}
+.hero.big .hsearch+.ctas{margin-top:16px}
+[data-theme=light] .hsearch{background:rgba(255,255,255,.9);border-color:rgba(255,255,255,.95);color:#4a5568;box-shadow:0 10px 24px -12px rgba(10,30,60,.45)}
+[data-theme=light] .hsearch:hover{border-color:#8dbbff;background:#fff}
+[data-theme=light] .hsearch svg{color:#1a63d0}
+[data-theme=light] .hsearch kbd{background:#eef2f7;border-color:#d5dce6;color:#5b6576}
+@media (hover:none),(max-width:700px){.hsearch kbd{display:none}}
+@media (max-width:700px){
+  .hsearch{height:50px;margin-top:20px;font-size:.98rem}
+  .hsearch .hs-eg{display:none}
+  .hero.big .hsearch+.ctas{margin-top:12px}
+  /* phones: one row of three stats */
+  .hstats.full span:nth-child(n+4){display:none}
+}
+/* feature tiles: the whole tile is the link, so an arrow in the banner replaces "Open" */
+.tiles.six .tile .weld{padding-right:10px}
+.tiles.six .tgo{width:20px;height:20px;flex:none;margin-left:auto;opacity:.85;filter:drop-shadow(0 1px 0 rgba(0,0,0,.3));transition:transform .15s,opacity .15s}
+.tiles.six .tlink:hover .tgo,.tiles.six .tlink:focus-visible .tgo{transform:translateX(3px);opacity:1}
+.tiles.six .tile p{margin:10px 4px 2px}
+@media (max-width:560px){.tiles.six .tgo{display:none}}
+/* home news: no covers, so the three cards line up */
+.hnews .nw-card{height:100%;box-sizing:border-box}
+/* How it works: tighter on phones */
+@media (max-width:700px){
+  .how .steps{gap:8px}
+  .how .step{padding:12px 14px;gap:12px}
+  .how .step img{width:34px;height:34px}
+  .how .step h3{font-size:1rem;margin:0 0 2px}
+  .how .step p{font-size:.9rem;line-height:1.45}
 }
