@@ -229,8 +229,9 @@
     const tm = el("time", "tr-time", when(a.created_at));
     tm.dateTime = a.created_at || "";
     tm.title = new Date(a.created_at).toLocaleString();
-    const go = el("button", "brick green sm tr-view", "View");
+    const go = el("button", "brick green sm tr-view");
     go.type = "button";
+    go.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 5C6.5 5 2.7 9.3 1.4 11.1a1.5 1.5 0 0 0 0 1.8C2.7 14.7 6.5 19 12 19s9.3-4.3 10.6-6.1a1.5 1.5 0 0 0 0-1.8C21.3 9.3 17.5 5 12 5Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-2.2a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z"/></svg><span>View</span>';
     go.setAttribute("aria-label", "View " + (a.discord_name || "this") + "'s trade ad");
     go.onclick = () => view(a);
     side.append(tm, go);
@@ -315,8 +316,10 @@
     $("tnone").textContent = mine ? "You have no live trade ads. Post one above!" : ads.length ? "No trade ad matches that." : "No trade ads right now.";
     $("count").textContent = list.length + " live";
     $("count").title = list.length + " live trade ad" + (list.length === 1 ? "" : "s");
-    const filtered = !!v || mine || wants || sort !== "new";
-    document.querySelector(".tb-dot").hidden = !filtered;
+    const nf = [!!v, mine, wants, sort !== "new"].filter(Boolean).length;
+    const dot = document.querySelector(".tb-dot");
+    dot.hidden = !nf;
+    dot.textContent = nf || "";
     slots();
   }
 

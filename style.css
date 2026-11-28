@@ -5710,3 +5710,30 @@ body:has(dialog[open]) .xm-hero *,body:has(dialog[open]) .xm-hero *::before,body
 [data-theme=light] .tr-av{border-color:rgba(40,30,10,.45)}
 [data-theme=light] .tb-head h2{text-shadow:none}
 @media (prefers-reduced-motion:reduce){.ut,.trow{transition:none}.tr-units:hover .ut{transform:none}}
+
+/* v2 buttons: chunky game buttons with a pressed-down edge, no glow (many rows) */
+.tb-btn,.tr-view{--edge:#0c0e12;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 16px;border-width:2px;border-color:var(--bd);border-radius:10px;overflow:visible;
+  box-shadow:0 4px 0 var(--edge),0 6px 8px -4px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.32),inset 0 -2px 0 rgba(0,0,0,.18);
+  transform:translateY(-2px);transition:transform .08s,box-shadow .08s,filter .15s;line-height:1}
+.tb-btn::before,.tr-view::before{border-radius:8px;opacity:.3}
+.tb-btn:hover,.tr-view:hover{filter:brightness(1.1);transform:translateY(-3px);box-shadow:0 5px 0 var(--edge),0 8px 10px -4px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.32),inset 0 -2px 0 rgba(0,0,0,.18)}
+.tb-btn:active,.tr-view:active{transform:translateY(2px);box-shadow:0 0 0 var(--edge),inset 0 2px 4px rgba(0,0,0,.3);transition-duration:.03s}
+.tb-btn:focus-visible,.tr-view:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+.tb-btn svg,.tr-view svg{width:18px;height:18px;flex:none;filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+.tb-btn span,.tr-view span{text-shadow:0 1px 0 rgba(0,0,0,.4)}
+#trefresh{--edge:#151821}
+.tb-filter{--edge:#0d5a7a}
+.tb-filter.on{--bg:#0f8fc2;transform:translateY(1px);box-shadow:0 1px 0 var(--edge),inset 0 2px 5px rgba(0,0,0,.28)}
+.tr-view{--edge:#145c14;padding:0 16px;font-size:.95rem;min-width:88px}
+.tb-dot{display:grid;place-items:center;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#f5c542;color:#3b2a00;border:2px solid #0c0e12;font:900 .72rem "Nunito",sans-serif;text-shadow:none;box-sizing:border-box;width:auto}
+.tb-dot[hidden]{display:none}
+.tb-btn.spin{filter:saturate(.8)}
+.tb-acts{gap:10px;padding-bottom:2px}
+[data-theme=light] #trefresh{--edge:#1b1f27}
+@media (max-width:560px){
+  .tb-btn{width:40px;padding:0}
+  .tr-view{height:34px;min-width:0;padding:0 12px;font-size:.9rem;gap:5px}
+  .tr-view svg{width:16px;height:16px}
+}
+@media (max-width:380px){.tr-view svg{display:none}}
+@media (prefers-reduced-motion:reduce){.tb-btn,.tr-view{transition:none}}
