@@ -5711,29 +5711,75 @@ body:has(dialog[open]) .xm-hero *,body:has(dialog[open]) .xm-hero *::before,body
 [data-theme=light] .tb-head h2{text-shadow:none}
 @media (prefers-reduced-motion:reduce){.ut,.trow{transition:none}.tr-units:hover .ut{transform:none}}
 
-/* v2 buttons: chunky game buttons with a pressed-down edge, no glow (many rows) */
-.tb-btn,.tr-view{--edge:#0c0e12;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 16px;border-width:2px;border-color:var(--bd);border-radius:10px;overflow:visible;
-  box-shadow:0 4px 0 var(--edge),0 6px 8px -4px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.32),inset 0 -2px 0 rgba(0,0,0,.18);
-  transform:translateY(-2px);transition:transform .08s,box-shadow .08s,filter .15s;line-height:1}
-.tb-btn::before,.tr-view::before{border-radius:8px;opacity:.3}
-.tb-btn:hover,.tr-view:hover{filter:brightness(1.1);transform:translateY(-3px);box-shadow:0 5px 0 var(--edge),0 8px 10px -4px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.32),inset 0 -2px 0 rgba(0,0,0,.18)}
-.tb-btn:active,.tr-view:active{transform:translateY(2px);box-shadow:0 0 0 var(--edge),inset 0 2px 4px rgba(0,0,0,.3);transition-duration:.03s}
-.tb-btn:focus-visible,.tr-view:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
-.tb-btn svg,.tr-view svg{width:18px;height:18px;flex:none;filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))}
-.tb-btn span,.tr-view span{text-shadow:0 1px 0 rgba(0,0,0,.4)}
-#trefresh{--edge:#151821}
-.tb-filter{--edge:#0d5a7a}
-.tb-filter.on{--bg:#0f8fc2;transform:translateY(1px);box-shadow:0 1px 0 var(--edge),inset 0 2px 5px rgba(0,0,0,.28)}
-.tr-view{--edge:#145c14;padding:0 16px;font-size:.95rem;min-width:88px}
-.tb-dot{display:grid;place-items:center;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#f5c542;color:#3b2a00;border:2px solid #0c0e12;font:900 .72rem "Nunito",sans-serif;text-shadow:none;box-sizing:border-box;width:auto}
+/* v3 buttons: flat game buttons (navy / blue / green / purple / red), double border like in-game */
+.gbtn{--c:#2b3b5c;--in:rgba(130,160,220,.4);position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 18px;box-sizing:border-box;border:2px solid #0c0e12;border-radius:4px;background:var(--c);box-shadow:inset 0 0 0 2px var(--in),inset 0 -4px 0 rgba(0,0,0,.16);color:#fff;font:900 .95rem "Nunito",sans-serif;line-height:1;text-decoration:none;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;text-shadow:-1px -1px 0 rgba(0,0,0,.7),1px -1px 0 rgba(0,0,0,.7),-1px 1px 0 rgba(0,0,0,.7),1px 1px 0 rgba(0,0,0,.7);transition:filter .12s}
+.gbtn:hover{filter:brightness(1.12)}
+.gbtn:active{filter:brightness(.92);transform:translateY(1px);box-shadow:inset 0 0 0 2px var(--in),inset 0 3px 0 rgba(0,0,0,.2)}
+.gbtn:disabled{opacity:.6;cursor:progress}
+.gbtn:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.gbtn svg{width:18px;height:18px;flex:none;filter:drop-shadow(0 1px 0 rgba(0,0,0,.6))}
+.gb-blue{--c:#3a9fc6;--in:rgba(175,228,248,.55)}
+.gb-green{--c:#4bb52a;--in:rgba(190,255,150,.5)}
+.gb-purple{--c:#8d1fd6;--in:rgba(222,150,255,.6)}
+.gb-red{--c:#cf3a3a;--in:rgba(255,170,170,.5)}
+.gb-gray{--c:#7a7c80;--in:rgba(230,230,230,.45)}
+.tb-filter.on{--c:#2a86ab;box-shadow:inset 0 0 0 2px var(--in),inset 0 3px 0 rgba(0,0,0,.25)}
+.tb-acts{gap:8px}
+.tr-view{min-width:84px}
+.tb-dot{display:grid;place-items:center;top:-8px;right:-8px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:#f5c542;color:#3b2a00;border:2px solid #0c0e12;font:900 .72rem "Nunito",sans-serif;text-shadow:none}
 .tb-dot[hidden]{display:none}
-.tb-btn.spin{filter:saturate(.8)}
-.tb-acts{gap:10px;padding-bottom:2px}
-[data-theme=light] #trefresh{--edge:#1b1f27}
-@media (max-width:560px){
-  .tb-btn{width:40px;padding:0}
-  .tr-view{height:34px;min-width:0;padding:0 12px;font-size:.9rem;gap:5px}
-  .tr-view svg{width:16px;height:16px}
+[data-theme=light] .gbtn{border-color:#2a2418}
+
+/* offer view, like the in-game "<name>'s Offer" panel */
+.tview{position:relative;display:flex;flex-direction:column;width:100%;max-width:780px;max-height:calc(100vh - 32px);overflow:auto;padding:0;background:var(--card);border:3px solid #0c0e12;border-radius:10px;box-shadow:0 20px 50px -20px rgba(0,0,0,.8)}
+.tv-head{position:sticky;top:0;z-index:2;isolation:isolate;display:flex;align-items:center;gap:10px;padding:9px 10px 9px 14px;background:linear-gradient(180deg,#2a3142,#222836);border-bottom:3px solid #0c0e12}
+.tv-head::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/weld.png) 0 0/45px 45px repeat;filter:grayscale(100%);opacity:.18;pointer-events:none}
+.tv-head h2{display:flex;align-items:center;gap:8px;min-width:0;margin:0;padding:0;font-size:1.1rem;line-height:1.2;text-shadow:0 2px 0 rgba(0,0,0,.35);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tv-head h2::before,.tv-head h2::after{display:none}
+.tv-head .tr-vf{width:22px;height:22px;flex:none}
+.tv-acts{display:flex;gap:8px;margin-left:auto;flex:none}
+.tv-sides{display:grid;grid-template-columns:1fr 1fr;border-bottom:2px solid rgba(0,0,0,.4)}
+.tv-side{position:relative;isolation:isolate;padding:10px 14px 14px;min-width:0}
+.tv-side::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/weld-light.png) 0 0/45px 45px;opacity:.06;pointer-events:none}
+.tv-side+.tv-side{border-left:2px solid rgba(0,0,0,.4);background:rgba(255,255,255,.02)}
+.tv-side h3{margin:0 0 8px;font-size:1rem;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tv-tiles{display:flex;flex-wrap:wrap;gap:8px}
+.tv-none{margin:0;color:var(--muted);font-weight:800;font-size:.92rem}
+.ut.big{width:96px;height:96px;border-width:3px;place-items:start center}
+.ut.big img{width:68px;height:68px;margin-top:5px}
+.ut.big.word img{width:58px;height:58px;margin-top:8px}
+.ut.big b{font-size:.95rem;top:3px;right:5px}
+.ut-n{position:absolute;left:2px;right:2px;bottom:4px;z-index:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font:900 .74rem "Nunito",sans-serif;color:#fff;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000}
+.tv-more{display:flex;flex-direction:column;gap:12px;padding:12px 14px 14px}
+.tv-more .tc-match{margin:0}
+.tv-text h3{margin:0 0 4px;color:var(--muted);font-size:.75rem;font-weight:900;text-transform:uppercase;letter-spacing:.04em}
+.tv-text .tc-text{margin:0;font-size:.95rem}
+.tv-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding-top:12px;border-top:2px solid rgba(0,0,0,.3)}
+.tv-foot .tr-who{flex:none}
+.tv-accs{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 260px;min-width:0}
+.tv-accs .acc{flex:1 1 140px;min-width:0}
+.tv-msg{margin-left:auto}
+.tv-back{z-index:120}
+[data-theme=light] .tview{border-color:#2a2418}
+[data-theme=light] .tv-head{background:linear-gradient(180deg,#efe7d0,#e6dcc0);border-bottom-color:var(--line-2)}
+[data-theme=light] .tv-head::before{opacity:.14}
+[data-theme=light] .tv-head h2{text-shadow:none}
+[data-theme=light] .tv-sides,[data-theme=light] .tv-side+.tv-side,[data-theme=light] .tv-foot{border-color:var(--line)}
+[data-theme=light] .tv-side::before{background-image:url(img/weld.png);opacity:.04}
+[data-theme=light] .tv-side+.tv-side{background:#f3eddc}
+@media (max-width:620px){
+  .tv-back{padding:10px}
+  .tview{max-height:calc(100vh - 20px)}
+  .tv-head{flex-wrap:wrap;padding:8px 10px}
+  .tv-head h2{flex:1 1 100%;font-size:1rem}
+  .tv-acts{margin-left:0;width:100%}
+  .tv-acts .gbtn{flex:1}
+  .tv-sides{grid-template-columns:1fr}
+  .tv-side+.tv-side{border-left:0;border-top:2px solid rgba(0,0,0,.4)}
+  .ut.big{width:80px;height:80px}
+  .ut.big img{width:54px;height:54px;margin-top:4px}
+  .ut.big.word img{width:46px;height:46px;margin-top:6px}
+  .ut-n{font-size:.68rem}
+  .tv-msg{margin-left:0;width:100%}
 }
-@media (max-width:380px){.tr-view svg{display:none}}
-@media (prefers-reduced-motion:reduce){.tb-btn,.tr-view{transition:none}}
+@media (max-width:560px){.gbtn.tr-view{height:32px;min-width:0;padding:0 13px;font-size:.9rem}.tb-btn.gbtn{width:38px;padding:0}}

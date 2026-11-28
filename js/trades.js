@@ -61,90 +61,6 @@
     return a;
   }
 
-  function card(a) {
-    const own = a.discord_id === me;
-    const c = el("article", "tcard" + (own ? " own" : ""));
-    const head = el("div", "tc-head");
-    const av = el("img", "tc-av");
-    av.alt = "";
-    av.src = BB.safeUrl(a.discord_avatar) || "img/flower.png";
-    av.onerror = () => { av.src = "img/flower.png"; };
-    const who = el("div", "tc-who");
-    who.append(el("strong", null, BB.plain(a.discord_name || "") || "Trader"),
-      el("span", null, BB.ago(a.created_at) + (a.expires_at && left(a.expires_at) ? " · " + left(a.expires_at) : "")));
-    const prof = el("a", "tc-prof");
-    prof.href = "profile.html?id=" + encodeURIComponent(a.discord_id);
-    prof.title = "See " + (a.discord_name || "this trader") + "'s profile";
-    prof.append(av, who);
-    head.append(prof);
-    if (own) {
-      const del = el("button", "del-btn", "Delete");
-      del.type = "button";
-      del.title = "Delete this trade ad";
-      del.onclick = async () => {
-        del.disabled = true;
-        if (await BB.deleteMine("trade_ad", a.id)) { ads = ads.filter(x => x.id !== a.id); if (closeView) closeView(); render(); }
-        else del.disabled = false;
-      };
-      const bump = el("button", "bump-btn", "Bump");
-      bump.type = "button";
-      bump.title = "Move this ad to the bottom of every trade channel";
-      bump.onclick = async () => {
-        bump.disabled = true;
-        if (await BB.bumpMine(a.id)) { if (closeView) closeView(); await load(); return; }
-        bump.disabled = false;
-      };
-      head.append(el("span", "tag", "Yours"), bump, del);
-    }
-    const hit = a.discord_id === me ? [] : wanted(a);
-    if (hit.length) {
-      c.classList.add("match");
-      const m = el("span", "tc-match", "★ Has " + hit.slice(0, 2).join(", ") + (hit.length > 2 ? " +" + (hit.length - 2) : "") + " from your wishlist");
-      c.append(head, m, adText(a.content));
-    } else c.append(head, adText(a.content));
-    const img = BB.safeUrl(a.image_url);
-    if (img) {
-      const i = el("img", "tc-img");
-      i.alt = "Trade ad picture";
-      i.loading = "lazy";
-      i.src = img;
-      i.onerror = () => i.remove();
-      c.append(i);
-    }
-    const users = el("div", "tc-users");
-    const did = /^\d{5,25}$/.test(String(a.discord_id || "")) ? String(a.discord_id) : null;
-    users.append(account("discord", a.discord_name || (did ? "User " + did.slice(-4) : "Unknown"), did ? "https://discord.com/users/" + did : null));
-    const r = BB.safeUrl(a.roblox_url);
-    if (a.roblox_name || r) users.append(account("roblox", a.roblox_name || "Profile", r));
-    else users.append(account("roblox", "Not linked", null));
-    if (did && !own) {
-      /* The quickest way to reach them: a full-width row under their accounts. */
-      const m = el("a", "acc bloombot tc-msg");
-      m.href = "messages.html?to=" + encodeURIComponent(did);
-      m.title = "Message " + (a.discord_name || "this trader") + " on Bloombot";
-      const i = el("img", "acc-ic"); i.src = "img/envelope.png"; i.alt = "";
-      const t = el("span", "tc-msg-t");
-      t.append(el("strong", null, "Message"), el("span", null, " on Bloombot"));
-      m.append(i, t);
-      users.append(m);
-      /* Make an offer: their side and what they're after, filled in from the ad */
-      const of = el("button", "acc tc-offer");
-      of.type = "button";
-      of.title = "Make " + (a.discord_name || "this trader") + " an offer";
-      const oi = el("img", "acc-ic"); oi.src = "img/swap.png"; oi.alt = "";
-      of.append(oi, el("span", "tc-msg-t", "Make an offer"));
-      of.onclick = async () => {
-        of.disabled = true;
-        const sides = await BB.adSides(a.content).catch(() => ({ have: [], want: [] }));
-        of.disabled = false;
-        BB.offerDialog({ to: did, name: a.discord_name, give: sides.want, get: sides.have, ad: a.id });
-      };
-      users.append(of);
-    }
-    c.append(users);
-    return c;
-  }
-
   /* ── compact list, like the in-game "All Trades" board ──
      One row per ad: who, the units they give, a swap tile, the units they want,
      then verified shield, time and View (opens the full ad). */
@@ -165,8 +81,9 @@
     return out;
   }
   const MAXT = 8;
-  function tiles(rows, text) {
-    const out = rows.slice(0, MAXT).map(r => {
+  function tiles(rows, text, big) {
+    const max = big ? 40 : MAXT;
+    const out = rows.slice(0, max).map(r => {
       const t = el("span", "ut");
       t.style.setProperty("--rc", rcol(r.item));
       t.title = (r.qty > 1 ? r.qty + "x " : "") + r.item.name;
@@ -174,14 +91,16 @@
       i.width = i.height = 48;
       t.append(i);
       if (r.qty > 1) t.append(el("b", null, "x" + r.qty));
+      if (big) { t.classList.add("big"); t.append(el("span", "ut-n", r.item.name)); }
       return t;
     });
-    if (rows.length > MAXT) out.push(el("span", "ut more", "+" + (rows.length - MAXT)));
+    if (rows.length > max) out.push(el("span", "ut more", "+" + (rows.length - max)));
     for (const g of tagsOf(text)) {
-      const t = el("span", "ut word");
+      const t = el("span", "ut word" + (big ? " big" : ""));
       t.title = g.label;
       const i = el("img"); i.src = "img/" + g.img + ".png"; i.alt = g.label; i.loading = "lazy"; i.width = i.height = 48;
       t.append(i);
+      if (big) t.append(el("span", "ut-n", g.label));
       out.push(t);
     }
     return out;
@@ -229,9 +148,9 @@
     const tm = el("time", "tr-time", when(a.created_at));
     tm.dateTime = a.created_at || "";
     tm.title = new Date(a.created_at).toLocaleString();
-    const go = el("button", "brick green sm tr-view");
+    const go = el("button", "gbtn gb-green tr-view");
     go.type = "button";
-    go.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 5C6.5 5 2.7 9.3 1.4 11.1a1.5 1.5 0 0 0 0 1.8C2.7 14.7 6.5 19 12 19s9.3-4.3 10.6-6.1a1.5 1.5 0 0 0 0-1.8C21.3 9.3 17.5 5 12 5Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-2.2a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z"/></svg><span>View</span>';
+    go.textContent = "View";
     go.setAttribute("aria-label", "View " + (a.discord_name || "this") + "'s trade ad");
     go.onclick = () => view(a);
     side.append(tm, go);
@@ -255,35 +174,130 @@
     r.append(who, side, body);
     return r;
   }
-  /* View: the full ad (text, picture, accounts, Message / Make an offer, your Bump / Delete). */
+  /* View: one ad as an offer panel, like the game: "<name>'s Offer", Go Back + action,
+     "<name> Has" / "<name> Wants" with big named tiles, then the ad text and how to reach them. */
   let closeView = null;
+  const gbtn = (cls, text, title) => {
+    const b = el("button", "gbtn " + cls, text);
+    b.type = "button";
+    if (title) b.title = title;
+    return b;
+  };
   function view(a) {
     if (closeView) closeView();
+    const own = a.discord_id === me;
+    const name = BB.plain(a.discord_name || "") || "Trader";
+    const did = /^\d{5,25}$/.test(String(a.discord_id || "")) ? String(a.discord_id) : null;
     const opener = document.activeElement;
     const back = el("div", "wm-back tv-back");
-    const box = el("div", "tview");
+    const box = el("div", "tview" + (own ? " own" : ""));
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-modal", "true");
-    box.setAttribute("aria-label", (a.discord_name || "Trader") + "'s trade ad");
-    const x = el("button", "tv-x");
-    x.type = "button";
-    x.setAttribute("aria-label", "Close");
-    x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M7 7l10 10M17 7 7 17"/></svg>';
-    box.append(x, card(a));
+    box.setAttribute("aria-labelledby", "tv-h");
+
+    /* header: title + Go Back + the main action */
+    const head = el("div", "tv-head");
+    const h = el("h2", null, name + "’s Offer");
+    h.id = "tv-h";
+    if (verified.get(String(a.discord_id))) {
+      const v = el("img", "tr-vf"); v.src = "img/shield.png"; v.alt = "Verified"; v.title = "Verified Roblox account";
+      h.append(v);
+    }
+    const acts = el("div", "tv-acts");
+    const goBack = gbtn("gb-navy", "Go Back");
+    acts.append(goBack);
+    if (own) {
+      const bump = gbtn("gb-green", "Bump", "Move this ad to the bottom of every trade channel");
+      bump.onclick = async () => { bump.disabled = true; if (await BB.bumpMine(a.id)) { close(); await load(); return; } bump.disabled = false; };
+      const del = gbtn("gb-red", "Delete", "Delete this trade ad");
+      del.onclick = async () => {
+        del.disabled = true;
+        if (await BB.deleteMine("trade_ad", a.id)) { ads = ads.filter(x => x.id !== a.id); close(); render(); }
+        else del.disabled = false;
+      };
+      acts.append(bump, del);
+    } else if (did) {
+      const of = gbtn("gb-purple", "Make Offer!", "Make " + name + " an offer");
+      of.onclick = async () => {
+        of.disabled = true;
+        const sides = await BB.adSides(a.content).catch(() => ({ have: [], want: [] }));
+        of.disabled = false;
+        close(true);
+        BB.offerDialog({ to: did, name: a.discord_name, give: sides.want, get: sides.have, ad: a.id });
+      };
+      acts.append(of);
+    }
+    head.append(h, acts);
+
+    /* the two sides */
+    const s = BB.adSidesNow ? BB.adSidesNow(a.content) : null;
+    const give = s ? tiles(s.have, s.haveText, true) : [], get = s ? tiles(s.want, s.wantText, true) : [];
+    const sides = el("div", "tv-sides");
+    const side = (label, list, empty) => {
+      const c = el("section", "tv-side");
+      const t = el("div", "tv-tiles");
+      if (list.length) t.append(...list); else t.append(el("p", "tv-none", empty));
+      c.append(el("h3", null, label), t);
+      return c;
+    };
+    if (give.length || get.length) sides.append(
+      side(name + " Has", give, "Nothing listed"),
+      side(name + " Wants", get, "Open to offers"));
+    const hit = own ? [] : wanted(a);
+
+    /* ad text, picture, who */
+    const more = el("div", "tv-more");
+    if (hit.length) more.append(el("p", "tc-match", "★ Has " + hit.slice(0, 2).join(", ") + (hit.length > 2 ? " +" + (hit.length - 2) : "") + " from your wishlist"));
+    const txt = el("div", "tv-text");
+    txt.append(el("h3", null, give.length || get.length ? "Ad text" : name + "’s ad"), adText(a.content));
+    more.append(txt);
+    const img = BB.safeUrl(a.image_url);
+    if (img) {
+      const i = el("img", "tc-img");
+      i.alt = "Trade ad picture"; i.loading = "lazy"; i.src = img; i.onerror = () => i.remove();
+      more.append(i);
+    }
+    const foot = el("div", "tv-foot");
+    const who = el("a", "tr-who");
+    who.href = "profile.html?id=" + encodeURIComponent(a.discord_id);
+    if (BB.openProfile && did) who.onclick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); close(true); BB.openProfile(did, { name: a.discord_name, avatar: a.discord_avatar }); };
+    const av = el("img", "tr-av");
+    av.alt = ""; av.src = BB.safeUrl(a.discord_avatar) || "img/flower.png";
+    av.onerror = () => { av.onerror = null; av.src = "img/flower.png"; };
+    const nm = el("span", "tr-names");
+    nm.append(el("strong", null, name), el("span", null, when(a.created_at) + (a.expires_at && left(a.expires_at) ? " · " + left(a.expires_at) : "")));
+    who.append(av, nm);
+    const accs = el("div", "tv-accs");
+    accs.append(account("discord", a.discord_name || (did ? "User " + did.slice(-4) : "Unknown"), did ? "https://discord.com/users/" + did : null));
+    const r = BB.safeUrl(a.roblox_url);
+    accs.append(account("roblox", a.roblox_name || (r ? "Profile" : "Not linked"), r));
+    foot.append(who, accs);
+    if (did && !own) {
+      const m = el("a", "gbtn gb-green tv-msg", "Message");
+      m.href = "messages.html?to=" + encodeURIComponent(did);
+      m.title = "Message " + name + " on Bloombot";
+      foot.append(m);
+    }
+    more.append(foot);
+
+    box.append(head, sides, more);
     back.append(box);
     document.body.append(back);
+    document.documentElement.classList.add("upop-lock");
     const key = e => { if (e.key === "Escape" && !document.querySelector(".wm-back:not(.tv-back)")) close(); };
-    const close = () => {
+    function close(quick) {
+      if (!back.isConnected) return;
       closeView = null;
       document.removeEventListener("keydown", key);
+      document.documentElement.classList.remove("upop-lock");
       back.remove();
-      if (opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true });
-    };
+      if (!quick && opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true });
+    }
     closeView = close;
     document.addEventListener("keydown", key);
     back.onclick = e => { if (e.target === back) close(); };
-    x.onclick = close;
-    x.focus({ preventScroll: true });
+    goBack.onclick = () => close();
+    goBack.focus({ preventScroll: true });
   }
 
   /* Units on your wishlist that an ad offers (its "have" side), cached per ad. */
