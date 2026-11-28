@@ -2,7 +2,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const { el } = BB;
-  let ads = [], me = null, maxAds = 1, timer = null, units = [], shown = 30;
+  let ads = [], me = null, maxAds = 1, timer = null, stale = false, units = [], shown = 30;
   const PAGE = 30;
 
   /* Unit names in the ad text get their icon, longest names first. */
@@ -89,12 +89,15 @@
     if (!ids.length) return;
     ids.forEach(id => verified.set(id, false));
     let changed = false;
-    for (let i = 0; i < ids.length; i += 150) {
+    const parts = [];
+    for (let i = 0; i < ids.length; i += 150) parts.push(ids.slice(i, i + 150));
+    /* All at once rather than one after another: the shields show up sooner. */
+    await Promise.all(parts.map(async part => {
       try {
-        const { data } = await BB.sb.from("profiles").select("discord_id,roblox_name,roblox_verified").in("discord_id", ids.slice(i, i + 150));
+        const { data } = await BB.sb.from("profiles").select("discord_id,roblox_name,roblox_verified").in("discord_id", part);
         for (const p of data || []) if (p.roblox_verified && p.roblox_name) { verified.set(String(p.discord_id), true); changed = true; }
       } catch (e) { /* no shield is fine */ }
-    }
+    }));
     if (changed) render();
   }
   const when = t => { const s = BB.ago(t); return s ? s[0].toUpperCase() + s.slice(1) : ""; };
@@ -687,6 +690,7 @@
     if (!session) {
       $("login").hidden = false; $("board").hidden = true;
       clearInterval(timer);
+      stale = false;
       return;
     }
     const u = BB.user(session);
@@ -708,8 +712,13 @@
     /* Without live updates, reload every minute; with them, every 2 minutes as a safety net
        (Realtime reports "connected" even before sql/live-trade-ads.sql has been run). */
     let ticks = 0;
-    timer = setInterval(() => { if (!liveOn || ++ticks % 2 === 0) load(); }, 60000);
+    /* A hidden tab skips the reload and catches up as soon as it's looked at again. */
+    stale = false;
+    timer = setInterval(() => {
+      if (!liveOn || ++ticks % 2 === 0) { if (document.hidden) stale = true; else load(); }
+    }, 60000);
   }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && stale) { stale = false; load(); } });
 
   const reset = () => { shown = PAGE; render(); };
   function filters(open) {

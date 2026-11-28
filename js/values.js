@@ -51,7 +51,9 @@
     const meta = el("div", "vmeta");
     meta.append(demandBar(it.demand));
     const spark = el("div", "spark");
-    spark.innerHTML = BB.chart(it.history, 200, 40);
+    /* The same line on every redraw (search, "Show more"), so it's drawn once per unit. */
+    if (it._spark === undefined) it._spark = BB.chart(it.history, 200, 40);
+    spark.innerHTML = it._spark;
     c.append(top, val, meta, spark);
     return c;
   }

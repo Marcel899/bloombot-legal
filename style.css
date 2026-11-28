@@ -2880,7 +2880,7 @@ main.dash,main.gwa{min-width:0;width:100%;max-width:1148px;box-sizing:border-box
 
 @keyframes lvspin{to{transform:rotate(360deg)}}
 @keyframes lvbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
-@keyframes lvshine{0%{left:-45%}60%,100%{left:110%}}
+@keyframes lvshine{0%{transform:translateX(0)}60%,100%{transform:translateX(387.5%)}}
 @keyframes lvpulse{0%,100%{transform:scale(.85);opacity:.85}50%{transform:scale(1.12);opacity:1}}
 @keyframes lvflare{to{transform:rotate(405deg)}}
 @keyframes lvmote{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:.9}100%{transform:translateY(-44px) scale(1);opacity:0}}

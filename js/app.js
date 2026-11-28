@@ -462,17 +462,32 @@
 
   /* ── values (cached for 10 minutes) ──────────────────────── */
   const VKEY = "bb-values-v1";
+  /* Several scripts on one page ask for the list at once (search, popup, the
+     page itself): they share one download, and each still gets its own copy. */
+  let vMem = null, vLoading = null;
   BB.loadValues = async () => {
+    if (vMem && Date.now() - vMem.t < 6e5) return prep(JSON.parse(vMem.s));
     try {
-      const c = JSON.parse(localStorage.getItem(VKEY) || "null");
-      if (c && Date.now() - c.t < 6e5 && c.d.length) return prep(c.d);
+      const raw = localStorage.getItem(VKEY);
+      const c = JSON.parse(raw || "null");
+      if (c && Date.now() - c.t < 6e5 && c.d.length) {
+        vMem = { t: c.t, s: JSON.stringify(c.d) };
+        return prep(c.d);
+      }
     } catch (e) { /* ignore */ }
-    const { data, error } = await BB.sb.from("item_values")
-      .select("name,category,value,value_text,demand,status,rarity,icon_url,image_url,change_30d,history,updated_at")
-      .order("value", { ascending: false }).limit(3000);
-    if (error) throw error;
-    try { localStorage.setItem(VKEY, JSON.stringify({ t: Date.now(), d: data })); } catch (e) { /* full or blocked */ }
-    return prep(data || []);
+    if (!vLoading) {
+      vLoading = (async () => {
+        const { data, error } = await BB.sb.from("item_values")
+          .select("name,category,value,value_text,demand,status,rarity,icon_url,image_url,change_30d,history,updated_at")
+          .order("value", { ascending: false }).limit(3000);
+        if (error) throw error;
+        const s = JSON.stringify(data || []);
+        try { localStorage.setItem(VKEY, '{"t":' + Date.now() + ',"d":' + s + "}"); } catch (e) { /* full or blocked */ }
+        if ((data || []).length) vMem = { t: Date.now(), s };
+        return s;
+      })().finally(() => { vLoading = null; });
+    }
+    return prep(JSON.parse(await vLoading));
   };
   /* Same rule as the bot: a price that sat untouched 60+ days and then jumped
      is the list catching up, not a move this month. */
@@ -500,7 +515,12 @@
      own icons; if the CDN is down this is just the value list. */
   const UKEY = "bb-units-v1";
   const ukey = t => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  async function cdnUnits() {
+  let uLoading = null;
+  function cdnUnits() {
+    if (!uLoading) uLoading = cdnUnitsOnce().finally(() => { uLoading = null; });
+    return uLoading.then(d => d.map(x => x.slice()));
+  }
+  async function cdnUnitsOnce() {
     try {
       const c = JSON.parse(localStorage.getItem(UKEY) || "null");
       if (c && Date.now() - c.t < 864e5 && c.d.length) return c.d;
