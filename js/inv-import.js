@@ -1,7 +1,8 @@
-/* "Import screenshots" on the collection page.
-   Reads inventory screenshots with BB.invScan (js/inv-scan.js) on this device, puts the
-   pages together, shows what it found so you can check it, then hands the result to the
-   collection page to save: BB.invImport.open({ values, have(name), apply(list, step), v }). */
+/* "Import" on the collection page: brings your saved collection in line with your inventory.
+   Reads inventory screenshots or a screen recording with BB.invScan (js/inv-scan.js) on this
+   device, puts the pages together, compares them with what you saved and shows the changes to
+   check: new units, changed amounts and units that are gone (only ticked when it's sure).
+   The collection page saves them: BB.invImport.open({ values, owned(), have(name), apply(list, step), v }). */
 (() => {
   const { el } = BB;
   const SURE = 0.6;       // name confidence below this: ask to check it
@@ -53,35 +54,141 @@
     return c;
   }
 
-  /* All screenshots -> one row per unit.
-     In one screenshot every tile counts (an equipped copy has its own tile).
-     Across screenshots the same tile can show up twice when pages overlap,
-     so each unit (equipped or not) keeps the biggest amount seen. */
+  /* Screen recording -> the moments the picture holds still on a new part of the inventory.
+     tick(share done, preview canvas) reports progress. */
+  const isVideo = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name || "");
+  async function videoFrames(file, tick) {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    v.setAttribute("muted", "");
+    v.setAttribute("playsinline", "");
+    const wait = (ev, ms) => new Promise((ok, bad) => {
+      const done = e => { clearTimeout(t); v.removeEventListener(ev, yes); v.removeEventListener("error", no); e ? bad(e) : ok(); };
+      const yes = () => done(), no = () => done(new Error("video"));
+      const t = setTimeout(() => done(new Error("video")), ms);
+      v.addEventListener(ev, yes);
+      v.addEventListener("error", no);
+    });
+    const seek = async t => { v.currentTime = t; await wait("seeked", 10000); };
+    try {
+      v.src = url;
+      await wait("loadedmetadata", 20000);
+      /* phones only decode after a play() */
+      try { await v.play(); v.pause(); } catch (e) { /* fine on desktop */ }
+      const dur = v.duration, W = v.videoWidth, H = v.videoHeight;
+      if (!(dur > 0) || !isFinite(dur) || !W || !H) throw new Error("video");
+      const sw = 64, sh = Math.max(8, Math.round(64 * H / W));
+      const sc = document.createElement("canvas");
+      sc.width = sw; sc.height = sh;
+      const sx = sc.getContext("2d", { willReadFrequently: true });
+      const pv = document.createElement("canvas");
+      pv.width = 480; pv.height = Math.round(480 * H / W);
+      const grey = () => {
+        sx.drawImage(v, 0, 0, sw, sh);
+        const d = sx.getImageData(0, 0, sw, sh).data, g = new Float32Array(sw * sh);
+        for (let i = 0; i < g.length; i++) g[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+        return g;
+      };
+      const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
+      /* 1. a tiny grey copy every quarter second (at most 180 of them) */
+      const every = Math.max(0.25, dur / 180), S = [];
+      for (let t = Math.min(0.05, dur / 2); t < dur; t += every) {
+        await seek(t);
+        S.push({ t, g: grey() });
+        pv.getContext("2d").drawImage(v, 0, 0, pv.width, pv.height);
+        tick(Math.min(1, t / dur) * 0.8, pv, t, dur);
+      }
+      if (!S.length) throw new Error("video");
+      for (let i = 0; i < S.length; i++) {
+        const a = S[i - 1], b = S[i + 1];
+        S[i].m = Math.max(a ? diff(a.g, S[i].g) : 0, b ? diff(S[i].g, b.g) : 0);
+      }
+      /* 2. still moments: the stillest sample of each still stretch, when it shows something new */
+      const ms = S.map(x => x.m).sort((a, b) => a - b);
+      const still = Math.max(2.5, ms[Math.floor(ms.length * 0.2)] * 1.6);
+      const picks = [];
+      let runBest = null;
+      const close = () => { if (runBest) picks.push(runBest); runBest = null; };
+      for (const x of S) {
+        if (x.m <= still) { if (!runBest || x.m < runBest.m) runBest = x; }
+        else close();
+      }
+      close();
+      /* never stops scrolling: take the calmest moment of every second instead */
+      if (picks.length < 2 && S.length > 4) {
+        picks.length = 0;
+        let grp = [];
+        for (const x of S) { grp.push(x); if (x.t - grp[0].t >= 1) { picks.push(grp.reduce((a, b) => (b.m < a.m ? b : a))); grp = []; } }
+        if (grp.length) picks.push(grp.reduce((a, b) => (b.m < a.m ? b : a)));
+      }
+      const keep = [];
+      for (const x of picks) if (!keep.length || diff(keep[keep.length - 1].g, x.g) > 4) keep.push(x);
+      const use = keep.length > 40 ? keep.filter((x, i) => i % Math.ceil(keep.length / 40) === 0) : keep;
+      tick(1, pv, dur, dur, use.length);
+      /* 3. each moment at full size, one at a time (a phone can't hold them all) */
+      const f = Math.min(1, MAX_SIDE / Math.max(W, H));
+      return {
+        count: use.length,
+        frame: async i => {
+          await seek(use[i].t);
+          const c = document.createElement("canvas");
+          c.width = Math.round(W * f); c.height = Math.round(H * f);
+          const x = c.getContext("2d", { willReadFrequently: true });
+          x.drawImage(v, 0, 0, c.width, c.height);
+          return { c, data: x.getImageData(0, 0, c.width, c.height) };
+        },
+        close: () => { v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); },
+      };
+    } catch (e) {
+      v.removeAttribute("src");
+      v.load();
+      URL.revokeObjectURL(url);
+      throw e;
+    }
+  }
+
+  /* All pictures -> one row per unit.
+     In one picture every tile counts (an equipped copy has its own tile).
+     Pages can overlap and a video shows the same page more than once, so the same tile can be
+     seen several times: each unit (equipped or not) takes the amount its clearest sightings agree on. */
   function merge(shots, match) {
     const best = new Map();
     for (const s of shots) {
       const here = new Map();
       for (const t of s.tiles) {
         const k = t.name + (t.equipped ? "\u0001e" : "");
-        const h = here.get(k) || { qty: 0, tiles: [] };
+        const h = here.get(k) || { qty: 0, tiles: [], conf: 1, badge: true, full: true };
         h.qty += t.qty;
         h.tiles.push(t);
+        h.conf = Math.min(h.conf, t.qtyConf);
+        h.badge = h.badge && t.badge;
+        h.full = h.full && t.full && !t.cutTop;
         here.set(k, h);
       }
       for (const [k, h] of here) {
         const twice = h.tiles.length > 1 && !k.endsWith("\u0001e");
-        const b = best.get(k);
-        if (!b) best.set(k, { qty: h.qty, tiles: h.tiles.slice(), twice });
-        else { b.tiles.push(...h.tiles); b.qty = Math.max(b.qty, h.qty); b.twice = b.twice || twice; }
+        const b = best.get(k) || { obs: [], tiles: [], twice: false };
+        b.obs.push(h);
+        b.tiles.push(...h.tiles);
+        b.twice = b.twice || twice;
+        best.set(k, b);
       }
     }
     const by = new Map();
     for (const [k, b] of best) {
+      /* a vote: a read badge counts more than none, a whole tile more than a cut one */
+      const votes = new Map();
+      for (const o of b.obs) votes.set(o.qty, (votes.get(o.qty) || 0) + (o.badge ? 1 : 0.3) * (o.full ? 1 : 0.5) * Math.max(0.05, o.conf));
+      const qty = [...votes].sort((x, y) => y[1] - x[1] || y[0] - x[0])[0][0];
       const name = k.split("\u0001")[0];
-      const r = by.get(name) || { name, qty: 0, tiles: [], twice: false };
-      r.qty += b.qty;
+      const r = by.get(name) || { name, qty: 0, tiles: [], twice: false, split: false };
+      r.qty += qty;
       r.tiles.push(...b.tiles);
       r.twice = r.twice || b.twice;
+      r.split = r.split || votes.size > 1;
       by.set(name, r);
     }
     const out = [];
@@ -95,7 +202,7 @@
       const item = match(r.name);
       const flags = [];
       if (conf < SURE || r.twice) flags.push("name");
-      if ((full.length ? full : r.tiles).some(t => t.qtyConf < QSURE || (t.small && !t.badge) || t.cutTop)) flags.push("qty");
+      if (r.split || (full.length ? full : r.tiles).some(t => t.qtyConf < QSURE || (t.small && !t.badge) || t.cutTop)) flags.push("qty");
       if (!full.length) flags.push("cut");
       const alts = [];
       for (const c of top.cands || []) {
@@ -111,16 +218,59 @@
     return out;
   }
 
+
+  /* Units you saved that no screenshot shows. One is surely gone when two tiles that sit next to
+     each other in a screenshot, both read for sure and in A-Z order, are the names just before
+     and after it: it would have to be between them. Anything less sure is left alone. */
+  const key = n => String(n).toLowerCase();
+  function goneCheck(shots, gameNames, kindOf, foundGame, distrust) {
+    return name => {
+      const names = gameNames.get(name) || [];
+      if (!names.length) return { sure: false, why: "unread" };
+      if (kindOf(name) === "g") return { sure: false, why: "gift" };
+      for (const s of shots) {
+        if (!s.sorted) continue;
+        const q = s.seq;
+        const ok = t => t && t.sure && !distrust.has(t.name);
+        for (let i = 0; i + 1 < q.length; i++) {
+          const a = q[i], b = q[i + 1];
+          if (!ok(a) || !ok(b) || b.gold) continue;
+          const p = q[i - 1], n = q[i + 2];
+          if (a.gold) {
+            /* the first unit after the gifts: every unit before it in A-Z would show here */
+            if (names.some(g => key(g) < key(b.name)) && (!ok(n) || n.gold || key(b.name) <= key(n.name))) return { sure: true, why: "start", b: b.name };
+            continue;
+          }
+          if (!(key(a.name) < key(b.name))) continue;
+          /* the neighbours must be in order too, so a misread tile can't fake a gap */
+          if (ok(p) && !p.gold && key(p.name) > key(a.name)) continue;
+          if (ok(n) && !n.gold && key(n.name) < key(b.name)) continue;
+          if (names.some(g => key(a.name) < key(g) && key(g) < key(b.name))) return { sure: true, why: "between", a: a.name, b: b.name };
+        }
+      }
+      return { sure: false, why: foundGame.size ? "unseen" : "none" };
+    };
+  }
+
   let open = false;
   function show(opts) {
     if (open) return;
     open = true;
     const match = matcher(opts.values);
-    const shots = [];            // [{ tiles, small, file }]
+    const REFS_URL = "data/inv-refs.json?v=" + (opts.v || "");
+    /* start loading the reader right away, so it's ready by the time a file is picked */
+    let ready = null;
+    const getReady = () => {
+      if (!ready) ready = BB.invScan.scan(new ImageData(1, 1), { refs: REFS_URL }).then(() => BB.invScan.loadRefs(REFS_URL)).catch(e => { ready = null; throw e; });
+      return ready;
+    };
+    getReady().catch(() => {});
+    const shots = [];            // [{ tiles, seq, sorted, small }]
     const seen = new Set();      // same file twice: read once
     const notes = [];
-    let rows = [], mode = "set", busy = false;
+    let rows = [], gone = [], mode = "set", busy = false;
     const edits = new Map();     // what you changed, by the name the reader found: { item, qty, on }
+    const goneEdits = new Map(); // name -> remove it or not, as you ticked it
     const edit = (r, k, v) => { const e = edits.get(r.found) || {}; e[k] = v; edits.set(r.found, e); };
 
     const back = el("div", "wm-back ci-back");
@@ -134,9 +284,9 @@
     const hic = el("span", "ci-hic");
     hic.innerHTML = I_PIC;
     const ht = el("div");
-    const h = el("h2", null, "Import screenshots");
+    const h = el("h2", null, "Import from the game");
     h.id = "ci-h";
-    const sub = el("p", null, "Bloombot reads your inventory and fills in your collection.");
+    const sub = el("p", null, "Bloombot reads your inventory and brings your collection up to date.");
     ht.append(h, sub);
     const x = el("button", "dms-x");
     x.type = "button";
@@ -144,10 +294,10 @@
     x.innerHTML = I_X;
     head.append(hic, ht, x);
 
-    /* step 1: pick pictures */
+    /* step 1: pick pictures or a recording */
     const file = el("input");
     file.type = "file";
-    file.accept = "image/*";
+    file.accept = "image/*,video/*";
     file.multiple = true;
     file.hidden = true;
     const drop = el("button", "ci-drop");
@@ -155,13 +305,14 @@
     const dIc = el("span", "ci-dic");
     dIc.innerHTML = I_PIC;
     const coarse = matchMedia("(pointer:coarse)").matches;
-    drop.append(dIc, el("strong", null, coarse ? "Choose screenshots" : "Drop screenshots here"), el("span", null, coarse ? "Pick one or more from your photos" : "or click to choose · Ctrl+V pastes one"));
+    drop.append(dIc, el("strong", null, coarse ? "Choose screenshots or a video" : "Drop screenshots or a screen recording"),
+      el("span", null, coarse ? "From your photos" : "or click to choose · Ctrl+V pastes a screenshot"));
     const how = el("ol", "ci-how");
-    for (const t of ["Open your inventory in the game.", "Take a screenshot. Got lots of units? Scroll and take one per page.", "Add them all here at once."]) how.append(el("li", null, t));
+    for (const t of ["Open your inventory in the game.", "Take a screenshot of each page, or record your screen while you scroll slowly through it.", "Add them here. Bloombot shows what changed before anything is saved."]) how.append(el("li", null, t));
     const priv = el("p", "ci-priv");
     const lk = el("span");
     lk.innerHTML = I_LOCK;
-    priv.append(lk, "Read on your device. The pictures are never uploaded.");
+    priv.append(lk, "Read on your device. Nothing is uploaded.");
     const pick = el("div", "ci-pick");
     pick.append(drop, file, how, priv);
 
@@ -179,26 +330,30 @@
     bar.setAttribute("role", "progressbar");
     bar.setAttribute("aria-valuemin", "0");
     bar.setAttribute("aria-valuemax", "100");
+    bar.setAttribute("aria-label", "Progress");
     const so = el("span", "ci-so");
     run.append(pv, step, bar, so);
 
     /* step 3: check and save */
     const rev = el("div", "ci-rev");
     rev.hidden = true;
-    const sum = el("p", "ci-sum");
+    const sum = el("div", "ci-sum");
     const note = el("div", "ci-note");
     const list = el("div", "ci-list");
     const modeBox = el("div", "ci-mode");
     modeBox.setAttribute("role", "radiogroup");
     modeBox.setAttribute("aria-label", "How to save");
-    const MODES = { set: ["Update amounts", "Set each unit to the amount in the screenshots."], add: ["Add on top", "Add these to the amounts you already have."] };
+    const MODES = {
+      set: ["Match my inventory", "New units, new amounts, and remove what's gone."],
+      add: ["Add on top", "Only add these to what you already have."],
+    };
     const modeBtns = Object.entries(MODES).map(([k, [t, d]]) => {
       const b = el("button", "ci-mb");
       b.type = "button";
       b.dataset.k = k;
       b.setAttribute("role", "radio");
       b.append(el("strong", null, t), el("span", null, d));
-      b.onclick = () => { mode = k; paint(); };
+      b.onclick = () => { if (mode !== k) { mode = k; draw(); } };
       return b;
     });
     modeBox.append(...modeBtns);
@@ -208,7 +363,7 @@
     const save = el("button", "brick green ci-save", "Save");
     save.type = "button";
     foot.append(more, save);
-    rev.append(sum, note, list, modeBox);
+    rev.append(sum, modeBox, note, list);
 
     box.append(head, pick, run, rev, foot);
     foot.hidden = true;
@@ -231,8 +386,9 @@
       e.stopPropagation();
       close();
     };
+    const usable = f => /^image\//.test(f.type) || isVideo(f);
     const paste = e => {
-      const fs = [...((e.clipboardData && e.clipboardData.files) || [])].filter(f => /^image\//.test(f.type));
+      const fs = [...((e.clipboardData && e.clipboardData.files) || [])].filter(usable);
       if (fs.length && !busy) { e.preventDefault(); read(fs); }
     };
     document.addEventListener("keydown", esc, true);
@@ -248,9 +404,9 @@
       t.addEventListener("drop", e => {
         e.preventDefault();
         drop.classList.remove("over");
-        const fs = [...e.dataTransfer.files].filter(f => /^image\//.test(f.type));
+        const fs = [...e.dataTransfer.files].filter(usable);
         if (fs.length && !busy) read(fs);
-        else if (!busy) BB.toast("Drop a picture (PNG or JPG).", "bad");
+        else if (!busy) BB.toast("Drop a screenshot (PNG or JPG) or a screen recording.", "bad");
       });
     }
     setTimeout(() => drop.focus(), 30);
@@ -269,8 +425,64 @@
       fill.style.transform = "scaleX(" + p.toFixed(3) + ")";
       bar.setAttribute("aria-valuenow", String(Math.round(p * 100)));
     }
+    function preview(c) {
+      pvi.replaceChildren(c);
+      pvi.style.aspectRatio = c.width + " / " + c.height;
+      pvi.style.setProperty("--ar", (c.width / c.height).toFixed(3));
+    }
+    const found = () => { const n = merge(shots, match).filter(r => r.item).length; so.textContent = n === 1 ? "1 unit found" : n + " units found"; };
 
-    /* read new pictures, then show everything found so far */
+    /* one picture: the tiles light up as they're read */
+    async function readPicture(pic, base, part) {
+      preview(pic.c);
+      pvi.classList.add("scan");
+      let boxes = [];
+      const res = await BB.invScan.scan(pic.data, {
+        onTiles: ts => {
+          if (!ts.length) return;
+          /* zoom in on the inventory */
+          const W = pic.c.width, H = pic.c.height, sz = ts[0].w;
+          const x0 = Math.max(0, Math.min(...ts.map(t => t.x)) - sz * 0.4), y0 = Math.max(0, Math.min(...ts.map(t => t.y)) - sz * 0.4);
+          const x1 = Math.min(W, Math.max(...ts.map(t => t.x + t.w)) + sz * 0.4), y1 = Math.min(H, Math.max(...ts.map(t => t.y + t.h)) + sz * 0.4);
+          const cw = x1 - x0, chh = y1 - y0, k = Math.min(1, 900 / cw);
+          const z = document.createElement("canvas");
+          z.width = Math.max(1, Math.round(cw * k));
+          z.height = Math.max(1, Math.round(chh * k));
+          z.getContext("2d").drawImage(pic.c, x0, y0, cw, chh, 0, 0, z.width, z.height);
+          preview(z);
+          boxes = ts.map((t, n) => {
+            const b = el("i", "ci-tb" + (t.full ? "" : " cut"));
+            b.style.left = ((t.x - x0) / cw * 100) + "%";
+            b.style.top = ((t.y - y0) / chh * 100) + "%";
+            b.style.width = (t.w / cw * 100) + "%";
+            b.style.height = (t.h / chh * 100) + "%";
+            b.style.animationDelay = Math.min(n * 12, 400) + "ms";
+            return b;
+          });
+          pvi.append(...boxes);
+        },
+        onProgress: (i, n) => {
+          for (let k = 0; k < i && k < boxes.length; k++) boxes[k].classList.add("on");
+          progress(base + part * (n ? i / n : 1));
+        },
+      });
+      pvi.classList.remove("scan");
+      boxes.forEach(b => b.classList.add("on"));
+      const small = res.size > 0 && res.size < SMALL;
+      const tiles = [], seq = [];
+      for (const t of res.tiles) {
+        if (t.skip || !t.name) { seq.push(null); continue; }
+        const tile = {
+          name: t.name, conf: t.conf, qty: t.qty || 1, qtyConf: t.qtyConf || 0, badge: !!t.badge, equipped: !!t.equipped,
+          full: !!t.full, cutTop: !!t.cutTop, small, cands: t.cands, thumb: crop(pic.c, t),
+        };
+        tiles.push(tile);
+        seq.push({ name: t.name, gold: !!t.gold, sure: !!t.full && t.conf >= 0.8 && !t.byOrder });
+      }
+      return { tiles, seq, sorted: !!res.sorted, small, none: !res.tiles.length };
+    }
+
+    /* read new files, then show everything found so far */
     async function read(files) {
       files = files.filter(f => {
         const k = f.name + "|" + f.size + "|" + f.lastModified;
@@ -278,92 +490,97 @@
         seen.add(k);
         return true;
       });
-      if (!files.length) { BB.toast("You already added that screenshot.", "info"); return; }
+      if (!files.length) { BB.toast("You already added that.", "info"); return; }
       busy = "read";
       stage("run");
       shown = 0;
       progress(0);
-      bar.classList.add("wait");
-      step.textContent = "Getting ready…";
       so.textContent = "";
-      try { await BB.invScan.scan(new ImageData(1, 1), { refs: "data/inv-refs.json?v=" + (opts.v || "") }); }
+      if (!pvi.firstChild) { bar.classList.add("wait"); step.textContent = "Getting ready…"; }
+      try { await getReady(); }
       catch (e) {
         busy = false;
-        BB.toast("Couldn't load the screenshot reader. Check your connection and try again.", "bad");
+        bar.classList.remove("wait");
+        BB.toast("Couldn't load the reader. Check your connection and try again.", "bad");
+        files.forEach(f => seen.delete(f.name + "|" + f.size + "|" + f.lastModified));
         stage(shots.length ? "rev" : "pick");
         return;
       }
       bar.classList.remove("wait");
-      let units = 0;
+      const many = files.length > 1;
       for (let f = 0; f < files.length; f++) {
         if (!busy) return;            // closed
-        step.textContent = files.length > 1 ? "Reading screenshot " + (f + 1) + " of " + files.length : "Reading your screenshot";
-        let pic;
-        try { pic = await picture(files[f]); }
-        catch (e) { notes.push("Couldn't open " + files[f].name + "."); continue; }
-        /* the screenshot with a box on each tile, ticked off as it's read */
-        pvi.replaceChildren(pic.c);
-        pvi.style.aspectRatio = pic.c.width + " / " + pic.c.height;
-        pvi.style.setProperty("--ar", (pic.c.width / pic.c.height).toFixed(3));
-        pvi.classList.add("scan");
-        let boxes = [];
-        const base = f / files.length, part = 1 / files.length;
-        let res;
-        try {
-          res = await BB.invScan.scan(pic.data, {
-            onTiles: ts => {
-              if (!ts.length) return;
-              /* zoom in on the inventory */
-              const W = pic.c.width, H = pic.c.height, sz = ts[0].w;
-              const x0 = Math.max(0, Math.min(...ts.map(t => t.x)) - sz * 0.4), y0 = Math.max(0, Math.min(...ts.map(t => t.y)) - sz * 0.4);
-              const x1 = Math.min(W, Math.max(...ts.map(t => t.x + t.w)) + sz * 0.4), y1 = Math.min(H, Math.max(...ts.map(t => t.y + t.h)) + sz * 0.4);
-              const cw = x1 - x0, chh = y1 - y0, k = Math.min(1, 900 / cw);
-              const z = document.createElement("canvas");
-              z.width = Math.max(1, Math.round(cw * k));
-              z.height = Math.max(1, Math.round(chh * k));
-              z.getContext("2d").drawImage(pic.c, x0, y0, cw, chh, 0, 0, z.width, z.height);
-              pvi.replaceChildren(z);
-              pvi.style.aspectRatio = z.width + " / " + z.height;
-              pvi.style.setProperty("--ar", (z.width / z.height).toFixed(3));
-              boxes = ts.map((t, n) => {
-                const b = el("i", "ci-tb" + (t.full ? "" : " cut"));
-                b.style.left = ((t.x - x0) / cw * 100) + "%";
-                b.style.top = ((t.y - y0) / chh * 100) + "%";
-                b.style.width = (t.w / cw * 100) + "%";
-                b.style.height = (t.h / chh * 100) + "%";
-                b.style.animationDelay = Math.min(n * 12, 400) + "ms";
-                return b;
-              });
-              pvi.append(...boxes);
-            },
-            onProgress: (i, n) => {
-              for (let k = 0; k < i && k < boxes.length; k++) boxes[k].classList.add("on");
-              progress(base + part * (n ? i / n : 1));
-            },
-          });
-        } catch (e) { notes.push("Couldn't read " + files[f].name + "."); continue; }
-        pvi.classList.remove("scan");
-        boxes.forEach(b => b.classList.add("on"));
-        const small = res.size > 0 && res.size < SMALL;
-        const tiles = res.tiles.filter(t => !t.skip && t.name).map(t => ({
-          name: t.name, conf: t.conf, qty: t.qty || 1, qtyConf: t.qtyConf || 0, badge: !!t.badge, equipped: !!t.equipped,
-          full: !!t.full, cutTop: !!t.cutTop, small, cands: t.cands, thumb: crop(pic.c, t),
-        }));
-        if (!res.tiles.length) notes.push("No inventory found in " + (files[f].name || "a picture") + ". Open your inventory and screenshot the whole screen.");
-        else if (small) notes.push("A screenshot is quite small, so some amounts may be off. Check them, or use a full-size screenshot.");
-        if (tiles.length) shots.push({ tiles, small });
-        units = merge(shots, match).filter(r => r.item).length;
-        so.textContent = units === 1 ? "1 unit found" : units + " units found";
+        const fl = files[f], base = f / files.length, part = 1 / files.length;
+        const label = fl.name || (isVideo(fl) ? "the video" : "a picture");
+        if (isVideo(fl)) {
+          step.textContent = many ? "Looking through file " + (f + 1) + " of " + files.length : "Looking through your video";
+          pvi.classList.add("scan");
+          let vid;
+          try {
+            const mmss = t => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+            vid = await videoFrames(fl, (p, c, t, dur, n) => {
+              if (c && c.width) preview(c);
+              pvi.classList.add("scan");
+              progress(base + part * 0.35 * p);
+              so.textContent = n != null ? (n === 1 ? "1 still moment to read" : n + " still moments to read") : mmss(t) + " of " + mmss(dur);
+            });
+          } catch (e) {
+            pvi.classList.remove("scan");
+            notes.push("Couldn't open " + label + ". This browser may not play that video type: try an MP4, or screenshots.");
+            continue;
+          }
+          let any = false;
+          try {
+            for (let k = 0; k < vid.count; k++) {
+              if (!busy) return;
+              step.textContent = "Reading part " + (k + 1) + " of " + vid.count + (many ? " · file " + (f + 1) + " of " + files.length : "");
+              const fb = base + part * (0.35 + 0.65 * k / vid.count), fp = part * 0.65 / vid.count;
+              let shot;
+              try { shot = await readPicture(await vid.frame(k), fb, fp); } catch (e) { continue; }
+              if (shot.tiles.length) { shots.push(shot); any = true; found(); }
+              if (shot.small) notes.push("The video is quite small, so some amounts may be off. Check them, or record at full size.");
+            }
+          } finally { vid.close(); }
+          if (!any) notes.push("No inventory found in " + label + ". Open your inventory and scroll slowly while recording.");
+          continue;
+        }
+        step.textContent = many ? "Reading screenshot " + (f + 1) + " of " + files.length : "Reading your screenshot";
+        let pic, shot;
+        try { pic = await picture(fl); }
+        catch (e) { notes.push("Couldn't open " + label + "."); continue; }
+        try { shot = await readPicture(pic, base, part); }
+        catch (e) { notes.push("Couldn't read " + label + "."); continue; }
+        if (shot.none) notes.push("No inventory found in " + label + ". Open your inventory and screenshot the whole screen.");
+        else if (shot.small) notes.push("A screenshot is quite small, so some amounts may be off. Check them, or use a full-size screenshot.");
+        if (shot.tiles.length) shots.push(shot);
+        found();
         progress(base + part);
       }
       busy = false;
       if (!open) return;
+      progress(1);
       await new Promise(r => setTimeout(r, 250));
       review();
     }
 
-    /* keep the user's edits when more screenshots are added */
-    function review() {
+    /* the game's names for each value-list name, to look for it in the A-Z order */
+    let gameNames = null;
+    async function names() {
+      if (gameNames) return gameNames;
+      const refs = await BB.invScan.loadRefs(REFS_URL);
+      gameNames = new Map();
+      for (const it of refs.items) {
+        const v = match(it.n);
+        if (!v) continue;
+        const l = gameNames.get(v.name) || [];
+        if (!l.includes(it.n)) l.push(it.n);
+        gameNames.set(v.name, l);
+      }
+      return gameNames;
+    }
+
+    /* rows from everything read so far, with your own changes kept */
+    async function review() {
       rows = merge(shots, match).map(r => {
         const e = edits.get(r.found);
         if (!e) return r;
@@ -379,8 +596,23 @@
         notes.length = 0;
         return;
       }
+      try { await names(); } catch (e) { gameNames = new Map(); }
       stage("rev");
       draw();
+    }
+
+    /* saved units that aren't in any row */
+    function missing() {
+      const have = new Set(rows.filter(r => r.item).map(r => r.name));
+      const kindOf = n => { const v = opts.values.find(x => x.name === n); return v && v.category === "gamepasses" ? "g" : "u"; };
+      /* tiles you renamed were misread, so they can't vouch for a gap */
+      const distrust = new Set(rows.filter(r => r.edited).map(r => r.found));
+      const check = goneCheck(shots, gameNames || new Map(), kindOf, have, distrust);
+      return opts.owned().filter(o => !have.has(o.name)).map(o => {
+        const g = check(o.name);
+        const e = goneEdits.get(o.name);
+        return { name: o.name, qty: o.qty, sure: g.sure, why: g, off: e != null ? !e : !g.sure };
+      }).sort((a, b) => (b.sure - a.sure) || a.name.localeCompare(b.name));
     }
 
     /* two rows can end up as one unit (after a rename): their amounts are added together */
@@ -392,7 +624,9 @@
     const finalQty = (name, t) => Math.min(9999, (mode === "add" ? opts.have(name) : 0) + (t.get(name) || 0));
     function changes() {
       const t = totals();
-      return [...t.keys()].map(name => ({ name, qty: finalQty(name, t), was: opts.have(name) })).filter(c => c.qty !== c.was);
+      const c = [...t.keys()].map(name => ({ name, qty: finalQty(name, t), was: opts.have(name) })).filter(x => x.qty !== x.was);
+      if (mode === "set") for (const g of gone) if (!g.off) c.push({ name: g.name, qty: 0, was: g.qty });
+      return c;
     }
 
     function line(r) {
@@ -450,6 +684,34 @@
       return d;
     }
 
+    /* a saved unit no screenshot shows: tick to remove it */
+    function goneLine(g) {
+      const d = el("div", "ci-row gone" + (g.off ? " off" : ""));
+      const pk = el("label", "col-pick");
+      const cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = !g.off;
+      cb.setAttribute("aria-label", "Remove " + g.name);
+      cb.onchange = () => { g.off = !cb.checked; goneEdits.set(g.name, cb.checked); d.classList.toggle("off", g.off); paint(); };
+      pk.append(cb, el("i"));
+      const v = opts.values.find(x => x.name === g.name) || { name: g.name };
+      const im = BB.itemImg(v, "ci-thumb ci-gimg");
+      const t = el("div", "ci-t");
+      t.append(el("strong", "ci-gname", g.name));
+      const w = g.why, s2 = el("span", "ci-sub");
+      s2.append(el("span", null, "You have " + g.qty));
+      if (g.sure) s2.append(el("span", "ci-d down", "Gone"));
+      t.append(s2);
+      const why = el("span", "ci-why", g.sure
+        ? (w.why === "start" ? "Your inventory starts with " + w.b + ", and it would come before that." : "It would show between " + w.a + " and " + w.b + ".")
+        : w.why === "unread" ? "Bloombot can't read this one from pictures yet."
+          : w.why === "gift" ? "Gifts are only removed if you tick them."
+            : "Not in these pictures. Add one of that part of your inventory to check.");
+      t.append(why);
+      d.append(pk, im, t);
+      return d;
+    }
+
     function setName(r, name) {
       const v = opts.values.find(x => x.name === name);
       if (!v) return;
@@ -466,7 +728,7 @@
 
     function rename(r, btn) {
       const wrap = el("div", "ci-ren");
-      const inp = el("input", "ci-rin");
+      const inp = el("input", "search ci-rin");
       inp.type = "search";
       inp.value = r.item ? r.name : "";
       inp.placeholder = "Type the unit's name…";
@@ -511,33 +773,43 @@
       drawS();
     }
 
-    function group(title, items, cls) {
+    function group(title, items, cls, make, hint) {
       if (!items.length) return null;
-      const g = el(cls === "skip" ? "details" : "section", "ci-grp " + (cls || ""));
-      const hd = el(cls === "skip" ? "summary" : "h3", "ci-gh");
+      const fold = cls === "skip";
+      const g = el(fold ? "details" : "section", "ci-grp " + (cls || ""));
+      const hd = el(fold ? "summary" : "h3", "ci-gh");
       hd.append(el("span", null, title), el("b", null, String(items.length)));
-      g.append(hd, ...items.map(line));
+      g.append(hd);
+      if (hint) g.append(el("p", "ci-gt", hint));
+      g.append(...items.map(make || line));
       return g;
     }
 
     function draw() {
+      gone = mode === "set" ? missing() : [];
       const check = rows.filter(r => r.item && r.flags.length && !r.edited);
       const ok = rows.filter(r => r.item && !(r.flags.length && !r.edited));
       const skip = rows.filter(r => !r.item);
       const st = list.scrollTop;
+      const sureGone = gone.filter(g => g.sure).length;
+      const goneG = group("Not in your pictures", gone, "gone", goneLine, sureGone
+        ? "Ticked ones are surely gone: they'd show between two units Bloombot read. Untick any you still have."
+        : "Nothing here is removed unless you tick it.");
       list.replaceChildren(...[
         group("Check these", check, "warn"),
-        group(check.length ? "Looks right" : "Found", ok, ""),
+        sureGone ? goneG : null,
+        group(check.length || gone.length ? "Looks right" : "Found", ok, ""),
+        sureGone ? null : goneG,
         group("Can't be saved", skip, "skip"),
       ].filter(Boolean));
       list.scrollTop = st;
-      const n = shots.reduce((a, s) => a + s.tiles.length, 0);
       const nu = new Set(rows.filter(r => r.item).map(r => r.name)).size;
-      sum.replaceChildren(el("strong", null, nu + (nu === 1 ? " unit" : " units")), " found in " + (shots.length === 1 ? "your screenshot." : shots.length + " screenshots."));
-      sum.title = n + " tiles read";
+      const what = shots.length === 1 ? "1 picture" : shots.length + " pictures";
+      sum.replaceChildren(el("strong", null, nu + (nu === 1 ? " unit" : " units")), " found in " + what + ".");
+      if (sureGone) sum.append(" ", el("span", "ci-d down", sureGone === 1 ? "1 looks gone" : sureGone + " look gone"));
       const ns = [...new Set(notes)];
       const cut = merge(shots, match).cut;
-      if (cut) ns.push((cut === 1 ? "1 tile at the edge was" : cut + " tiles at the edge were") + " cut off. Add another screenshot to include " + (cut === 1 ? "it." : "them."));
+      if (cut) ns.push((cut === 1 ? "1 tile at the edge was" : cut + " tiles at the edge were") + " cut off. Add another picture to include " + (cut === 1 ? "it." : "them."));
       note.replaceChildren(...ns.map(t => el("p", null, t)));
       note.hidden = !ns.length;
       paint();
@@ -553,14 +825,17 @@
         const have = opts.have(r.name);
         const to = finalQty(r.name, t);
         r._sub.replaceChildren();
-        if (!r.item) { r._sub.append(el("span", null, "×" + r.qty + " in the screenshot")); continue; }
+        if (!r.item) { r._sub.append(el("span", null, "×" + r.qty + " in the picture")); continue; }
         if (!have) r._sub.append(el("span", "ci-d new", "New"));
         else if (to === have) r._sub.append(el("span", null, "You have " + have), el("span", "ci-d same", "No change"));
         else r._sub.append(el("span", null, "You have " + have), el("span", "ci-d " + (to > have ? "up" : "down"), (to > have ? "+" : "−") + Math.abs(to - have) + " → " + to));
       }
       const c = changes();
+      const nNew = c.filter(x => !x.was).length, nDel = c.filter(x => !x.qty).length, nUp = c.length - nNew - nDel;
+      const bits = [nNew && nNew + " new", nUp && nUp + " changed", nDel && nDel + " removed"].filter(Boolean);
       save.disabled = !c.length || !!busy;
-      save.textContent = c.length ? (c.length === 1 ? "Save 1 change" : "Save " + c.length + " changes") : "Nothing new to save";
+      if (!c.length) save.textContent = "Nothing to change";
+      else save.replaceChildren(el("span", "ci-sl", "Save: " + bits.join(", ")), el("span", "ci-ss", "Save " + (c.length === 1 ? "1 change" : c.length + " changes")));
     }
 
     save.onclick = async () => {
@@ -569,14 +844,20 @@
       busy = "save";
       save.disabled = more.disabled = true;
       box.classList.add("saving");
-      const list2 = c;
-      const added = list2.filter(r => !r.was).length, changed = list2.length - added;
+      const nNew = c.filter(x => !x.was).length, nDel = c.filter(x => !x.qty).length, nUp = c.length - nNew - nDel;
       save.textContent = "Saving…";
       try {
-        await opts.apply(list2.map(r => ({ name: r.name, qty: r.qty })), (i, n) => { save.textContent = "Saving " + i + " of " + n + "…"; });
+        await opts.apply(c.map(r => ({ name: r.name, qty: r.qty })), (i, n) => { save.textContent = "Saving " + i + " of " + n + "…"; });
         busy = false;
         close();
-        BB.toast([added && (added === 1 ? "1 unit added" : added + " units added"), changed && (changed === 1 ? "1 amount updated" : changed + " amounts updated")].filter(Boolean).join(", ") + ".", "ok", { title: "Collection updated" });
+        const undo = c.map(r => ({ name: r.name, qty: r.was }));
+        BB.toast([nNew && (nNew === 1 ? "1 unit added" : nNew + " units added"), nUp && (nUp === 1 ? "1 amount updated" : nUp + " amounts updated"), nDel && (nDel === 1 ? "1 removed" : nDel + " removed")].filter(Boolean).join(", ") + ".", "ok", {
+          title: "Collection updated",
+          action: { label: "Undo", run: async () => {
+            try { await opts.apply(undo, () => {}); BB.toast("Your collection is back to how it was.", "ok", { title: "Undone" }); }
+            catch (e) { BB.toast(opts.errText ? opts.errText(e) : "Something went wrong. Try again.", "bad", { title: "Couldn't undo everything" }); }
+          } },
+        });
       } catch (e) {
         busy = false;
         box.classList.remove("saving");
@@ -587,5 +868,5 @@
     };
   }
 
-  BB.invImport = { open: show, _merge: merge, _matcher: matcher };
+  BB.invImport = { open: show, _merge: merge, _matcher: matcher, _gone: goneCheck };
 })();

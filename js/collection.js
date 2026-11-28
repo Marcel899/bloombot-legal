@@ -292,7 +292,7 @@
     input.onblur = () => setTimeout(() => { opts = []; drawSug(); }, 120);
   }
 
-  /* "Import screenshots": the reader (js/inv-scan.js, js/inv-import.js) loads only when asked */
+  /* "Import": the reader (js/inv-scan.js, js/inv-import.js) loads only when asked */
   let impLoad = null;
   function loadImport(v) {
     if (!impLoad) {
@@ -318,6 +318,7 @@
     BB.invImport.open({
       v, values, errText,
       have: name => { const r = rows.find(x => x.name === name); return r ? r.qty : 0; },
+      owned: () => rows.map(r => ({ name: r.name, qty: r.qty })),
       apply: applyImport,
     });
   }
