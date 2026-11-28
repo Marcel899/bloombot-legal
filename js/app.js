@@ -536,7 +536,9 @@
       id,
       hasDiscord: !!id,
       hasGoogle: !!go,
-      via: dc ? "Discord" : go ? "Google" : "Discord",
+      hasRoblox: !!(u.app_metadata && u.app_metadata.roblox_id),
+      robloxSignup: !!(u.app_metadata && u.app_metadata.roblox_signup),
+      via: dc ? "Discord" : go ? "Google" : u.app_metadata && u.app_metadata.roblox_signup ? "Roblox" : "Discord",
       name: (dm.custom_claims && dm.custom_claims.global_name) || dm.full_name || dm.name
         || (m.custom_claims && m.custom_claims.global_name) || gm.full_name || gm.name || m.full_name || m.name || "Bloombot user",
       avatar: BB.safeUrl(dm.avatar_url) || BB.safeUrl(gm.avatar_url) || BB.safeUrl(m.avatar_url) || "img/flower.png",
@@ -594,6 +596,12 @@
     dc.append(BB.el("span", null, "Continue with Discord"));
     dc.onclick = () => { dc.disabled = true; dc.classList.add("busy"); BB.loginDiscord(); };
     opts.append(dc);
+    const rb = BB.el("button", "lg-btn lg-rbx");
+    rb.type = "button";
+    const ri = BB.el("img"); ri.src = "img/rbx_stud.png"; ri.alt = "";
+    rb.append(ri, BB.el("span", null, "Continue with Roblox"));
+    rb.onclick = () => { rb.disabled = true; rb.classList.add("busy"); BB.robloxConnect({ login: true }).finally(() => { rb.disabled = false; rb.classList.remove("busy"); }); };
+    opts.append(rb);
     const st = BB.el("p", "post-status"); st.hidden = true;
     const say = (kind, t) => { st.hidden = !t; st.className = "post-status " + kind; st.textContent = t; };
     if (hasGis) {
@@ -710,7 +718,7 @@
     const { box, close } = modal("cd-h");
     box.classList.add("lg-box");
     const h = BB.el("h2", null, "One more step: connect Discord"); h.id = "cd-h";
-    const sub = BB.el("p", "hint", "Bloombot lives in Discord, so your trade ads, strategies and levels belong to your Discord account. Connect it once, then Google logs you straight in.");
+    const sub = BB.el("p", "hint", "Bloombot lives in Discord, so your trade ads, strategies and levels belong to your Discord account. Connect it once, then " + BB.user(s).via + " logs you straight in.");
     const dc = BB.el("button", "lg-btn lg-dc");
     dc.type = "button";
     dc.innerHTML = dcSvg();
@@ -718,7 +726,7 @@
     dc.onclick = async () => { dc.disabled = true; await BB.connectDiscord(); dc.disabled = false; };
     const later = BB.el("button", "brick dark sm lg-x", "Later"); later.type = "button";
     later.onclick = () => { try { sessionStorage.setItem(key, "1"); } catch (e) { /* ignore */ } close(); };
-    box.append(logoImg(), h, sub, BB.el("div", "lg-opts"), BB.el("p", "hint lg-note", "Already logged in with Discord before? Log out, log in with Discord, then add Google from your account menu."), later);
+    box.append(logoImg(), h, sub, BB.el("div", "lg-opts"), BB.el("p", "hint lg-note", BB.user(s).via === "Roblox" ? "Already logged in with Discord before? Log out, log in with Discord, then verify Roblox in profile settings." : "Already logged in with Discord before? Log out, log in with Discord, then add Google from your account menu."), later);
     box.querySelector(".lg-opts").append(dc);
     setTimeout(() => dc.focus(), 50);
   }
@@ -974,6 +982,7 @@
     loadWishlist(s);
     listeners.forEach(fn => { try { fn(s); } catch (e) { console.error(e); } });
     if (s) checkAccount(s);
+    if (s) robloxClaim(s);
     if (BB.loginError && !document.getElementById("loginerr")) {
       const t = BB.loginError;
       BB.loginError = null;
@@ -1283,12 +1292,13 @@
   const RBX = { client: "5599238111365011302", redirect: "https://bloombot-gtd.vercel.app/roblox-callback.html", key: "bb_rbx_oauth" };
   const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const rand = n => b64url(crypto.getRandomValues(new Uint8Array(n)));
-  BB.robloxConnect = async () => {
-    if (!BB.requireDiscord()) return;
+  BB.robloxConnect = async (opts = {}) => {
+    const mode = opts.login ? "login" : "link";
+    if (mode === "link" && !BB.requireDiscord()) return;
     const state = rand(24), verifier = rand(48);
     const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
     const back = /roblox-callback/.test(location.pathname) ? "profile.html" : location.pathname.replace(/^\//, "") + location.search;
-    try { sessionStorage.setItem(RBX.key, JSON.stringify({ state, verifier, back, t: Date.now() })); }
+    try { sessionStorage.setItem(RBX.key, JSON.stringify({ state, verifier, back, mode, t: Date.now() })); }
     catch (e) { BB.toast("Your browser blocked site storage. Allow it and try again.", "bad", { title: "Couldn't connect Roblox" }); return; }
     const q = new URLSearchParams({
       client_id: RBX.client, redirect_uri: RBX.redirect, scope: "openid profile", response_type: "code",
@@ -1296,6 +1306,24 @@
     });
     location.href = "https://apis.roblox.com/oauth/v1/authorize?" + q;
   };
+
+  /* A login made with "Continue with Roblox" that has now connected Discord: link the Roblox
+     account it was made with (the server reads it from the login, not from the browser). */
+  async function robloxClaim(s) {
+    const u = BB.user(s);
+    if (!u.id || !u.robloxSignup || /roblox-callback/.test(location.pathname)) return;
+    const key = "bb_rbx_claim_" + s.user.id;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, "1"); } catch (e) { return; }
+    try {
+      const r = await fetch(C.url + "/functions/v1/roblox-oauth", {
+        method: "POST",
+        headers: { apikey: C.key, Authorization: "Bearer " + s.access_token, "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "claim" }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (j.id) BB.toast("Bloombot is linking " + (j.username || "your Roblox account") + " to your account.", "ok", { title: "Roblox linked" });
+    } catch (e) { /* tries again next visit */ }
+  }
 
   /* roblox-callback.html: finish the connection. */
   function robloxCallback() {
@@ -1316,11 +1344,34 @@
       $("rcb-retry").hidden = !retry;
       $("rcb-back").hidden = kind === "wait";
     };
-    $("rcb-retry").onclick = () => { $("rcb-retry").disabled = true; BB.robloxConnect().finally(() => { $("rcb-retry").disabled = false; }); };
+    $("rcb-retry").onclick = () => { $("rcb-retry").disabled = true; BB.robloxConnect({ login: !!(saved && saved.mode === "login") && !BB.session }).finally(() => { $("rcb-retry").disabled = false; }); };
     if (err) return show("bad", "Roblox wasn't connected", err === "access_denied" ? "You cancelled on Roblox. Nothing was changed." : "Roblox didn't finish the connection. Please try again.", true);
     if (!code || !saved || !state || state !== saved.state || Date.now() - saved.t > 15 * 60 * 1000)
       return show("bad", "That link ran out", "Start again from the Connect Roblox button.", true);
     let started = false;
+    if (saved.mode === "login") {
+      (async () => {
+        show("wait", "Logging in with Roblox…", "Checking your Roblox account with Roblox.");
+        let j = {};
+        try {
+          const r = await fetch(C.url + "/functions/v1/roblox-oauth", {
+            method: "POST",
+            headers: { apikey: C.key, "Content-Type": "application/json" },
+            body: JSON.stringify({ mode: "login", code, verifier: saved.verifier }),
+          });
+          j = await r.json().catch(() => ({}));
+          if (!r.ok && !j.error) j.error = r.status === 404 ? "Roblox login isn't switched on yet. Try again later." : "Something went wrong. Please try again.";
+        } catch (e) { j = { error: "Network error. Check your connection and try again." }; }
+        if (j.error || !j.token_hash) return show("bad", "You weren't logged in", j.error || "Something went wrong. Please try again.", true);
+        const { error } = await BB.sb.auth.verifyOtp({ token_hash: j.token_hash, type: "magiclink" }).then(r => r, e => ({ error: e }));
+        if (error) return show("bad", "You weren't logged in", "Couldn't finish logging in. Please try again.", true);
+        show("ok", j.created ? "Welcome to Bloombot!" : "Logged in!", j.created
+          ? "You're logged in with " + j.username + ". Connect Discord next to get your Bloombot account."
+          : "You're logged in with " + j.username + ".", false);
+        setTimeout(() => { location.href = back; }, j.created ? 2500 : 1200);
+      })();
+      return;
+    }
     BB.onAuth(async sess => {
       if (started) return;
       if (!sess) return show("bad", "Log in first", "Log in to Bloombot, then connect Roblox again.", false);
