@@ -5783,3 +5783,23 @@ body:has(dialog[open]) .xm-hero *,body:has(dialog[open]) .xm-hero *::before,body
   .tv-msg{margin-left:0;width:100%}
 }
 @media (max-width:560px){.gbtn.tr-view{height:32px;min-width:0;padding:0 13px;font-size:.9rem}.tb-btn.gbtn{width:38px;padding:0}}
+/* offer view: account + message tiles in one even row */
+.tv-foot{flex-direction:column;flex-wrap:nowrap;align-items:stretch}
+.tv-accs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;flex:none}
+.gacc{--c:#30343d;--in:rgba(210,215,225,.22);position:relative;isolation:isolate;display:flex;align-items:center;gap:10px;min-width:0;height:52px;padding:0 12px;box-sizing:border-box;border:2px solid #0c0e12;border-radius:4px;background:var(--c);box-shadow:inset 0 0 0 2px var(--in),inset 0 -4px 0 rgba(0,0,0,.18);color:#fff;text-decoration:none;transition:filter .12s}
+.gacc::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/weld.png) 0 0/38px 38px repeat;filter:grayscale(100%);opacity:.18;pointer-events:none}
+a.gacc:hover{filter:brightness(1.12)}
+a.gacc:active{transform:translateY(1px);filter:brightness(.94)}
+a.gacc:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.gacc img{width:26px;height:26px;flex:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}
+.gacc-t{display:flex;flex-direction:column;min-width:0;line-height:1.15}
+.gacc-t em{font-style:normal;font-size:.68rem;font-weight:900;text-transform:uppercase;letter-spacing:.05em;opacity:.78}
+.gacc-t strong{font-size:.95rem;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:-1px -1px 0 rgba(0,0,0,.55),1px -1px 0 rgba(0,0,0,.55),-1px 1px 0 rgba(0,0,0,.55),1px 1px 0 rgba(0,0,0,.55)}
+.gacc-go{margin-left:auto;flex:none;font:900 1.1rem/1 "Nunito",sans-serif;opacity:.75}
+.gacc-discord{--c:#4752c4;--in:rgba(175,185,255,.45)}
+.gacc-roblox{--c:#353a45}
+.gacc-msg{--c:#4bb52a;--in:rgba(190,255,150,.5)}
+.gacc-msg .gacc-go{font-size:1.5rem}
+.gacc.off{opacity:.6}
+[data-theme=light] .gacc{border-color:#2a2418}
+[data-theme=light] .gacc,[data-theme=light] .gacc-t em,[data-theme=light] .gacc-t strong{color:#fff}

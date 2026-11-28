@@ -37,30 +37,6 @@
     return h < 1 ? Math.max(1, Math.round(h * 60)) + "m left" : Math.round(h) + "h left";
   };
 
-  const NS = "http://www.w3.org/2000/svg";
-  function icon(kind) {
-    const svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", kind === "discord" ? "0 0 24 24" : "0 0 24 24");
-    svg.setAttribute("class", "tc-ico");
-    svg.setAttribute("aria-hidden", "true");
-    const path = document.createElementNS(NS, "path");
-    path.setAttribute("fill", "currentColor");
-    path.setAttribute("d", kind === "discord"
-      ? "M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.4C.6 9 0 13.6.3 18.1a19.9 19.9 0 0 0 6 3l1.3-2a13 13 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4-2 1 1.3 2a19.8 19.8 0 0 0 6-3c.5-5.2-.8-9.7-3.8-13.7ZM8.5 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm7 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"
-      : "M6.3 1 1 18.7 17.7 23 23 5.3 6.3 1Zm7.9 14.2-4.1-1.1 1.1-4.1 4.1 1.1-1.1 4.1Z");
-    svg.append(path);
-    return svg;
-  }
-  /* A labelled account pill: icon, which app, and the name. Links when we have a safe link. */
-  function account(kind, name, href) {
-    const a = el(href ? "a" : "span", "acc " + kind);
-    if (href) { a.href = href; a.target = "_blank"; a.rel = "noopener nofollow"; }
-    const t = el("span", "acc-t");
-    t.append(el("em", null, kind === "discord" ? "Discord" : "Roblox"), el("strong", null, name));
-    a.append(icon(kind), t);
-    return a;
-  }
-
   /* ── compact list, like the in-game "All Trades" board ──
      One row per ad: who, the units they give, a swap tile, the units they want,
      then verified shield, time and View (opens the full ad). */
@@ -267,17 +243,27 @@
     const nm = el("span", "tr-names");
     nm.append(el("strong", null, name), el("span", null, when(a.created_at) + (a.expires_at && left(a.expires_at) ? " · " + left(a.expires_at) : "")));
     who.append(av, nm);
+    /* accounts + Message: one row of game tiles, same height */
     const accs = el("div", "tv-accs");
-    accs.append(account("discord", a.discord_name || (did ? "User " + did.slice(-4) : "Unknown"), did ? "https://discord.com/users/" + did : null));
+    const tile = (kind, label, val, href, pic) => {
+      const t = el(href ? "a" : "div", "gacc gacc-" + kind + (href ? "" : " off"));
+      if (href) { t.href = href; if (/^https:/.test(href)) { t.target = "_blank"; t.rel = "noopener nofollow"; } }
+      const i = el("img"); i.src = pic; i.alt = ""; i.width = i.height = 26;
+      const tx = el("span", "gacc-t");
+      tx.append(el("em", null, label), el("strong", null, val));
+      t.append(i, tx);
+      if (href) { const ar = el("span", "gacc-go"); ar.setAttribute("aria-hidden", "true"); ar.textContent = kind === "msg" ? "\u203a" : "\u2197"; t.append(ar); }
+      return t;
+    };
+    accs.append(tile("discord", "Discord", a.discord_name || (did ? "User " + did.slice(-4) : "Unknown"), did ? "https://discord.com/users/" + did : null, "img/discord_stud_white.png"));
     const r = BB.safeUrl(a.roblox_url);
-    accs.append(account("roblox", a.roblox_name || (r ? "Profile" : "Not linked"), r));
-    foot.append(who, accs);
+    accs.append(tile("roblox", "Roblox", a.roblox_name || (r ? "Profile" : "Not linked"), r, "img/rbx_stud.png"));
     if (did && !own) {
-      const m = el("a", "gbtn gb-green tv-msg", "Message");
-      m.href = "messages.html?to=" + encodeURIComponent(did);
+      const m = tile("msg", "Bloombot", "Message", "messages.html?to=" + encodeURIComponent(did), "img/envelope.png");
       m.title = "Message " + name + " on Bloombot";
-      foot.append(m);
+      accs.append(m);
     }
+    foot.append(who, accs);
     more.append(foot);
 
     box.append(head, sides, more);
