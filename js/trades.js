@@ -62,11 +62,12 @@
     const out = rows.slice(0, max).map(r => {
       const t = el("span", "ut");
       t.style.setProperty("--rc", rcol(r.item));
-      t.title = (r.qty > 1 ? r.qty + "x " : "") + r.item.name;
+      t.title = (r.bulk ? "Bulk " : r.qty > 1 ? r.qty + "x " : "") + r.item.name;
       const i = BB.itemImg(r.item);
       i.width = i.height = 48;
       t.append(i);
-      if (r.qty > 1) t.append(el("b", null, "x" + r.qty));
+      if (r.bulk) { t.classList.add("bulk"); t.append(el("i", "ut-bulk", "BULK")); }
+      else if (r.qty > 1) t.append(el("b", null, "x" + r.qty));
       if (big) { t.classList.add("big"); t.append(el("span", "ut-n", r.item.name)); }
       return t;
     });
@@ -519,7 +520,13 @@
     $("adtext").hidden = !open;
     $("adedit").setAttribute("aria-expanded", open ? "true" : "false");
     $("adedit").textContent = open ? "Done" : "Edit text";
-    if (open && focus) { const t = $("adtext"); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+    $("adedit").classList.toggle("on", open);
+    if (open && focus) {
+      const t = $("adtext");
+      t.focus({ preventScroll: true });
+      t.setSelectionRange(t.value.length, t.value.length);
+      t.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }
   }
   $("adedit").onclick = () => editText($("adtext").hidden, true);
   $("adwrite").onclick = () => editText(true, true);

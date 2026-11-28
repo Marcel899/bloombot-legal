@@ -674,8 +674,9 @@ trades_body = hero("trading", "Trade ads", "Every live Bloombot trade ad, from e
 </div>
 <div class="cz-out">
 <div class="cz-out-top"><strong>Preview</strong><span class="cz-sub">how it shows in All trades</span><button class="cz-edit" id="adedit" type="button" aria-expanded="false">Edit text</button><span id="adcount" class="count">0/200</span></div>
-<div class="cz-prev" id="adprev"><div id="adprevbody"></div><p class="cz-empty" id="adempty">Pick units above, or <button type="button" id="adwrite">write it yourself</button>.</p></div>
 <textarea id="adtext" rows="2" maxlength="220" placeholder="e.g. tesla + 2x peashooter for beehive" aria-label="Your trade ad" hidden></textarea>
+<div class="cz-prev" id="adprev"><div id="adprevbody"></div><p class="cz-empty" id="adempty">Pick units above, or <button type="button" id="adwrite">write it yourself</button>.</p></div>
+
 <p class="cz-hint" id="adhint" aria-live="polite"></p>
 </div>
 <div class="cz-foot">

@@ -37,19 +37,19 @@
       if (id) byIcon.set(id, v);
     });
     const names = [...byName.keys()].sort((a, b) => b.length - a.length).map(esc);
-    nameRe = new RegExp("(?<![a-z0-9])(?:(\\d{1,3})\\s*x\\s*)?(" + names.join("|") + ")s?(?:\\s*x\\s*(\\d{1,3}))?(?![a-z0-9])", "gi");
+    nameRe = new RegExp("(?<![a-z0-9])(?:(bulk)\\s+)?(?:(\\d{1,3})\\s*x\\s*)?(" + names.join("|") + ")s?(?:\\s*x\\s*(\\d{1,3}))?(?![a-z0-9])", "gi");
     return vals;
   }
   /* The units mentioned in a piece of text (unit emojis or names), with amounts. */
   function units(text) {
     const got = new Map();
-    const add = (it, q) => { const r = got.get(it.name) || { item: it, qty: 0 }; r.qty = Math.min(999, r.qty + Math.max(1, parseInt(q) || 1)); got.set(it.name, r); };
-    const rest = String(text || "").replace(/(?:(\d{1,3})\s*x\s*)?<a?:(\w{2,32}):(\d{15,22})>(?:\s*x\s*(\d{1,3}))?/gi, (m, q1, nm, id, q2) => {
+    const add = (it, q, b) => { const r = got.get(it.name) || { item: it, qty: 0 }; r.qty = Math.min(999, r.qty + Math.max(1, parseInt(q) || 1)); if (b) r.bulk = true; got.set(it.name, r); };
+    const rest = String(text || "").replace(/(?:(bulk)\s+)?(?:(\d{1,3})\s*x\s*)?<a?:(\w{2,32}):(\d{15,22})>(?:\s*x\s*(\d{1,3}))?/gi, (m, b, q1, nm, id, q2) => {
       const it = byIcon.get(id) || byName.get(nm.replace(/_/g, " ").toLowerCase());
-      if (it) add(it, q1 || q2);
+      if (it) add(it, q1 || q2, b);
       return " ";
     });
-    if (nameRe) rest.replace(nameRe, (m, q1, nm, q2) => { const it = byName.get(nm.toLowerCase()); if (it) add(it, q1 || q2); return " "; });
+    if (nameRe) rest.replace(nameRe, (m, b, q1, nm, q2) => { const it = byName.get(nm.toLowerCase()); if (it) add(it, q1 || q2, b); return " "; });
     return [...got.values()];
   }
   /* A trade ad's two sides: what the poster has (you'd get) and what they want (you'd give).
@@ -88,41 +88,42 @@
     try { await load(); } catch (e) { BB.toast("Couldn't load values. Try again in a minute.", "bad"); return; }
     const who = BB.plain(name || "") || "this trader";
     const sides = { give: give.map(r => ({ ...r })), get: get.map(r => ({ ...r })) };
-    const back = el("div", "wm-back");
-    const box = el("form", "wm panel of-dlg");
+    /* Game-style panel like the trade ad view: header with Go Back + Send Offer!, You Give / You Get tiles. */
+    const back = el("div", "wm-back tv-back");
+    const box = el("form", "ofg");
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-modal", "true");
     box.setAttribute("aria-labelledby", "of-h");
     const opener = document.activeElement;
-    const close = () => { back.remove(); document.removeEventListener("keydown", esc2); if (opener && opener.focus) opener.focus({ preventScroll: true }); };
+    const close = () => { back.remove(); document.documentElement.classList.remove("upop-lock"); document.removeEventListener("keydown", esc2); if (opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true }); };
     const esc2 = e => { if (e.key === "Escape" && !box.querySelector(".sugs:not([hidden])")) close(); };
     document.addEventListener("keydown", esc2);
     back.onclick = e => { if (e.target === back) close(); };
 
-    const head = el("div", "of-head");
-    const hi = el("span", "of-hi"); const hii = el("img"); hii.src = "img/swap.png"; hii.alt = ""; hi.append(hii);
-    const ht = el("div");
-    const h = el("h2", null, replyTo ? "Counter offer" : "Make an offer"); h.id = "of-h";
-    ht.append(h, el("p", null, "To " + who + " · sent as a Bloombot message"));
-    const x = el("button", "dms-x"); x.type = "button"; x.setAttribute("aria-label", "Close");
-    x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M7 7l10 10M17 7 7 17"/></svg>';
-    x.onclick = close;
-    head.append(hi, ht, x);
-
-    const cols = el("div", "of-cols");
-    const vbox = el("div", "of-verdict");
-    const send = el("button", "brick green of-send", replyTo ? "Send counter offer" : "Send offer");
+    const head = el("div", "tv-head");
+    const h = el("h2", null, (replyTo ? "Counter Offer to " : "Offer to ") + who); h.id = "of-h";
+    const acts = el("div", "tv-acts");
+    const goBack = el("button", "gbtn gb-navy", "Go Back"); goBack.type = "button"; goBack.onclick = close;
+    const send = el("button", "gbtn gb-purple of-send", replyTo ? "Send Counter!" : "Send Offer!");
     send.type = "submit";
+    acts.append(goBack, send);
+    head.append(h, acts);
+
+    const RC = { secret: "#3b3f4a", leaderboard: "#dc3232", exclusive: "#e07a10", godly: "#f5c83c", mythic: "#a94fff", legendary: "#f0a020", epic: "#8a3ff0", rare: "#14aeea", uncommon: "#28a828", common: "#6b7280", lowrarityvaluable: "#1f9d8a", item: "#5b6b8a" };
+    const rc = it => RC[String((it && it.rarity) || "").toLowerCase().replace(/\W/g, "")] || "#5b6b8a";
+    const cols = el("div", "tv-sides of-cols");
+    const vbox = el("div", "of-verdict");
     const draw = {};
     const sideBox = (key, title) => {
-      const col = el("section", "of-side " + key);
+      const col = el("section", "tv-side of-side " + key);
       const top = el("div", "of-st");
       const sum = el("span", "of-sum");
       top.append(el("h3", null, title), sum);
-      const list = el("div", "of-list");
+      const list = el("div", "of-tiles");
       const pick = el("div", "of-find");
+      pick.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM16 16l5 5"/></svg>';
       const inp = el("input", "of-q");
-      inp.type = "search"; inp.placeholder = "Add a unit…"; inp.autocomplete = "off";
+      inp.type = "search"; inp.placeholder = key === "give" ? "Add a unit you give…" : "Add a unit you want…"; inp.autocomplete = "off";
       inp.setAttribute("aria-label", title + ": add a unit");
       const sug = el("div", "sugs"); sug.hidden = true;
       pick.append(inp, sug);
@@ -158,25 +159,29 @@
       inp.onblur = () => setTimeout(() => { opts = []; drawSug(); }, 120);
       draw[key] = () => {
         list.replaceChildren(...sides[key].map((r, i) => {
-          const row = el("div", "of-row");
-          const q = el("div", "col-qty");
-          const mi = el("button", "col-qb", "−"); mi.type = "button"; mi.setAttribute("aria-label", "One less " + r.item.name);
-          const qn = el("span", "of-qn", String(r.qty));
-          const pl = el("button", "col-qb", "+"); pl.type = "button"; pl.setAttribute("aria-label", "One more " + r.item.name);
+          const c = el("div", "ocard");
+          c.style.setProperty("--rc", rc(r.item));
+          c.title = r.item.name + (r.item.est > 0 ? " · " + BB.fmt(r.item.est) + " each" : "");
+          const x = el("button", "ocard-x", "×"); x.type = "button"; x.setAttribute("aria-label", "Remove " + r.item.name);
+          x.onclick = () => { sides[key].splice(i, 1); update(); };
+          const pic = el("div", "ocard-pic");
+          pic.append(BB.itemImg(r.item, null));
+          if (r.qty > 1) pic.append(el("b", null, "x" + r.qty));
+          const q = el("div", "ocard-q");
+          const mi = el("button", null, "−"); mi.type = "button"; mi.setAttribute("aria-label", "One less " + r.item.name);
+          const pl = el("button", null, "+"); pl.type = "button"; pl.setAttribute("aria-label", "One more " + r.item.name);
           mi.onclick = () => { if (r.qty > 1) r.qty--; else sides[key].splice(i, 1); update(); };
           pl.onclick = () => { r.qty = Math.min(999, r.qty + 1); update(); };
-          q.append(mi, qn, pl);
-          const t = el("span", "of-rt");
-          t.append(el("strong", null, r.item.name), el("span", null, r.item.est > 0 ? BB.fmt(r.item.est * r.qty) : "No value"));
-          row.append(BB.itemImg(r.item, "of-img"), t, q);
-          return row;
+          q.append(mi, el("span", null, String(r.qty)), pl);
+          c.append(x, pic, el("span", "ocard-n", r.item.name), q);
+          return c;
         }));
-        if (!sides[key].length) list.append(el("p", "of-empty", key === "give" ? "What you'll give" : "What you want from " + who));
-        sum.textContent = sides[key].length ? BB.fmt(total(sides[key])) : "";
+        if (!sides[key].length) list.append(el("p", "of-empty", key === "give" ? "Add what you'll give" : "Add what you want from " + who));
+        sum.textContent = sides[key].length ? "≈ " + BB.fmt(total(sides[key])) : "";
       };
       return col;
     };
-    cols.append(sideBox("give", "You give"), el("span", "of-arrow", "⇄"), sideBox("get", "You get"));
+    cols.append(sideBox("give", "You Give"), sideBox("get", "You Get"));
     const update = () => {
       draw.give(); draw.get();
       const v = verdict(total(sides.give), total(sides.get));
@@ -184,7 +189,7 @@
       vbox.replaceChildren();
       if (v) {
         const i = el("img"); i.src = "img/" + v.kind + ".png"; i.alt = "";
-        vbox.append(i, el("strong", null, v.text), el("span", null, "You give " + BB.fmt(total(sides.give)) + " · you get " + BB.fmt(total(sides.get))));
+        vbox.append(i, el("strong", null, v.text), el("span", null, BB.fmt(total(sides.give)) + " for " + BB.fmt(total(sides.get))));
       } else vbox.append(el("span", null, "Add units to both sides to see if it's fair."));
       send.disabled = !sides.give.length || !sides.get.length;
     };
@@ -203,11 +208,14 @@
       if (onSent) onSent(data);
       else BB.toast("Sent to " + who + ".", "ok", { title: "Offer sent", action: { label: "Open chat", run: () => { location.href = "messages.html?to=" + encodeURIComponent(to); } } });
     };
-    box.append(head, cols, vbox, send);
+    const foot = el("div", "of-foot");
+    foot.append(vbox, el("p", "of-note2", "Sent to " + who + " as a Bloombot message. They can accept, counter or decline."));
+    box.append(head, cols, foot);
     back.append(box);
     document.body.append(back);
+    document.documentElement.classList.add("upop-lock");
     update();
-    setTimeout(() => box.querySelector(sides.give.length ? ".get .of-q" : ".give .of-q").focus(), 60);
+    setTimeout(() => box.querySelector(sides.give.length ? ".get .of-q" : ".give .of-q").focus({ preventScroll: true }), 60);
   };
 
   /* ── the card in a chat ── */
