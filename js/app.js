@@ -27,6 +27,17 @@
   };
   /* Link text that looks like a web address (e.g. "roblox.com/free") */
   const looksLikeUrl = t => /^\s*(?:https?:\/\/|www\.)\S|^\s*[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:[/:?#]\S*)?\s*$/i.test(t);
+  /* Open a suggestion list upward when there is no room below it, and cap its height to the screen. */
+  BB.fitSugs = list => {
+    list.classList.remove("up");
+    list.style.maxHeight = "";
+    if (list.hidden) return;
+    const box = list.parentElement.getBoundingClientRect(), h = list.scrollHeight;
+    const below = innerHeight - box.bottom - 12, above = box.top - 12;
+    const up = h > below && above > below;
+    list.classList.toggle("up", up);
+    list.style.maxHeight = Math.max(140, Math.min(340, up ? above : below)) + "px";
+  };
   BB.fmt = n => {
     if (n == null || isNaN(n)) return "–";
     const a = Math.abs(n);

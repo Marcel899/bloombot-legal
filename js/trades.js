@@ -571,6 +571,7 @@
         return o;
       }));
       list.hidden = !opts.length;
+      BB.fitSugs(list);
     };
     const choose = it => {
       const have = pick[key].find(r => r.item.name === it.name);
