@@ -104,6 +104,7 @@
     const r = el("article", "trow" + (own ? " own" : "") + (hit.length ? " match" : ""));
     const who = el("a", "tr-who");
     who.href = "profile.html?id=" + encodeURIComponent(a.discord_id);
+    who.dataset.name = BB.plain(a.discord_name || "") || "Trader";
     who.title = "See " + (a.discord_name || "this trader") + "'s profile";
     if (BB.openProfile && BB.isId(String(a.discord_id))) who.onclick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); BB.openProfile(a.discord_id, { name: a.discord_name, avatar: a.discord_avatar }); };
     const av = el("img", "tr-av");
@@ -237,6 +238,7 @@
     const foot = el("div", "tv-foot");
     const who = el("a", "tr-who");
     who.href = "profile.html?id=" + encodeURIComponent(a.discord_id);
+    who.dataset.name = BB.plain(a.discord_name || "") || "Trader";
     if (BB.openProfile && did) who.onclick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); close(true); BB.openProfile(did, { name: a.discord_name, avatar: a.discord_avatar }); };
     const av = el("img", "tr-av");
     av.alt = ""; av.src = BB.safeUrl(a.discord_avatar) || "img/flower.png";
@@ -271,12 +273,12 @@
     back.append(box);
     document.body.append(back);
     document.documentElement.classList.add("upop-lock");
-    const key = e => { if (e.key === "Escape" && !document.querySelector(".wm-back:not(.tv-back)")) close(); };
+    const key = e => { if (e.key === "Escape" && [...document.querySelectorAll(".wm-back")].pop() === back) close(); };
     function close(quick) {
       if (!back.isConnected) return;
       closeView = null;
       document.removeEventListener("keydown", key);
-      document.documentElement.classList.remove("upop-lock");
+      if (!document.querySelector(".wm-back:not(.tv-back)")) document.documentElement.classList.remove("upop-lock");
       back.remove();
       if (!quick && opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true });
     }

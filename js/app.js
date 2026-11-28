@@ -1652,14 +1652,15 @@
       if (!back.isConnected) return;
       popOpen = null;
       document.removeEventListener("keydown", key);
-      document.documentElement.classList.remove("upop-lock");
+      /* Keep the page locked when the profile was opened over another window (an open trade ad). */
+      if (!document.querySelector(".wm-back:not(.upop-back)")) document.documentElement.classList.remove("upop-lock");
       if (quick) back.remove();
       else { back.classList.add("out"); setTimeout(() => back.remove(), 180); }
       if (opener && opener.focus && !quick) opener.focus({ preventScroll: true });
     };
     popOpen = close;
     const key = e => {
-      if (e.key === "Escape" && !document.querySelector(".wm-back:not(.upop-back)")) { e.preventDefault(); close(); }
+      if (e.key === "Escape" && [...document.querySelectorAll(".wm-back")].pop() === back) { e.preventDefault(); e.stopImmediatePropagation(); close(); }
       if (e.key === "Tab") {
         const f = [...box.querySelectorAll("a[href],button:not([disabled])")];
         if (!f.length) return;

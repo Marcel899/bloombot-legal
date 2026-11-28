@@ -5983,3 +5983,5 @@ a.gacc:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 .lg-rbx img{width:20px;height:20px}
 .lg-rbx:hover{filter:brightness(1.06)}
 .lg-rbx.busy{opacity:.7;cursor:wait}
+/* profile popup opens above an open trade ad / offer window */
+.upop-back{z-index:140}
