@@ -1,0 +1,809 @@
+/* Inventory screenshot reader for the collection page.
+   Finds the item tiles in a Garden TD inventory screenshot (any device, any UI size),
+   works out which unit each tile shows and reads its xN amount badge:
+     1. tiles   - every tile has a bright one-colour frame; frames of the most common
+                  square size that line up in a grid are the tiles.
+     2. icon    - the tile picture, shrunk to a 16 x 16 colour grid, is compared with every
+                  unit icon (data/inv-refs.json, laid over the tile's own background colour).
+     3. name    - the white name label is compared with each close guess written in the
+                  game's font, so look-alike icons (Bronze / Silver / Gold, shared art) are told apart.
+     4. amount  - the white "x12" badge in the top right, read digit by digit.
+   Everything runs in the browser: the picture never leaves the device. */
+(() => {
+  const BBX = window.BB || (window.BB = {});
+  /* The game writes names and amounts in a Comic Neue style font (SIL Open Font License), self-hosted. */
+  const FONT = "'BB Comic', 'Comic Neue', 'Comic Sans MS', sans-serif";
+  let fontReady = null;
+  function loadFont(base) {
+    if (!fontReady) {
+      fontReady = (async () => {
+        try {
+          const f = new FontFace("BB Comic", "url(" + (base || "") + "fonts/comic-neue-latin-700.woff2)", { weight: "700" });
+          await f.load();
+          document.fonts.add(f);
+        } catch (e) { /* falls back to a system font */ }
+      })();
+    }
+    return fontReady;
+  }
+
+  /* ── colour tests ───────────────────────────────────────── */
+  const isFrame = (r, g, b) => {
+    const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+    const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    return mx >= 165 && (mx - mn) * 2 >= mx;
+  };
+  const isWhite = (r, g, b) => r > 150 && g > 150 && b > 150 && Math.max(r, g, b) - Math.min(r, g, b) < 70;
+  const isDark = (r, g, b) => r < 70 && g < 70 && b < 70;
+
+  /* Connected parts of a mask (4-neighbour), with their boxes. */
+  function parts(test, px, W, x0, y0, w, h, keepLabels) {
+    const lab = new Int32Array(w * h).fill(-1);
+    const par = [];
+    const find = a => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const o = ((y + y0) * W + x + x0) * 4;
+        if (!test(px[o], px[o + 1], px[o + 2])) continue;
+        const i = y * w + x;
+        const l = x > 0 ? lab[i - 1] : -1, u = y > 0 ? lab[i - w] : -1;
+        if (l < 0 && u < 0) { lab[i] = par.length; par.push(par.length); }
+        else if (l >= 0 && u >= 0) {
+          const a = find(l), b = find(u);
+          lab[i] = a;
+          if (a !== b) par[b] = a;
+        } else lab[i] = l >= 0 ? l : u;
+      }
+    }
+    const box = new Map();
+    for (let i = 0; i < w * h; i++) {
+      if (lab[i] < 0) continue;
+      const r = find(lab[i]);
+      lab[i] = r;
+      const x = i % w, y = (i / w) | 0;
+      let b = box.get(r);
+      if (!b) { b = { id: r, x0: x, y0: y, x1: x, y1: y, n: 0 }; box.set(r, b); }
+      if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x;
+      if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y;
+      b.n++;
+    }
+    const out = [...box.values()].map(b => ({ id: b.id, x: b.x0 + x0, y: b.y0 + y0, w: b.x1 - b.x0 + 1, h: b.y1 - b.y0 + 1, n: b.n }));
+    if (keepLabels) out.lab = lab;
+    return out;
+  }
+
+  function partsOf(test, W, H) {
+    const lab = new Int32Array(W * H).fill(-1), par = [];
+    const find = a => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (!test(i)) continue;
+      const l = x > 0 ? lab[i - 1] : -1, u = y > 0 ? lab[i - W] : -1;
+      if (l < 0 && u < 0) { lab[i] = par.length; par.push(par.length); }
+      else if (l >= 0 && u >= 0) { const a = find(l), b = find(u); lab[i] = a; if (a !== b) par[b] = a; }
+      else lab[i] = l >= 0 ? l : u;
+    }
+    const box = new Map();
+    for (let i = 0; i < W * H; i++) {
+      if (lab[i] < 0) continue;
+      const r = find(lab[i]), x = i % W, y = (i / W) | 0;
+      let b = box.get(r);
+      if (!b) { b = [x, y, x, y, 0]; box.set(r, b); }
+      if (x < b[0]) b[0] = x; if (x > b[2]) b[2] = x; if (y < b[1]) b[1] = y; if (y > b[3]) b[3] = y; b[4]++;
+    }
+    return [...box.values()].map(b => ({ x: b[0], y: b[1], w: b[2] - b[0] + 1, h: b[3] - b[1] + 1, n: b[4] }));
+  }
+
+  /* ── 1. tiles ───────────────────────────────────────────── */
+  /* Frame pixels, then grown by one pixel so frames blurred by scaling or JPEG still close into rings. */
+  const isFrameSoft = (r, g, b) => {
+    const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+    const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    if ((mx - mn) * 2.5 < mx) return false;
+    return b >= r && b >= g ? mx >= 140 : mx >= 172;   // purple frames are darker than gold ones
+  };
+  function findTiles(px, W, H) {
+    const m = new Uint8Array(W * H);
+    for (let i = 0, o = 0; i < W * H; i++, o += 4) if (isFrameSoft(px[o], px[o + 1], px[o + 2])) m[i] = 1;
+    const d = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (m[i] || (x > 0 && m[i - 1]) || (x < W - 1 && m[i + 1]) || (y > 0 && m[i - W]) || (y < H - 1 && m[i + W])) d[i] = 1;
+    }
+    const test = i => d[i] === 1;
+    const min = Math.max(24, Math.min(W, H) * 0.05), max = Math.min(W, H) * 0.6;
+    const ps = partsOf(test, W, H)
+      .filter(p => p.w >= min && p.w <= max && p.h >= p.w * 0.25 && p.h <= p.w * 1.12 && p.n < p.w * p.h * 0.55);
+    const sq = ps.filter(p => p.h >= p.w * 0.9 && p.n > p.w * 0.25);
+    if (!sq.length) return { size: 0, tiles: [] };
+    let best = null;
+    for (const p of sq) {
+      const same = sq.filter(q => Math.abs(q.w - p.w) <= p.w * 0.05);
+      if (!best || same.length > best.length) best = same;
+    }
+    const size = best.map(p => p.w).sort((a, b) => a - b)[best.length >> 1];
+    let tiles = ps.filter(p => Math.abs(p.w - size) <= size * 0.07).map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h, full: p.h >= size * 0.93 }));
+    /* the grid: columns and rows a whole number of steps apart */
+    const full = tiles.filter(t => t.full);
+    /* lines of tiles: cluster the positions; lines with one tile only (side buttons) don't set the step */
+    const lines = vals => {
+      const cl = [];
+      for (const v of vals.slice().sort((a, b) => a - b)) {
+        const c = cl.find(c => Math.abs(c.v - v) <= size * 0.06);
+        if (c) { c.n++; c.s += v; c.v = c.s / c.n; } else cl.push({ v, n: 1, s: v });
+      }
+      const many = cl.filter(c => c.n >= 2);
+      return many.length >= 2 ? many : cl;
+    };
+    const stepOf = vals => {
+      const cl = lines(vals).map(c => c.v).sort((a, b) => a - b), d = [];
+      for (let i = 1; i < cl.length; i++) { const g = cl[i] - cl[i - 1]; if (g >= size * 1.01 && g <= size * 1.5) d.push(g); }
+      return d.length ? d.sort((a, b) => a - b)[d.length >> 1] : 0;
+    };
+    const fit = (vals, step) => {
+      if (!step) return () => true;
+      const anchor = lines(vals).sort((a, b) => b.n - a.n)[0].v;
+      return v => { const k = (v - anchor) / step; return Math.abs(k - Math.round(k)) * step <= size * 0.06; };
+    };
+    const xs = full.map(t => t.x), ys = full.map(t => t.y);
+    const okX = fit(xs, stepOf(xs)), okY = fit(ys, stepOf(ys));
+    tiles = tiles.filter(t => okX(t.x) && (t.full ? okY(t.y) : true));
+    /* columns with a single tile next to a busy grid are buttons, not tiles */
+    const colN = x => full.filter(t => Math.abs(t.x - x) <= size * 0.06).length;
+    const most = Math.max(...tiles.map(t => colN(t.x)));
+    if (most >= 3) tiles = tiles.filter(t => colN(t.x) >= 2 || !t.full);
+    /* fill holes in the grid: a tile whose frame was too blurry to close into a ring */
+    const fx = tiles.filter(t => t.full);
+    if (fx.length >= 4) {
+      const sx = stepOf(fx.map(t => t.x)), sy = stepOf(fx.map(t => t.y));
+      const cx = lines(fx.map(t => t.x)).map(c => c.v), cy = lines(fx.map(t => t.y)).map(c => c.v);
+      const span = (cl, st) => { const a = Math.min(...cl), b = Math.max(...cl), out = []; if (!st) return cl; for (let v = a; v <= b + st * 0.5; v += st) out.push(Math.round(v)); return out; };
+      const ring = (x, y) => {
+        let on = 0, n = 0;
+        const add = (X, Y) => { if (X < 0 || Y < 0 || X >= W || Y >= H) return; n++; if (d[Y * W + X]) on++; };
+        for (let k = 0; k < size; k += 2) for (let b = 0; b < 3; b++) { add(x + k, y + b); add(x + k, y + size - 1 - b); add(x + b, y + k); add(x + size - 1 - b, y + k); }
+        return n ? on / n : 0;
+      };
+      for (const X of span(cx, sx)) for (const Y of span(cy, sy)) {
+        if (X < 0 || Y < 0 || X + size > W || Y + size > H) continue;
+        if (tiles.some(t => Math.abs(t.x - X) < size * 0.3 && Math.abs(t.y - Y) < size * 0.3)) continue;
+        if (ring(X, Y) >= 0.4) tiles.push({ x: X, y: Y, w: size, h: size, full: true, filled: true });
+      }
+    }
+    for (const t of tiles) {
+      if (t.full) continue;
+      t.cutTop = !rowFrame(d, W, t.x, t.w, t.y + 2);
+      t.vis = t.h / size;
+      /* rebuild the whole tile box from what is visible */
+      if (t.cutTop) t.y = t.y + t.h - size;
+      t.h = size;
+    }
+    tiles.sort((a, b) => (Math.abs(a.y - b.y) > size * 0.3 ? a.y - b.y : a.x - b.x));
+    return { size, tiles };
+  }
+  function rowFrame(m, W, x0, n, y) {
+    let k = 0;
+    for (let x = x0; x < x0 + n; x++) if (m[y * W + x]) k++;
+    return k > n * 0.6;
+  }
+
+  /* ── 2. icon ────────────────────────────────────────────── */
+  let REFS = null;
+  async function loadRefs(url) {
+    if (REFS) return REFS;
+    const r = await fetch(url || "data/inv-refs.json");
+    if (!r.ok) throw new Error("refs " + r.status);
+    const j = await r.json();
+    const bin = atob(j.px);
+    const px = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) px[i] = bin.charCodeAt(i);
+    REFS = { g: j.g, items: j.items, px, cache: new Map() };
+    return REFS;
+  }
+  const INSET = 0.05;  // picture starts this far inside the frame box (share of tile size)
+
+  /* which grid cells to compare: not the stars / badge (top), the LIMITED ribbon
+     (top-right corner) or the name label (bottom) */
+  function weights(g) {
+    const w = new Float32Array(g * g);
+    for (let y = 0; y < g; y++) for (let x = 0; x < g; x++) {
+      let v = 1;
+      if (y < g * 0.25) v = 0;
+      if (y >= g * 0.8) v = 0;
+      if (x - y >= g * 0.5) v = 0;
+      w[y * g + x] = v;
+    }
+    return w;
+  }
+
+  /* the reference icons laid over one background colour */
+  function refsOn(bg) {
+    const key = bg.map(v => v >> 3).join(",");
+    let out = REFS.cache.get(key);
+    if (out) return out;
+    const { px } = REFS, n = px.length / 4;
+    out = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const a = 1 - px[i * 4 + 3] / 255;
+      out[i * 3] = px[i * 4] + a * bg[0];
+      out[i * 3 + 1] = px[i * 4 + 1] + a * bg[1];
+      out[i * 3 + 2] = px[i * 4 + 2] + a * bg[2];
+    }
+    REFS.cache.set(key, out);
+    return out;
+  }
+
+  /* summed-area table of one tile, so any rectangle's average is 4 lookups */
+  function sat(px, W, H, t) {
+    const x0 = Math.max(0, t.x), y0 = Math.max(0, t.y);
+    const x1 = Math.min(W, t.x + t.w), y1 = Math.min(H, t.y + t.h);
+    const w = x1 - x0, h = y1 - y0, s = new Float64Array((w + 1) * (h + 1) * 3);
+    for (let y = 0; y < h; y++) {
+      let r = 0, g = 0, b = 0;
+      for (let x = 0; x < w; x++) {
+        const o = ((y + y0) * W + x + x0) * 4;
+        r += px[o]; g += px[o + 1]; b += px[o + 2];
+        const i = ((y + 1) * (w + 1) + x + 1) * 3, j = (y * (w + 1) + x + 1) * 3;
+        s[i] = s[j] + r; s[i + 1] = s[j + 1] + g; s[i + 2] = s[j + 2] + b;
+      }
+    }
+    return { s, x0, y0, w, h };
+  }
+  function feat(T, x, y, size, g) {
+    const f = new Float32Array(g * g * 3), cw = size / g, W1 = T.w + 1;
+    for (let cy = 0; cy < g; cy++) {
+      const ya = clamp(Math.round(y + cy * cw) - T.y0, 0, T.h), yb = clamp(Math.round(y + (cy + 1) * cw) - T.y0, 0, T.h);
+      for (let cx = 0; cx < g; cx++) {
+        const xa = clamp(Math.round(x + cx * cw) - T.x0, 0, T.w), xb = clamp(Math.round(x + (cx + 1) * cw) - T.x0, 0, T.w);
+        const n = Math.max(1, (xb - xa) * (yb - ya)), o = (cy * g + cx) * 3;
+        for (let c = 0; c < 3; c++) {
+          f[o + c] = (T.s[(yb * W1 + xb) * 3 + c] - T.s[(ya * W1 + xb) * 3 + c] - T.s[(yb * W1 + xa) * 3 + c] + T.s[(ya * W1 + xa) * 3 + c]) / n;
+        }
+      }
+    }
+    return f;
+  }
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+  /* the tile's flat background colour: the most common colour in its picture area */
+  function background(px, W, x, y, size, gold) {
+    const bins = new Map();
+    const step = Math.max(1, Math.round(size / 60));
+    for (let yy = Math.round(y + size * 0.25); yy < y + size * 0.8; yy += step) {
+      for (let xx = Math.round(x); xx < x + size; xx += step) {
+        const o = (yy * W + xx) * 4;
+        const k = (px[o] >> 4) << 8 | (px[o + 1] >> 4) << 4 | (px[o + 2] >> 4);
+        let b = bins.get(k);
+        if (!b) { b = [0, 0, 0, 0]; bins.set(k, b); }
+        b[0] += px[o]; b[1] += px[o + 1]; b[2] += px[o + 2]; b[3]++;
+      }
+    }
+    const list = [...bins.values()].sort((a, b) => b[3] - a[3]);
+    /* the background has the frame's hue: gold has almost no blue, purple has the most blue */
+    const fits = c => (gold == null ? true : gold ? c[2] < c[0] * 0.45 && c[1] > c[2] : c[2] >= c[0] && c[2] > c[1] * 1.5);
+    const top = list.find(c => fits([c[0] / c[3], c[1] / c[3], c[2] / c[3]])) || list[0];
+    return [top[0] / top[3], top[1] / top[3], top[2] / top[3]];
+  }
+
+  function iconDist(f, ref, i, wts, g) {
+    const n = g * g;
+    let d = 0, ws = 0;
+    for (let c = 0; c < n; c++) {
+      const w = wts[c];
+      if (!w) continue;
+      const o = c * 3, r = (i * n + c) * 3;
+      const a = f[o] - ref[r], b = f[o + 1] - ref[r + 1], e = f[o + 2] - ref[r + 2];
+      d += w * (a * a + b * b + e * e);
+      ws += w;
+    }
+    return Math.sqrt(d / ws / 3);
+  }
+
+  /* icon distance to every reference, plus a finer look (small shifts) for a few names */
+  function iconPrep(px, W, H, t) {
+    const { g } = REFS;
+    const k = t.w * INSET, size = t.w - 2 * k;
+    const x = t.x + k, y = t.y + k;
+    const T = sat(px, W, H, { x: t.x - 2, y: t.y - 2, w: t.w + 4, h: t.h + 4 });
+    /* the frame's colour says gift (gold) or unit (purple) */
+    let fr = 0, fb = 0, fn = 0;
+    for (let xx = Math.round(t.x + t.w * 0.2); xx < t.x + t.w * 0.8; xx++) {
+      for (const yy of [t.y, t.y + 1, t.y + 2]) {
+        const o = (yy * W + xx) * 4;
+        if (isFrame(px[o], px[o + 1], px[o + 2])) { fr += px[o]; fb += px[o + 2]; fn++; }
+      }
+    }
+    if (!fn) for (let yy = Math.round(t.y + t.h * 0.3); yy < t.y + t.h * 0.7; yy++) {
+      const o = (yy * W + t.x + 1) * 4;
+      if (isFrame(px[o], px[o + 1], px[o + 2])) { fr += px[o]; fb += px[o + 2]; fn++; }
+    }
+    const gold = fn > 0 && fb < fr * 0.5;
+    const bg = background(px, W, x, y, size, gold);
+    const ref = refsOn(bg), wts = weights(g);
+    /* an equipped unit has a big pure-green tick over its picture: leave those cells out */
+    const gc = new Float32Array(g * g), cw = size / g;
+    let green = 0, all = 0;
+    const st = Math.max(1, Math.round(size / 96));
+    for (let yy = 0; yy < size; yy += st) {
+      const Y = Math.round(y + yy);
+      if (Y < 0 || Y >= H) continue;
+      for (let xx = 0; xx < size; xx += st) {
+        const X = Math.round(x + xx), o = (Y * W + X) * 4;
+        all++;
+        if (px[o] < 25 && px[o + 2] < 25 && px[o + 1] > 110) { green++; gc[Math.min(g - 1, (yy / cw) | 0) * g + Math.min(g - 1, (xx / cw) | 0)]++; }
+      }
+    }
+    const equipped = green > all * 0.04;
+    if (equipped) {
+      const per = all / (g * g);
+      for (let i = 0; i < g * g; i++) if (gc[i] > per * 0.2) wts[i] = 0;
+    }
+    const step = Math.max(1, size * 0.012);
+    const fs = [];
+    for (const dk of [0, -1, 1]) for (const dx of [0, -1, 1]) for (const dy of [0, -1, 1]) fs.push(feat(T, x + dx * step - dk * step, y + dy * step - dk * step, size + 2 * dk * step, g));
+    return { bg, ref, wts, fs, equipped, gold };
+  }
+  function iconCoarse(P) {
+    const { items, g } = REFS, by = new Map();
+    for (let i = 0; i < items.length; i++) {
+      const d = iconDist(P.fs[0], P.ref, i, P.wts, g), n = items[i].n, o = by.get(n);
+      if (!o || d < o.d) by.set(n, { i, name: n, kind: items[i].k, label: items[i].l || n, d });
+    }
+    return by;
+  }
+  function iconFine(P, name) {
+    const { items, g } = REFS;
+    let d = Infinity;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].n !== name) continue;
+      for (const f of P.fs) d = Math.min(d, iconDist(f, P.ref, i, P.wts, g));
+    }
+    return d;
+  }
+
+  /* ── 3. name label ──────────────────────────────────────── */
+  /* white letters with a dark outline: keep white bits whose edge is mostly dark */
+  function textMask(px, W, H, x, y, w, h) {
+    x = Math.max(0, Math.round(x)); y = Math.max(0, Math.round(y));
+    w = Math.min(Math.round(w), W - x); h = Math.min(Math.round(h), H - y);
+    const ps = parts(isWhite, px, W, x, y, w, h, true);
+    const lab = ps.lab, keep = new Set();
+    for (const p of ps) {
+      if (p.n < 3) continue;
+      let edge = 0, dark = 0;
+      const lx = p.x - x, ly = p.y - y;
+      for (let yy = ly - 1; yy <= ly + p.h; yy++) {
+        for (let xx = lx - 1; xx <= lx + p.w; xx++) {
+          const inR = yy >= 0 && xx >= 0 && yy < h && xx < w;
+          if (inR && lab[yy * w + xx] === p.id) continue;
+          const nb = (a, b) => a >= 0 && b >= 0 && a < h && b < w && lab[a * w + b] === p.id;
+          if (!(nb(yy, xx + 1) || nb(yy, xx - 1) || nb(yy + 1, xx) || nb(yy - 1, xx))) continue;
+          const X = xx + x, Y = yy + y;
+          if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+          edge++;
+          const o = (Y * W + X) * 4;
+          if (px[o] + px[o + 1] + px[o + 2] < 360) dark++;
+        }
+      }
+      if (edge && dark / edge > 0.55) keep.add(p.id);
+    }
+    const m = new Uint8Array(w * h);
+    for (let i = 0; i < m.length; i++) if (keep.has(lab[i])) m[i] = 1;
+    return { m, x, y, w, h, parts: ps.filter(p => keep.has(p.id)) };
+  }
+  /* how white a pixel is, 0..1 (soft, so thin anti-aliased strokes still count) */
+  const white = (px, o) => {
+    const r = px[o], g = px[o + 1], b = px[o + 2];
+    const mn = r < g ? (r < b ? r : b) : (g < b ? g : b), mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+    if (mx - mn > 80) return 0;
+    const v = (mn - 80) / 120;
+    return v < 0 ? 0 : v > 1 ? 1 : v;
+  };
+  /* a box of the screenshot as a GW x GH grid of whiteness */
+  function softGrid(px, W, b, GW, GH) {
+    const out = new Float32Array(GW * GH);
+    for (let gy = 0; gy < GH; gy++) {
+      const ya = b.y + Math.floor(gy * b.h / GH), yb = Math.max(ya + 1, b.y + Math.floor((gy + 1) * b.h / GH));
+      for (let gx = 0; gx < GW; gx++) {
+        const xa = b.x + Math.floor(gx * b.w / GW), xb = Math.max(xa + 1, b.x + Math.floor((gx + 1) * b.w / GW));
+        let s = 0, n = 0;
+        for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) { s += white(px, (y * W + x) * 4); n++; }
+        out[gy * GW + gx] = s / n;
+      }
+    }
+    return out;
+  }
+  /* the same for a float map (rendered text) */
+  function mapGrid(m, mw, b, GW, GH) {
+    const out = new Float32Array(GW * GH);
+    for (let gy = 0; gy < GH; gy++) {
+      const ya = b.y + Math.floor(gy * b.h / GH), yb = Math.max(ya + 1, b.y + Math.floor((gy + 1) * b.h / GH));
+      for (let gx = 0; gx < GW; gx++) {
+        const xa = b.x + Math.floor(gx * b.w / GW), xb = Math.max(xa + 1, b.x + Math.floor((gx + 1) * b.w / GW));
+        let s = 0, n = 0;
+        for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) { s += m[y * mw + x]; n++; }
+        out[gy * GW + gx] = s / n;
+      }
+    }
+    return out;
+  }
+  const ncc = (a, b) => {
+    let ma = 0, mb = 0;
+    for (let i = 0; i < a.length; i++) { ma += a[i]; mb += b[i]; }
+    ma /= a.length; mb /= b.length;
+    let s = 0, sa = 0, sb = 0;
+    for (let i = 0; i < a.length; i++) { const x = a[i] - ma, y = b[i] - mb; s += x * y; sa += x * x; sb += y * y; }
+    return sa && sb ? s / Math.sqrt(sa * sb) : 0;
+  };
+
+  /* text written in the game's font, as a float map with its ink box */
+  let CTX = null;
+  const RENDER = new Map();
+  function rendered(text) {
+    let R = RENDER.get(text);
+    if (R !== undefined) return R;
+    if (!CTX) { const c = document.createElement("canvas"); c.width = 1400; c.height = 90; CTX = c.getContext("2d", { willReadFrequently: true }); }
+    const c = CTX, PX = 44;
+    c.font = "700 " + PX + "px " + FONT;
+    const tw = Math.min(1390, Math.ceil(c.measureText(text).width) + 6);
+    c.clearRect(0, 0, tw, 90);
+    c.fillStyle = "#fff";
+    c.textBaseline = "alphabetic";
+    c.fillText(text, 3, 62);
+    const d = c.getImageData(0, 0, tw, 90).data, m = new Float32Array(tw * 90);
+    let x0 = tw, y0 = 90, x1 = -1, y1 = -1;
+    for (let i = 0; i < m.length; i++) {
+      const a = d[i * 4 + 3] / 255;
+      m[i] = a * d[i * 4] / 255;
+      if (a > 0.3) { const x = i % tw, y = (i / tw) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 < 0) R = null;
+    else {
+      /* same rule as the screenshot side: the rows where most of the letters are */
+      const row = new Float32Array(90);
+      for (let y = y0; y <= y1; y++) { let c = 0; for (let x = x0; x <= x1; x++) c += m[y * tw + x] > 0.5 ? 1 : 0; row[y] = c; }
+      const mx = Math.max(...row), lim = Math.max(2, mx * 0.25);
+      let a = y0, b = y1;
+      while (a < b && row[a] < lim) a++;
+      while (b > a && row[b] < lim) b--;
+      R = { m, w: tw, b: { x: x0, y: a, w: x1 - x0 + 1, h: b - a + 1 }, full: { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } };
+    }
+    RENDER.set(text, R);
+    return R;
+  }
+
+  /* The name label: one or two centred lines of white letters with a dark outline at the
+     bottom of the tile, each turned into a whiteness grid. */
+  const GH = 8;
+  function readLabel(px, W, H, t) {
+    const x0 = Math.round(t.x + t.w * 0.03), x1 = Math.round(t.x + t.w * 0.97);
+    const y0 = Math.round(t.y + t.h * 0.71), y1 = Math.min(H, Math.round(t.y + t.h * 0.985));
+    const w = x1 - x0, h = y1 - y0;
+    if (w < 8 || h < 4) return null;
+    /* letter strokes: thin runs of white with dark on both sides, across or down */
+    const wh = new Float32Array(w * h), dk = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const o = ((y + y0) * W + x + x0) * 4, i = y * w + x;
+      wh[i] = white(px, o);
+      dk[i] = px[o] + px[o + 1] + px[o + 2] < 240 ? 1 : 0;
+    }
+    const maxRun = Math.max(3, Math.round(t.w * 0.045)), reach = Math.max(1, Math.round(t.w / 70));
+    const S = new Float32Array(w * h);
+    const mark = (get, len, n, put) => {
+      let s = -1;
+      for (let i = 0; i <= n; i++) {
+        const on = i < n && get(i) > 0.45;
+        if (on) { if (s < 0) s = i; continue; }
+        if (s < 0) continue;
+        const e = i, L = e - s;
+        if (L <= maxRun) {
+          let dl = false, dr = false;
+          for (let k = 1; k <= reach + 1; k++) { if (s - k >= 0 && len(s - k)) dl = true; if (e - 1 + k < n && len(e - 1 + k)) dr = true; }
+          if (dl && dr) for (let k = s; k < e; k++) put(k);
+        }
+        s = -1;
+      }
+    };
+    for (let y = 0; y < h; y++) mark(x => wh[y * w + x], x => dk[y * w + x], w, x => { S[y * w + x] = wh[y * w + x]; });
+    /* across strokes (tops of letters) are never longer than a letter is wide */
+    const hrun = new Uint16Array(w * h), maxH = Math.max(4, Math.round(t.w * 0.07));
+    for (let y = 0; y < h; y++) {
+      let s = 0;
+      for (let x = 0; x <= w; x++) {
+        if (x < w && wh[y * w + x] > 0.45) continue;
+        for (let k = s; k < x; k++) hrun[y * w + k] = x - s;
+        s = x + 1;
+      }
+    }
+    for (let x = 0; x < w; x++) mark(y => wh[y * w + x], y => dk[y * w + x], h, y => { if (hrun[y * w + x] <= maxH) S[y * w + x] = wh[y * w + x]; });
+    /* the block of text rows around where the label sits (about 85% down the tile) */
+    const cx = (t.x + t.w / 2) - x0;
+    const row = new Float32Array(h);
+    const span = Math.round(w * 0.45);
+    for (let y = 0; y < h; y++) { let c = 0; for (let x = Math.max(0, Math.round(cx - span)); x < Math.min(w, Math.round(cx + span)); x++) c += S[y * w + x] > 0.45 ? 1 : 0; row[y] = c; }
+    const rmax = Math.max(...row);
+    if (rmax < 3) return null;
+    const busy = y => y >= 0 && y < h && row[y] >= Math.max(2, rmax * 0.2);
+    let c0 = Math.round(t.y + t.h * 0.85) - y0, best = -1;
+    for (let y = Math.max(0, c0 - Math.round(h * 0.3)); y < Math.min(h, c0 + Math.round(h * 0.3)); y++) if (best < 0 || row[y] - Math.abs(y - c0) * 0.3 > row[best] - Math.abs(best - c0) * 0.3) best = y;
+    if (best < 0 || !busy(best)) return null;
+    let top = best, bot = best;
+    while (busy(top - 1) || (busy(top - 2) && top - 2 >= 0)) top -= busy(top - 1) ? 1 : 2;
+    while (busy(bot + 1) || (busy(bot + 2) && bot + 2 < h)) bot += busy(bot + 1) ? 1 : 2;
+    const E = bot - top + 1;
+    if (E < 3) return null;
+    /* one line or two: two lines leave a thin, nearly empty row in the middle */
+    const sm = y => (row[Math.max(top, y - 1)] + 2 * row[y] + row[Math.min(bot, y + 1)]) / 4;
+    let cut = -1, cv = Infinity;
+    for (let y = top + Math.round(E * 0.3); y <= top + Math.round(E * 0.7); y++) if (sm(y) < cv) { cv = sm(y); cut = y; }
+    let m1 = 0, m2 = 0;
+    for (let y = top; y <= bot; y++) { if (y < cut) m1 += row[y]; else if (y > cut) m2 += row[y]; }
+    const two = cut > 0 && E >= t.h * 0.1 && cv <= rmax * 0.4 && m1 > (m1 + m2) * 0.25 && m2 > (m1 + m2) * 0.25;
+    const good = two ? [[top, cut], [cut + 1, bot + 1]] : [[top, bot + 1]];
+    const lines = [];
+    for (const [a0, b0] of good) {
+      /* the line's main rows (same rule as the rendered names) */
+      let a = a0, b = b0;
+      const lm = Math.max(...row.slice(a0, b0));
+      while (a < b - 1 && row[a] < Math.max(2, lm * 0.25)) a++;
+      while (b - 1 > a && row[b - 1] < Math.max(2, lm * 0.25)) b--;
+      const col = new Float32Array(w);
+      for (let x = 0; x < w; x++) { let c = 0; for (let y = a; y < b; y++) c += S[y * w + x] > 0.45 ? 1 : 0; col[x] = c; }
+      const gap = Math.max(3, Math.round((b - a) * 1.6));
+      const walk = dir => {
+        let x = Math.round(cx), last = x, miss = 0;
+        while (x >= 0 && x < w) {
+          if (col[x] > 0) { last = x; miss = 0; } else if (++miss > gap) break;
+          x += dir;
+        }
+        return last;
+      };
+      let L = walk(-1), R = walk(1);
+      /* the label is centred, so both sides should reach about as far */
+      const dl = cx - L, dr = R - cx;
+      if (Math.abs(dl - dr) > (b - a) * 1.2) { const hw = Math.min(dl, dr) + (b - a) * 0.4; L = Math.round(cx - hw); R = Math.round(cx + hw); }
+      L = Math.max(0, L); R = Math.min(w - 1, R);
+      const box = { x: L, y: a, w: R - L + 1, h: b - a };
+      if (box.w < 4 || box.h < 2) continue;
+      const GW = Math.max(6, Math.min(96, Math.round(GH * box.w / box.h)));
+      lines.push({ box: { x: box.x + x0, y: box.y + y0, w: box.w, h: box.h }, asp: box.w / box.h, GW, g: mapGrid(S, w, box, GW, GH) });
+    }
+    return lines.length ? { lines } : null;
+  }
+  function lineScore(line, text) {
+    const R = rendered(text);
+    if (!R) return -1;
+    const asp = R.b.w / R.b.h;
+    const g = mapGrid(R.m, R.w, R.b, line.GW, GH);
+    return ncc(line.g, g) - 0.9 * Math.abs(Math.log(line.asp / asp));
+  }
+  /* how well the label reads as this name, about -1..1 */
+  function textScore(lab, text) {
+    if (!lab) return null;
+    const ls = lab.lines;
+    if (ls.length === 1) return lineScore(ls[0], text);
+    const words = text.split(" ");
+    if (words.length < 2) return lineScore(ls[1], text) - 0.5;
+    let best = -2;
+    for (let i = 1; i < words.length; i++) {
+      const s = (lineScore(ls[0], words.slice(0, i).join(" ")) + lineScore(ls[1], words.slice(i).join(" "))) / 2;
+      if (s > best) best = s;
+    }
+    return best;
+  }
+
+  /* ── 4. amount badge ────────────────────────────────────── */
+  let GLYPHS = null;
+  const BW = 9, BH = 12;
+  /* digit shapes in the game's font */
+  function glyphs() {
+    if (GLYPHS) return GLYPHS;
+    GLYPHS = [];
+    for (const ch of "0123456789x") {
+      const R = rendered(ch);
+      if (R) GLYPHS.push({ ch, asp: R.full.w / R.full.h, g: mapGrid(R.m, R.w, R.full, BW, BH) });
+    }
+    return GLYPHS;
+  }
+  /* the letters of the "x12" badge in the top-right corner, left to right */
+  function badgeGlyphs(px, W, H, t) {
+    const k = t.w * INSET, size = t.w - 2 * k;
+    const B = textMask(px, W, H, t.x + k + size * 0.42, t.y + k - size * 0.03, size * 0.6, size * 0.3);
+    const raw = B.parts;
+    let gl = B.parts.filter(p => p.h >= size * 0.035 && p.h <= size * 0.26 && p.w <= size * 0.22 && p.n >= 3).map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h }));
+    /* thin digits can fall apart into a top and a bottom piece: join pieces stacked in one column */
+    gl.sort((a, b) => a.x - b.x || a.y - b.y);
+    for (let i = 0; i < gl.length; i++) {
+      for (let j = i + 1; j < gl.length; j++) {
+        const a = gl[i], b = gl[j];
+        if (!a || !b) continue;
+        const ov = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+        const gapY = Math.max(a.y, b.y) - Math.min(a.y + a.h, b.y + b.h);
+        if (ov >= Math.min(a.w, b.w) * 0.5 && gapY <= Math.max(2, size * 0.02)) {
+          const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y);
+          gl[i] = { x: x0, y: y0, w: Math.max(a.x + a.w, b.x + b.w) - x0, h: Math.max(a.y + a.h, b.y + b.h) - y0 };
+          gl[j] = null;
+          j = i;
+        }
+      }
+    }
+    gl = gl.filter(Boolean).filter(p => p.h >= size * 0.045).sort((a, b) => a.x - b.x);
+    if (!gl.length) return null;
+    /* right-aligned: the last glyph ends near the tile's right edge */
+    const right = t.x + k + size;
+    const ends = gl.filter(p => right - (p.x + p.w) <= size * 0.16);
+    if (!ends.length) return null;
+    const last = ends.sort((a, b) => b.h - a.h || b.x - a.x)[0];
+    const run = [last], bot = last.y + last.h;
+    for (let i = gl.indexOf(last) - 1; i >= 0; i--) {
+      const p = gl[i], q = run[0];
+      const gap = q.x - (p.x + p.w);
+      if (gap > last.h * 0.55) break;
+      if (gap < -1 || Math.abs(p.y + p.h - bot) > Math.max(2, last.h * 0.22)) continue;
+      run.unshift(p);
+      if (p.h <= last.h * 0.86) break;          // the shorter "x" starts the badge
+    }
+    return { run, size, H: last.h, raw };
+  }
+  /* the font's glyphs drawn at about the badge's own pixel size, so blur and thin strokes match */
+  const SMALL = new Map();
+  let SCTX = null;
+  function smallGlyphs(h) {
+    const key = Math.round(h);
+    if (SMALL.has(key)) return SMALL.get(key);
+    if (!SCTX) { const c = document.createElement("canvas"); c.width = 64; c.height = 64; SCTX = c.getContext("2d", { willReadFrequently: true }); }
+    const zero = rendered("0"), fpx = key / (zero.full.h / 44);
+    const out = [];
+    for (const ch of "0123456789x") {
+      const c = SCTX;
+      c.clearRect(0, 0, 64, 64);
+      c.fillStyle = "#fff";
+      c.font = "700 " + fpx.toFixed(1) + "px " + FONT;
+      c.fillText(ch, 8, 48);
+      const d = c.getImageData(0, 0, 64, 64).data, m = new Float32Array(64 * 64);
+      let x0 = 64, y0 = 64, x1 = -1, y1 = -1;
+      for (let i = 0; i < m.length; i++) {
+        m[i] = d[i * 4 + 3] / 255;
+        if (m[i] > 0.35) { const x = i % 64, y = (i / 64) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      if (x1 < 0) continue;
+      const b = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+      out.push({ ch, asp: b.w / b.h, g: mapGrid(m, 64, b, BW, BH) });
+    }
+    SMALL.set(key, out);
+    return out;
+  }
+  function classify(px, W, p, digitH) {
+    const g = softGrid(px, W, p, BW, BH), asp = p.w / p.h;
+    const best = new Map();
+    for (const d of glyphs().concat(digitH && digitH < 40 ? smallGlyphs(digitH) : [])) {
+      const s = ncc(g, d.g) - 0.5 * Math.abs(Math.log(asp / d.asp)) ;
+      if (!best.has(d.ch) || s > best.get(d.ch)) best.set(d.ch, s);
+    }
+    return [...best].map(([ch, s]) => ({ ch, s })).sort((a, b) => b.s - a.s);
+  }
+  function readBadge(px, W, H, t) {
+    const G = badgeGlyphs(px, W, H, t);
+    if (!G || !G.run.length) return { qty: 1, conf: 0.8, seen: false };
+    let { run } = G;
+    const first = run[0];
+    const xs = classify(px, W, first, G.H);
+    const xScore = xs.find(s => s.ch === "x").s;
+    /* a lone "x" whose digits were too thin to pick out: read the space to its right */
+    if (run.length === 1) {
+      const dh = Math.round(first.h / 0.72), x0 = first.x + first.w + 1, bot = first.y + first.h;
+      const bits = G.raw.filter(p => p.x >= x0 - 1 && p.y >= bot - dh - 2 && p.y + p.h <= bot + 2);
+      if (xs[0].ch !== "x" || xScore < 0.4 || !bits.length) return { qty: 1, conf: 0.8, seen: false };
+      const w = Math.max(...bits.map(p => p.x + p.w)) - x0;
+      if (w < dh * 0.3) return { qty: 1, conf: 0.8, seen: false };
+      const n = w > dh * 0.95 ? 2 : 1;
+      run = [first];
+      for (let i = 0; i < n; i++) run.push({ x: x0 + Math.round(i * w / n), y: first.y + first.h - dh, w: Math.round(w / n), h: dh });
+      G.H = dh;
+    } else if (!(first.h <= G.H * 0.86 && (xs[0].ch === "x" || xScore > 0.15 || first.h <= G.H * 0.7))) return { qty: 1, conf: 0.6, seen: false };
+    const digs = run.slice(1).map((p, i) => classify(px, W, p, G.H).find(s => s.ch !== "x" && !(i === 0 && s.ch === "0")));
+    if (!digs.length || digs.length > 4) return { qty: 1, conf: 0.4, seen: false };
+    const qty = parseInt(digs.map(d => d.ch).join(""), 10);
+    if (!(qty > 0)) return { qty: 1, conf: 0.3, seen: false };
+    return { qty, conf: Math.max(0, Math.min(1, Math.min(...digs.map(d => d.s)))), seen: true };
+  }
+
+  /* ── all together ───────────────────────────────────────── */
+  const TOPN = 60;
+  const sortKey = n => String(n).toLowerCase();
+  const before = (a, b) => sortKey(a) <= sortKey(b);
+  const tick = () => new Promise(r => setTimeout(r, 0));
+
+  /* candidates for one tile, best first */
+  function rank(ctx, names) {
+    const { icon, lab, P } = ctx;
+    let dBest = Infinity;
+    for (const c of icon.values()) if (c.d < dBest) dBest = c.d;
+    const score = c => {
+      c.iconS = Math.exp(-(c.d - dBest) / 7);
+      if (c.text === undefined) c.text = lab ? textScore(lab, c.label) : null;
+      return c.text == null ? c.iconS : 0.55 * c.iconS + 0.45 * Math.max(-0.2, c.text);
+    };
+    let cands = (names ? names.map(n => icon.get(n)).filter(Boolean) : [...icon.values()]).map(c => ({ ...c }));
+    /* gifts sit on gold, units on purple: never mix them */
+    cands = cands.filter(c => (c.kind === "g") === P.gold);
+    if (!cands.length) return [];
+    /* the label is only read for the closest-looking pictures (fast) */
+    if (!names && cands.length > TOPN) cands = cands.sort((a, b) => a.d - b.d).slice(0, TOPN);
+    for (const c of cands) c.score = score(c);
+    cands.sort((a, b) => b.score - a.score);
+    cands = cands.slice(0, 8);
+    for (const c of cands) c.d = iconFine(P, c.name);
+    dBest = Math.min(dBest, ...cands.map(c => c.d));
+    for (const c of cands) c.score = score(c);
+    return cands.sort((a, b) => b.score - a.score);
+  }
+  function settle(r, cands, boost) {
+    const a = cands[0], b = cands[1];
+    r.name = a.name;
+    r.kind = a.kind;
+    r.cands = cands.slice(0, 6).map(c => ({ name: c.name, d: +c.d.toFixed(1), text: c.text == null ? null : +c.text.toFixed(2), score: +c.score.toFixed(3) }));
+    /* sure when the best is clearly ahead and both the picture and the label agree */
+    const margin = b ? a.score - b.score : 0.5;
+    const agree = a.text == null ? 0.5 : Math.max(0, Math.min(1, a.text / 0.5));
+    r.conf = +Math.max(0, Math.min(1, margin * 1.8 + agree * 0.25 + Math.exp(-a.d / 40) * 0.3 + (boost || 0))).toFixed(2);
+  }
+
+  async function scan(imageData, opts = {}) {
+    await loadRefs(opts.refs);
+    await loadFont(opts.base);
+    const { data: px, width: W, height: H } = imageData;
+    const found = findTiles(px, W, H);
+    if (opts.onTiles) opts.onTiles(found.tiles.map(t => ({ x: t.x, y: t.y, w: t.w, h: t.h, full: t.full })), found.size);
+    const out = [], ctxs = [];
+    let i = 0;
+    for (const t of found.tiles) {
+      if (opts.onProgress) opts.onProgress(i, found.tiles.length);
+      if (i++ % 4 === 3) await tick();          // keep the page responsive
+      const r = { x: t.x, y: t.y, w: t.w, h: t.h, full: t.full, vis: t.vis || 1, cutTop: !!t.cutTop };
+      out.push(r);
+      if (!t.full && t.vis < 0.55) { r.skip = "cut"; continue; }
+      const P = iconPrep(px, W, H, t);
+      const lab = t.full || t.cutTop ? readLabel(px, W, H, t) : null;
+      const ctx = { r, P, lab, icon: iconCoarse(P) };
+      const cands = rank(ctx);
+      if (!cands.length) { r.skip = "unknown"; continue; }
+      settle(r, cands);
+      r.gold = P.gold;
+      r.equipped = P.equipped;
+      r.lines = lab ? lab.lines.length : 0;
+      ctxs.push(ctx);
+      if (!t.cutTop) {
+        const q = readBadge(px, W, H, t);
+        r.qty = q.qty; r.qtyConf = +q.conf.toFixed(2); r.badge = q.seen;
+      } else { r.qty = 1; r.qtyConf = 0; r.badge = false; }
+    }
+    /* The game lists units A to Z by default. When the sure tiles are in that order,
+       an unsure tile must fall between its sure neighbours: re-read it among only those names. */
+    const units = ctxs.filter(c => !c.r.gold);
+    const sure = units.filter(c => c.r.conf >= 0.6);
+    let inOrder = 0, pairs = 0;
+    for (let k = 1; k < sure.length; k++) { pairs++; if (before(sure[k - 1].r.name, sure[k].r.name)) inOrder++; }
+    const sorted = pairs >= 3 && inOrder >= pairs * 0.85;
+    if (sorted) {
+      const allNames = [...new Set(REFS.items.filter(it => it.k === "u").map(it => it.n))];
+      units.forEach((c, k) => {
+        let lo = null, hi = null;
+        for (let j = k - 1; j >= 0; j--) if (units[j].r.conf >= 0.6) { lo = units[j].r.name; break; }
+        for (let j = k + 1; j < units.length; j++) if (units[j].r.conf >= 0.6) { hi = units[j].r.name; break; }
+        const fits = n => (lo == null || before(lo, n)) && (hi == null || before(n, hi));
+        if (c.r.conf >= 0.6 && fits(c.r.name)) return;
+        const names = allNames.filter(fits);
+        if (!names.length) return;
+        const cands = rank(c, names);
+        if (!cands.length) return;
+        settle(c.r, cands, names.length <= 12 ? 0.25 : 0.12);
+        c.r.byOrder = true;
+      });
+    }
+    if (opts.onProgress) opts.onProgress(found.tiles.length, found.tiles.length);
+    return { size: found.size, sorted, tiles: out };
+  }
+
+  BBX.invScan = { scan, loadRefs, loadFont };
+})();

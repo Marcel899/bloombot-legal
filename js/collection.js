@@ -292,6 +292,61 @@
     input.onblur = () => setTimeout(() => { opts = []; drawSug(); }, 120);
   }
 
+  /* "Import screenshots": the reader (js/inv-scan.js, js/inv-import.js) loads only when asked */
+  let impLoad = null;
+  function loadImport(v) {
+    if (!impLoad) {
+      const add = src => new Promise((ok, bad) => {
+        const s = document.createElement("script");
+        s.src = src + "?v=" + encodeURIComponent(v);
+        s.async = false;
+        s.onload = ok;
+        s.onerror = () => { s.remove(); bad(new Error("load")); };
+        document.head.append(s);
+      });
+      impLoad = Promise.all([add("js/inv-scan.js"), add("js/inv-import.js")]).catch(e => { impLoad = null; throw e; });
+    }
+    return impLoad;
+  }
+  async function openImport(btn) {
+    const v = $("cimp").dataset.v || "";
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+    try { await loadImport(v); }
+    catch (e) { BB.toast("Couldn't load the screenshot reader. Check your connection and try again.", "bad"); return; }
+    finally { btn.disabled = false; btn.removeAttribute("aria-busy"); }
+    BB.invImport.open({
+      v, values, errText,
+      have: name => { const r = rows.find(x => x.name === name); return r ? r.qty : 0; },
+      apply: applyImport,
+    });
+  }
+  /* save what the import found: a few at a time, stop at the first error */
+  async function applyImport(list, step) {
+    const queue = list.slice();
+    let done = 0, failed = null;
+    for (const x of list) { clearTimeout(timers.get(x.name)); timers.delete(x.name); }
+    saving("busy");
+    const work = async () => {
+      while (queue.length && !failed) {
+        const x = queue.shift();
+        try {
+          await rpc("col_set", { p_item: x.name, p_qty: x.qty });
+          const r = rows.find(o => o.name === x.name);
+          if (x.qty <= 0) rows = rows.filter(o => o.name !== x.name);
+          else if (r) r.qty = x.qty;
+          else rows.push({ name: x.name, qty: x.qty });
+        } catch (e) { failed = failed || e; }
+        step(++done, list.length);
+      }
+    };
+    await Promise.all([work(), work(), work(), work()]);
+    resort();
+    draw();
+    saving(failed ? "bad" : "ok");
+    if (failed) throw failed;
+  }
+
   async function load() {
     const res = await rpc("col_get", { p_user: asked && asked !== me ? asked : null });
     mine = !!res.mine;
@@ -345,6 +400,10 @@
         $("cpub").disabled = false;
       };
       picker();
+      $("cimp").hidden = false;
+      $("cimp").onclick = () => openImport($("cimp"));
+      $("cimp2").hidden = false;
+      $("cimp2").onclick = () => openImport($("cimp2"));
       $("cbar-x").onclick = () => { picked.clear(); draw(); };
     } else {
       const { data: p } = await BB.sb.from("profiles").select("discord_name,discord_avatar").eq("discord_id", asked).maybeSingle();

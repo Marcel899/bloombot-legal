@@ -40,6 +40,9 @@ const OBF = {
   sourceMap: false,
 };
 
+// Number-crunching files: names are still scrambled, but plain strings keep their tight loops fast.
+const FAST = new Set(["js/inv-scan.js"]);
+
 const css = new CleanCSS({ level: 1, inline: false, rebase: false });
 
 async function js(code, rel) {
@@ -50,7 +53,7 @@ async function js(code, rel) {
     ecma: 2020,
   });
   if (min.error) throw min.error;
-  return JavaScriptObfuscator.obfuscate(min.code, OBF).getObfuscatedCode();
+  return JavaScriptObfuscator.obfuscate(min.code, FAST.has(rel) ? { ...OBF, stringArray: false } : OBF).getObfuscatedCode();
 }
 
 async function html(code) {

@@ -1278,6 +1278,7 @@ open("unit.html", "w").write(page("Unit value · Garden Tower Defense · Bloombo
 
 # ── Collection: the units you own ───────────────────────────────────────
 JSVER["collection"] = hashlib.md5(open("js/collection.js", "rb").read()).hexdigest()[:8]
+JSVER["inv"] = hashlib.md5(b"".join(open(f, "rb").read() for f in ("js/inv-scan.js", "js/inv-import.js", "data/inv-refs.json"))).hexdigest()[:8]
 collection_body = f"""<main class="wrap colp" id="main">
 <section class="panel login" id="clogin" hidden>
 <img class="login-icon" src="img/gem.png" alt="">
@@ -1301,13 +1302,14 @@ collection_body = f"""<main class="wrap colp" id="main">
 <section class="panel col-body">
 <div class="col-tools">
 <div class="picker col-add" id="cadd" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Zm5.4-2.1L21 21"/></svg><input class="search" id="cq" type="search" placeholder="Add a unit you own…" aria-label="Add a unit you own" autocomplete="off"><div class="sugs" id="csug" hidden></div></div>
+<button class="brick purple sm col-imp" type="button" id="cimp" data-v="{JSVER['inv']}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M4 5h16v14H4z"/><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="m4 16 5-5 4 4 2.5-2.5L20 17"/></svg>Import<span class="col-imp-l"> screenshots</span></button>
 <input class="search col-filter" id="cfilter" type="search" placeholder="Filter…" aria-label="Filter your collection" hidden>
 <select class="col-sort" id="csort" aria-label="Sort" hidden><option value="worth">Highest value</option><option value="change">Biggest 30-day gain</option><option value="drop">Biggest 30-day drop</option><option value="qty">Most owned</option><option value="rarity">Rarity</option><option value="name">Name A–Z</option></select>
 <div class="col-acts" id="cacts" hidden><button class="brick dark sm" type="button" id="ccopy"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M9 9h10v12H9zM5 15V3h10"/></svg>Copy list</button><button class="brick dark sm" type="button" id="cshare" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share</button></div>
 </div>
 <p class="col-tip" id="ctip" hidden>Tick units to put them in a trade ad.</p>
 <div class="col-list" id="clist"></div>
-<div class="col-empty" id="cempty" hidden><img src="img/gem.png" alt=""><strong id="cempty-own">Add the units you own</strong><strong id="cempty-other" hidden>Nothing here yet</strong><span>Search above to add one. Values update on their own.</span></div>
+<div class="col-empty" id="cempty" hidden><img src="img/gem.png" alt=""><strong id="cempty-own">Add the units you own</strong><strong id="cempty-other" hidden>Nothing here yet</strong><span>Search above to add one. Values update on their own.</span><button class="brick purple sm col-imp2" type="button" id="cimp2" hidden>Import from screenshots</button></div>
 <p class="hint col-nomatch" id="cnomatch" hidden>No unit matches that.</p>
 </section>
 </div>
