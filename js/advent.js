@@ -195,6 +195,27 @@
     setTimeout(() => { b.remove(); c.classList.remove("fx"); }, 1400);
   }
 
+  /* "n / 24 doors" and the bar with the two banner markers */
+  function progress(n) {
+    const big = el("p", "xm-big");
+    big.append(el("b", null, String(n)), el("span", null, " / 24 doors"));
+    const bar = el("div", "xm-pbar");
+    bar.setAttribute("role", "progressbar");
+    bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "24"); bar.setAttribute("aria-valuenow", String(n));
+    bar.setAttribute("aria-label", "Doors opened");
+    const fill = el("i"); fill.style.width = (n / 24 * 100) + "%";
+    bar.append(fill);
+    [[12, "xmas", "Advent"], [24, "xmasgold", "Golden"]].forEach(([at, k, name]) => {
+      const m = el("span", "xm-mk" + (n >= at ? " on" : ""));
+      m.style.left = (at / 24 * 100) + "%";
+      const sw = el("span", "pban"); sw.dataset.banner = k;
+      m.append(sw, el("em", null, name));
+      m.title = name + " banner at " + at + " doors";
+      bar.append(m);
+    });
+    return [big, bar];
+  }
+
   function draw() {
     if (!st) {
       $("xmme-b").replaceChildren(el("p", "xm-rs", "Prizes aren't switched on yet. Check back soon."));
@@ -237,24 +258,13 @@
     if (!me) {
       const b = el("button", "brick green", "Log in to play");
       b.type = "button"; b.dataset.login = "";
-      meB.replaceChildren(el("p", "xm-rs", "Log in with Discord to open doors, earn XP and win units."), b);
+      const perks = el("ul", "xm-perks");
+      [["img/lightning.png", "XP for every door"], ["img/cur/tickets-2.webp", "A ticket for the Infectia draw"], ["img/gem.png", "A shot at a hidden unit"]]
+        .forEach(([src, t]) => { const li = el("li"); li.append(icon(src), el("span", null, t)); perks.append(li); });
+      meB.classList.add("xm-guest");
+      meB.replaceChildren(...progress(0), el("p", "xm-rs", "Log in with Discord to start opening doors. Each one gives you:"), perks, b);
     } else {
-      const big = el("p", "xm-big");
-      big.append(el("b", null, String(n)), el("span", null, " / 24 doors"));
-      const bar = el("div", "xm-pbar");
-      bar.setAttribute("role", "progressbar");
-      bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "24"); bar.setAttribute("aria-valuenow", String(n));
-      bar.setAttribute("aria-label", "Doors opened");
-      const fill = el("i"); fill.style.width = (n / 24 * 100) + "%";
-      bar.append(fill);
-      [[12, "xmas", "Advent"], [24, "xmasgold", "Golden"]].forEach(([at, k, name]) => {
-        const m = el("span", "xm-mk" + (n >= at ? " on" : ""));
-        m.style.left = (at / 24 * 100) + "%";
-        const sw = el("span", "pban"); sw.dataset.banner = k;
-        m.append(sw, el("em", null, name));
-        m.title = name + " banner at " + at + " doors";
-        bar.append(m);
-      });
+      const [big, bar] = progress(n);
       const xp = [...opened.entries()].reduce((a, [d, o]) => a + (o.status !== "failed" ? XP(d) : 0), 0);
       const stats = el("ul", "xm-stats");
       [["XP earned", "+" + xp], ["Banners", n >= 24 ? "2 unlocked" : n >= 12 ? "1 unlocked" : (12 - n) + " doors to go"]]
@@ -267,6 +277,7 @@
         b.type = "button"; b.onclick = () => openDoor(today, false);
         out.push(b);
       }
+      meB.classList.remove("xm-guest");
       meB.replaceChildren(...out);
     }
     /* hidden units: one card per unit, with the days it drops */
@@ -311,7 +322,11 @@
       const when = new Date(g.draw_at);
       [["Your tickets", me ? String(n) : "Log in"], ["Players", String(g.players || 0)],
        ["Draw", g.winner ? "Done" : when.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })]]
-        .forEach(([k, v]) => { const li = el("li"); li.append(el("span", null, k), el("b", null, v)); rows.append(li); });
+        .forEach(([k, v]) => {
+          const li = el("li"), val = el("b", null, v);
+          if (k === "Your tickets" && !me) { val.textContent = ""; const a = el("button", "xm-lk", "Log in"); a.type = "button"; a.dataset.login = ""; val.append(a); }
+          li.append(el("span", null, k), val); rows.append(li);
+        });
       const out = [head, rows];
       if (!g.winner) out.push(el("p", "xm-rs xm-gtip", "Open every door for the most tickets. The same rules as the units decide who can win."));
       if (g.winner) out.push(el("p", "xm-why ok", g.mine ? "You won the Infectia! Check your Discord DMs." : "Won by " + g.winner + ". Merry Christmas!"));

@@ -5985,3 +5985,25 @@ a.gacc:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 .lg-rbx.busy{opacity:.7;cursor:wait}
 /* profile popup opens above an open trade ad / offer window */
 .upop-back{z-index:140}
+
+/* ── Advent polish 3 ── */
+/* home card: say what the countdown counts while today's door is waiting */
+.xmc-cdl{align-self:center;flex:none;max-width:48px;font-style:normal;font-size:.66rem;font-weight:900;letter-spacing:.07em;line-height:1.15;text-transform:uppercase;color:#ffd24a}
+.xmc-cdl[hidden]{display:none}
+/* home card: the knob no longer touches two-digit numbers */
+.xmc-knob{right:5px;width:5px;height:5px;margin-top:-2.5px}
+.xmc-door b{padding:0 4px}
+@media (max-width:560px){.xmc-door b{padding:0 3px;min-width:18px}.xmc-knob{right:3px;width:4px;height:4px;margin-top:-2px}}
+/* calendar: logged out, "Your advent" shows what you'd be playing for instead of an empty box */
+#xmme-b.xm-guest{display:flex;flex-direction:column;flex:1}
+.xm-me{display:flex;flex-direction:column}
+#xmme-b.xm-guest .xm-big{opacity:.75}
+#xmme-b.xm-guest .brick{margin-top:auto;width:100%;justify-content:center}
+.xm-perks{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:6px}
+.xm-perks li{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;background:rgba(0,0,0,.22);font-weight:800;font-size:.9rem}
+.xm-perks img{width:22px;height:22px;object-fit:contain;flex:none}
+/* locked banner markers read as banners, not grey blobs */
+.xm-mk .pban{filter:saturate(.35) brightness(.8)}
+.xm-lk{padding:0;border:0;background:none;color:#ffd24a;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.xm-lk:hover{color:#fff}
+.xm-gh .xm-rs{display:block;line-height:1.35}

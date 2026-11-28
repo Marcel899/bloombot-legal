@@ -55,6 +55,10 @@
     }
 
     $("xmc-cd").hidden = !v.at;
+    /* the heading already ends in "in" except while today's door is waiting */
+    const cap = v.kind === "live" && !doneToday ? "Closes in" : "";
+    $("xmc-cdl").hidden = !cap;
+    set("xmc-cdl", cap);
     if (v.at) {
       let s = Math.max(0, Math.floor((v.at - now) / 1000));
       const days = Math.floor(s / 86400); s -= days * 86400;
@@ -65,7 +69,7 @@
       set("xmc-dl", days === 1 ? "day" : "days");
       set("xmc-hh", pad(h));
       set("xmc-mm", pad(mi));
-      $("xmc-cd").setAttribute("aria-label", (days ? days + (days === 1 ? " day, " : " days, ") : "") + h + " hours and " + mi + " minutes");
+      $("xmc-cd").setAttribute("aria-label", (cap ? cap + " " : "") + (days ? days + (days === 1 ? " day, " : " days, ") : "") + h + " hours and " + mi + " minutes");
     }
     /* a new door just opened: ask the server again */
     if (st && v.kind === "live" && st.today !== v.door && !asked) { asked = true; load(); }

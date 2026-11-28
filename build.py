@@ -447,7 +447,7 @@ def xmas_card():
 <p class="xmc-sub" id="xmc-sub">24 doors of XP, banners and 13 free units, including an Infectia.</p>
 <span class="xmc-dots" id="xmc-dots" hidden>{dots}</span>
 </div>
-<div class="xmc-cd" id="xmc-cd" role="timer" aria-live="off"><span id="xmc-dw"><b id="xmc-d">0</b><em id="xmc-dl">days</em></span><span><b id="xmc-hh">00</b><em>hrs</em></span><span><b id="xmc-mm">00</b><em>mins</em></span></div>
+<div class="xmc-cd" id="xmc-cd" role="timer" aria-live="off"><i class="xmc-cdl" id="xmc-cdl" hidden></i><span id="xmc-dw"><b id="xmc-d">0</b><em id="xmc-dl">days</em></span><span><b id="xmc-hh">00</b><em>hrs</em></span><span><b id="xmc-mm">00</b><em>mins</em></span></div>
 <a class="brick red xmc-go" href="advent.html"><img src="img/gift.png" alt=""><span id="xmc-go">See the calendar</span></a>
 </div>
 </section>
