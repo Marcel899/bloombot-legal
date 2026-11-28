@@ -5602,3 +5602,89 @@ body:has(dialog[open]) .xm-hero *,body:has(dialog[open]) .xm-hero *::before,body
   .how .step h3{font-size:1rem;margin:0 0 2px}
   .how .step p{font-size:.9rem;line-height:1.45}
 }
+
+/* ── Trade ads list v2: compact rows like the in-game "All Trades" board (js/trades.js row/view) ── */
+.tboard{padding:0;overflow:hidden}
+.tb-head{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;background:linear-gradient(180deg,#2a3142,#222836);border-bottom:3px solid #0c0e12}
+.tb-head h2{margin:0;padding:0;font-size:1.15rem;line-height:1.2}
+.tb-head h2::before,.tb-head h2::after{display:none}
+.tb-head .count-pill{margin:0;font-size:.8rem;padding:2px 10px}
+.tb-acts{margin-left:auto;display:flex;gap:8px}
+.tb-btn{position:relative;display:inline-flex;align-items:center;gap:7px;padding:7px 16px;border:2px solid #0c0e12;border-radius:8px;background:#2c3b58;color:#fff;font:800 .95rem "Nunito",sans-serif;cursor:pointer;box-shadow:inset 0 2px 0 rgba(255,255,255,.14),inset 0 -3px 0 rgba(0,0,0,.22);transition:filter .15s}
+.tb-btn:hover{filter:brightness(1.12)}
+.tb-btn:disabled{cursor:progress}
+.tb-btn svg{width:18px;height:18px;flex:none}
+.tb-btn.spin svg{animation:tbspin .6s linear infinite}
+@keyframes tbspin{to{transform:rotate(360deg)}}
+.tb-filter{background:#3d9ec4}
+.tb-filter.on{background:#2f86a8}
+.tb-dot{position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:50%;background:#f5c542;border:2px solid #0c0e12}
+.tb-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px 14px;background:var(--card-2);border-bottom:2px solid rgba(0,0,0,.35)}
+.tb-filters .search{flex:1 1 240px;padding:9px 14px}
+.tb-filters select{padding:8px 12px}
+.tb-filters .quick{margin:0;width:100%}
+.tboard .live-pill{margin:10px auto}
+.tboard .empty{margin:0;padding:28px 16px}
+.trows{display:block}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who side" "units units";gap:8px 12px;padding:10px 14px 12px;background:var(--card);border-bottom:1px solid rgba(0,0,0,.4)}
+.trow:nth-child(even){background:#232835}
+.trow:last-child{border-bottom:0}
+.trow.own{box-shadow:inset 4px 0 #a94fff}
+.trow.match{box-shadow:inset 4px 0 #e0b23c}
+.tr-who{grid-area:who;justify-self:start;display:flex;align-items:center;gap:10px;min-width:0;max-width:100%;color:inherit;text-decoration:none;border-radius:8px}
+.tr-who:hover strong{text-decoration:underline}
+.tr-av{width:40px;height:40px;flex:none;border-radius:8px;background:var(--card-2);object-fit:cover}
+.tr-names{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.tr-names strong,.tr-names span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr-names strong{font-size:1rem;font-weight:900}
+.tr-names span{color:var(--muted);font-size:.8rem;font-weight:800}
+.tr-side{grid-area:side;display:flex;align-items:center;gap:10px}
+.tr-side .tag{margin:0}
+.tr-vf{width:24px;height:24px;filter:hue-rotate(-95deg) saturate(1.2)}
+.tr-star{color:#ffd96a;font-size:1.1rem;line-height:1}
+.tr-time{color:var(--soft);font-size:.85rem;font-weight:900;white-space:nowrap}
+.tr-view{padding:7px 22px;border:2px solid #0c0e12;border-radius:8px;background:linear-gradient(180deg,#62d43c,#3fae1e);color:#fff;font:900 .95rem "Nunito",sans-serif;text-shadow:0 1px 0 rgba(0,0,0,.35);box-shadow:inset 0 2px 0 rgba(255,255,255,.3),inset 0 -3px 0 rgba(0,0,0,.18);cursor:pointer;transition:filter .15s}
+.tr-view:hover{filter:brightness(1.08)}
+.tr-units{grid-area:units;display:flex;flex-wrap:wrap;align-items:center;gap:6px;cursor:pointer;min-width:0}
+.ut{position:relative;flex:none;display:grid;place-items:center;width:52px;height:52px;border:2px solid #0c0e12;border-radius:8px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(0,0,0,.3)),var(--rc,#5b6b8a);color:#fff;font:900 .95rem "Nunito",sans-serif}
+.ut img{width:44px;height:44px;object-fit:contain}
+.ut b{position:absolute;top:1px;right:3px;font:900 .82rem "Nunito",sans-serif;color:#fff;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
+.ut.word,.ut.more,.ut.lf{--rc:#3a4256}
+.ut.word img{width:38px;height:38px}
+.ut.swap{width:36px;height:36px;--rc:#2a3142;border-radius:7px}
+.ut.swap img{width:26px;height:26px}
+.tr-units.txt{display:block}
+.tr-units.txt .tc-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.95rem}
+.tr-units.txt .tc-text :is(h1,h2,h3){font-size:1rem;margin:0}
+.tv-back{place-items:center}
+.tview{position:relative;width:100%;max-width:520px;max-height:calc(100vh - 32px);overflow:auto;border-radius:14px}
+.tview .tcard:hover{transform:none}
+.tview .tc-head{padding-right:40px}
+.tv-x{position:absolute;top:12px;right:12px;z-index:2;display:grid;place-items:center;width:32px;height:32px;border:2px solid #0c0e12;border-radius:8px;background:#3a4050;color:#fff;cursor:pointer}
+.tv-x svg{width:18px;height:18px}
+[data-theme=light] .tb-head{background:linear-gradient(180deg,#efe7d0,#e6dcc0);border-bottom-color:var(--line-2)}
+[data-theme=light] .tb-filters{border-bottom-color:var(--line)}
+[data-theme=light] .trow{border-bottom-color:var(--line)}
+[data-theme=light] .trow:nth-child(even){background:#f3eddc}
+[data-theme=light] .tr-star{color:#c98a00}
+[data-theme=light] .ut{border-color:rgba(40,30,10,.55)}
+[data-theme=light] .ut.word,[data-theme=light] .ut.more,[data-theme=light] .ut.lf{--rc:#5a6378}
+[data-theme=light] .ut.swap{--rc:#4a5266}
+[data-theme=light] .tr-view,[data-theme=light] .tb-btn{border-color:rgba(20,20,10,.6)}
+@media (max-width:560px){
+  .tb-head{padding:8px 10px 8px 12px;gap:8px}
+  .tb-btn{padding:7px 10px}
+  .tb-btn span{display:none}
+  .trow{padding:9px 10px 10px;gap:7px 8px}
+  .tr-av{width:34px;height:34px}
+  .tr-side{gap:7px}
+  .tr-time{font-size:.75rem}
+  .tr-view{padding:6px 13px;font-size:.88rem}
+  .tr-units{gap:5px}
+  .ut{width:44px;height:44px;border-radius:7px}
+  .ut img{width:37px;height:37px}
+  .ut.word img{width:32px;height:32px}
+  .ut.swap{width:30px;height:30px}
+  .ut.swap img{width:22px;height:22px}
+}
+@media (max-width:360px){.tr-time{display:none}}

@@ -683,16 +683,19 @@ trades_body = hero("trading", "Trade ads", "Every live Bloombot trade ad, from e
 </div>
 <p class="post-status" id="poststatus" hidden></p>
 </form>
-<div class="panel board-bar">
+<section class="panel tboard" aria-labelledby="tb-h">
+<div class="tb-head"><h2 id="tb-h">All trades</h2><span class="count-pill" id="count"></span>
+<div class="tb-acts"><button class="tb-btn" id="trefresh" type="button" title="Load the newest trade ads"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg><span>Refresh</span></button><button class="tb-btn tb-filter" id="tfilter" type="button" aria-expanded="false" aria-controls="tfilters"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.5C3 4.7 3.7 4 4.5 4h15c.8 0 1.5.7 1.5 1.5 0 .4-.1.7-.4 1L15 13v5.4c0 .6-.3 1.1-.8 1.3l-3 1.4c-.7.3-1.2-.2-1.2-.9V13L3.4 6.5c-.3-.3-.4-.6-.4-1Z"/></svg><span>Filter</span><i class="tb-dot" hidden></i></button></div></div>
+<div class="tb-filters" id="tfilters" hidden>
 <input class="search" id="adq" type="search" placeholder="Search units or traders…" aria-label="Search trade ads">
 <select id="adsort" aria-label="Sort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="ending">Ending soon</option></select>
 <label class="mine"><input type="checkbox" id="mine"> Only my ads</label>
 <label class="mine wants" id="wants-l" title="Ads offering a unit on your wishlist"><input type="checkbox" id="wants"> ★ Wishlist matches</label>
-<span class="count-pill" id="count"></span>
-</div>
 <div class="quick"><span>Quick search:</span><button class="chip" type="button" data-q="LF">LF</button><button class="chip" type="button" data-q="offers">Offers</button><button class="chip" type="button" data-q="gold">Gold</button><button class="chip" type="button" data-q="rainbow">Rainbow</button><button class="chip" type="button" data-q="">Clear</button></div>
-<div class="tlist" id="tlist"></div>
+</div>
+<div class="trows" id="tlist"></div>
 <p class="empty" id="tnone" hidden>No trade ads right now.</p>
+</section>
 <div class="more-wrap"><button class="brick dark" id="more" type="button" hidden>Show more</button></div>
 </section>
 <div class="skel-grid sk-ads" id="loading" aria-busy="true" aria-label="Loading"><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div></div>

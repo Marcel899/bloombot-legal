@@ -2,8 +2,8 @@
 (() => {
   const $ = id => document.getElementById(id);
   const { el } = BB;
-  let ads = [], me = null, maxAds = 1, timer = null, units = [], shown = 24;
-  const PAGE = 24;
+  let ads = [], me = null, maxAds = 1, timer = null, units = [], shown = 30;
+  const PAGE = 30;
 
   /* Unit names in the ad text get their icon, longest names first. */
   let unitRe = null, unitMap = new Map();
@@ -83,7 +83,7 @@
       del.title = "Delete this trade ad";
       del.onclick = async () => {
         del.disabled = true;
-        if (await BB.deleteMine("trade_ad", a.id)) { ads = ads.filter(x => x.id !== a.id); render(); }
+        if (await BB.deleteMine("trade_ad", a.id)) { ads = ads.filter(x => x.id !== a.id); if (closeView) closeView(); render(); }
         else del.disabled = false;
       };
       const bump = el("button", "bump-btn", "Bump");
@@ -91,7 +91,7 @@
       bump.title = "Move this ad to the bottom of every trade channel";
       bump.onclick = async () => {
         bump.disabled = true;
-        if (await BB.bumpMine(a.id)) { await load(); return; }
+        if (await BB.bumpMine(a.id)) { if (closeView) closeView(); await load(); return; }
         bump.disabled = false;
       };
       head.append(el("span", "tag", "Yours"), bump, del);
@@ -145,6 +145,146 @@
     return c;
   }
 
+  /* ── compact list, like the in-game "All Trades" board ──
+     One row per ad: who, the units they give, a swap tile, the units they want,
+     then verified shield, time and View (opens the full ad). */
+  const RCOL = { secret: "#3b3f4a", leaderboard: "#dc3232", exclusive: "#e07a10", godly: "#f5c83c", mythic: "#a94fff", legendary: "#f0a020", epic: "#8a3ff0", rare: "#14aeea", uncommon: "#28a828", common: "#6b7280", lowrarityvaluable: "#1f9d8a", item: "#5b6b8a" };
+  const rcol = it => RCOL[String((it && it.rarity) || "").toLowerCase().replace(/\W/g, "")] || "#5b6b8a";
+  /* Words that aren't units but still say something: "+ big add", "for offers", "overpay". */
+  const TAGS = [
+    [/\bbig\s*add\b/i, "big_add", "Big add", "add"], [/\b(?:small|tiny|lil)\s*add\b/i, "tiny_add", "Small add", "add"], [/\badds?\b/i, "add", "Add", "add"],
+    [/\b(?:offers?|o\/c|ofs)\b/i, "offer", "Offers"], [/\bany(?:thing)?\b/i, "any", "Any"], [/\b(?:overpay|op)\b/i, "win", "Overpay"],
+  ];
+  function tagsOf(text) {
+    const out = [], seen = new Set();
+    for (const [re, img, label, group] of TAGS) {
+      if (!re.test(text || "") || seen.has(group || img)) continue;
+      seen.add(group || img);
+      out.push({ img, label });
+    }
+    return out;
+  }
+  const MAXT = 8;
+  function tiles(rows, text) {
+    const out = rows.slice(0, MAXT).map(r => {
+      const t = el("span", "ut");
+      t.style.setProperty("--rc", rcol(r.item));
+      t.title = (r.qty > 1 ? r.qty + "x " : "") + r.item.name;
+      const i = BB.itemImg(r.item);
+      i.width = i.height = 48;
+      t.append(i);
+      if (r.qty > 1) t.append(el("b", null, "x" + r.qty));
+      return t;
+    });
+    if (rows.length > MAXT) out.push(el("span", "ut more", "+" + (rows.length - MAXT)));
+    for (const g of tagsOf(text)) {
+      const t = el("span", "ut word");
+      t.title = g.label;
+      const i = el("img"); i.src = "img/" + g.img + ".png"; i.alt = g.label; i.loading = "lazy"; i.width = i.height = 48;
+      t.append(i);
+      out.push(t);
+    }
+    return out;
+  }
+  /* Roblox-verified traders get the shield. Looked up once per trader. */
+  const verified = new Map();
+  async function loadVerified() {
+    const ids = [...new Set(ads.concat(waiting).map(a => String(a.discord_id || "")))].filter(id => BB.isId(id) && !verified.has(id));
+    if (!ids.length) return;
+    ids.forEach(id => verified.set(id, false));
+    let changed = false;
+    for (let i = 0; i < ids.length; i += 150) {
+      try {
+        const { data } = await BB.sb.from("profiles").select("discord_id,roblox_name,roblox_verified").in("discord_id", ids.slice(i, i + 150));
+        for (const p of data || []) if (p.roblox_verified && p.roblox_name) { verified.set(String(p.discord_id), true); changed = true; }
+      } catch (e) { /* no shield is fine */ }
+    }
+    if (changed) render();
+  }
+  const when = t => { const s = BB.ago(t); return s ? s[0].toUpperCase() + s.slice(1) : ""; };
+  function row(a) {
+    const own = a.discord_id === me;
+    const hit = own ? [] : wanted(a);
+    const r = el("article", "trow" + (own ? " own" : "") + (hit.length ? " match" : ""));
+    const who = el("a", "tr-who");
+    who.href = "profile.html?id=" + encodeURIComponent(a.discord_id);
+    who.title = "See " + (a.discord_name || "this trader") + "'s profile";
+    if (BB.openProfile && BB.isId(String(a.discord_id))) who.onclick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); BB.openProfile(a.discord_id, { name: a.discord_name, avatar: a.discord_avatar }); };
+    const av = el("img", "tr-av");
+    av.alt = ""; av.loading = "lazy"; av.width = av.height = 40;
+    av.src = BB.safeUrl(a.discord_avatar) || "img/flower.png";
+    av.onerror = () => { av.onerror = null; av.src = "img/flower.png"; };
+    const names = el("span", "tr-names");
+    names.append(el("strong", null, BB.plain(a.discord_name || "") || "Trader"));
+    const rb = BB.plain(a.roblox_name || "");
+    names.append(el("span", null, rb ? "@" + rb : "Roblox not linked"));
+    who.append(av, names);
+    const side = el("div", "tr-side");
+    if (own) side.append(el("span", "tag", "Yours"));
+    if (hit.length) { const m = el("span", "tr-star", "★"); m.title = "Has " + hit.join(", ") + " from your wishlist"; side.append(m); }
+    if (verified.get(String(a.discord_id))) {
+      const v = el("img", "tr-vf"); v.src = "img/shield.png"; v.alt = "Verified"; v.title = "Verified Roblox account"; v.width = v.height = 24;
+      side.append(v);
+    }
+    const tm = el("time", "tr-time", when(a.created_at));
+    tm.dateTime = a.created_at || "";
+    tm.title = new Date(a.created_at).toLocaleString();
+    const go = el("button", "tr-view", "View");
+    go.type = "button";
+    go.setAttribute("aria-label", "View " + (a.discord_name || "this") + "'s trade ad");
+    go.onclick = () => view(a);
+    side.append(tm, go);
+    const s = BB.adSidesNow ? BB.adSidesNow(a.content) : null;
+    const body = el("div", "tr-units");
+    const give = s ? tiles(s.have, s.haveText) : [], get = s ? tiles(s.want, s.wantText) : [];
+    if (give.length || get.length) {
+      if (!give.length && s && s.lf) { const l = el("span", "ut lf", "LF"); l.title = "Looking for"; give.push(l); }
+      const sw = el("span", "ut swap");
+      sw.setAttribute("aria-label", "for");
+      const si = el("img"); si.src = "img/swap.png"; si.alt = ""; si.width = si.height = 28;
+      sw.append(si);
+      const any = el("span", "ut word"); any.title = "Open to offers";
+      const ai = el("img"); ai.src = "img/offer.png"; ai.alt = "Offers"; ai.loading = "lazy"; ai.width = ai.height = 48; any.append(ai);
+      body.append(...give, sw, ...(get.length ? get : [any]));
+    } else {
+      body.classList.add("txt");
+      body.append(adText(a.content));
+    }
+    body.onclick = e => { if (!e.target.closest("a")) view(a); };
+    r.append(who, side, body);
+    return r;
+  }
+  /* View: the full ad (text, picture, accounts, Message / Make an offer, your Bump / Delete). */
+  let closeView = null;
+  function view(a) {
+    if (closeView) closeView();
+    const opener = document.activeElement;
+    const back = el("div", "wm-back tv-back");
+    const box = el("div", "tview");
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-label", (a.discord_name || "Trader") + "'s trade ad");
+    const x = el("button", "tv-x");
+    x.type = "button";
+    x.setAttribute("aria-label", "Close");
+    x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M7 7l10 10M17 7 7 17"/></svg>';
+    box.append(x, card(a));
+    back.append(box);
+    document.body.append(back);
+    const key = e => { if (e.key === "Escape" && !document.querySelector(".wm-back:not(.tv-back)")) close(); };
+    const close = () => {
+      closeView = null;
+      document.removeEventListener("keydown", key);
+      back.remove();
+      if (opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true });
+    };
+    closeView = close;
+    document.addEventListener("keydown", key);
+    back.onclick = e => { if (e.target === back) close(); };
+    x.onclick = close;
+    x.focus({ preventScroll: true });
+  }
+
   /* Units on your wishlist that an ad offers (its "have" side), cached per ad. */
   const offersCache = new Map();
   function wanted(a) {
@@ -169,11 +309,14 @@
     if (sort === "old") list.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
     else if (sort === "ending") list.sort((a, b) => new Date(a.expires_at || 8e15) - new Date(b.expires_at || 8e15));
     else list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-    $("tlist").replaceChildren(...list.slice(0, shown).map(card));
+    $("tlist").replaceChildren(...list.slice(0, shown).map(row));
     $("more").hidden = list.length <= shown;
     $("tnone").hidden = list.length > 0;
     $("tnone").textContent = mine ? "You have no live trade ads. Post one above!" : ads.length ? "No trade ad matches that." : "No trade ads right now.";
-    $("count").textContent = list.length + " live trade ad" + (list.length === 1 ? "" : "s");
+    $("count").textContent = list.length + " live";
+    $("count").title = list.length + " live trade ad" + (list.length === 1 ? "" : "s");
+    const filtered = !!v || mine || wants || sort !== "new";
+    document.querySelector(".tb-dot").hidden = !filtered;
     slots();
   }
 
@@ -188,7 +331,11 @@
     waiting = [];
     pill();
     render();
+    loadVerified();
+    const open = new URLSearchParams(location.search).get("ad");
+    if (open && !opened) { opened = true; const a = ads.find(x => String(x.id) === open); if (a) view(a); }
   }
+  let opened = false;
 
   /* ── live: new ads wait behind a "3 new trade ads" button instead of moving the list under you ── */
   let live = null, liveOn = false, waiting = [];
@@ -214,7 +361,7 @@
     const ar = el("i", "live-ar"); ar.setAttribute("aria-hidden", "true"); ar.textContent = "↑";
     b.append(ar, document.createTextNode(n === 1 ? "1 new trade ad" : n + " new trade ads"));
     $("count").classList.toggle("is-live", liveOn);
-    $("count").title = liveOn ? "Live: new ads show up as they're posted" : "";
+    if (liveOn) $("count").title = "Live: new ads show up as they're posted";
   }
   function goLive() {
     if (live || !BB.sb.channel) return;
@@ -225,6 +372,7 @@
         if (a.discord_id === me) { ads.unshift(a); render(); return; }   // your own ad shows straight away
         waiting.unshift(a);
         pill();
+        loadVerified();
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "trade_ads" }, ({ new: a }) => {
         if (!a) return;
@@ -539,6 +687,22 @@
   }
 
   const reset = () => { shown = PAGE; render(); };
+  function filters(open) {
+    $("tfilters").hidden = !open;
+    $("tfilter").setAttribute("aria-expanded", String(open));
+    $("tfilter").classList.toggle("on", open);
+  }
+  $("tfilter").onclick = () => { const open = $("tfilters").hidden; filters(open); if (open) $("adq").focus({ preventScroll: true }); };
+  { const p = new URLSearchParams(location.search); if (p.get("q") || p.get("mine")) filters(true); }
+  $("trefresh").onclick = async () => {
+    const b = $("trefresh");
+    if (b.disabled) return;
+    b.disabled = true;
+    b.classList.add("spin");
+    await Promise.all([load(), new Promise(r => setTimeout(r, 500))]);
+    b.disabled = false;
+    b.classList.remove("spin");
+  };
   $("adq").oninput = reset;
   $("mine").onchange = reset;
   if ($("wants")) $("wants").onchange = () => {

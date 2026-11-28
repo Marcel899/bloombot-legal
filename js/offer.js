@@ -63,11 +63,12 @@
     if (lf >= 0) {
       const after = t.slice(lf).replace(/^\S+(?:\s+for)?/i, "");
       const nlf = after.search(/\bNLF\b/i);
-      return { have: units(t.slice(0, lf)), want: units(nlf >= 0 ? after.slice(0, nlf) : after) };
+      const w = nlf >= 0 ? after.slice(0, nlf) : after;
+      return { have: units(t.slice(0, lf)), want: units(w), haveText: t.slice(0, lf), wantText: w, lf: true };
     }
     const m = t.match(/^(.*?)\s+for\s+(.*)$/is);
-    if (m) return { have: units(m[1]), want: units(m[2]) };
-    return { have: units(t), want: [] };
+    if (m) return { have: units(m[1]), want: units(m[2]), haveText: m[1], wantText: m[2] };
+    return { have: units(t), want: [], haveText: t, wantText: "" };
   }
 
   const total = side => side.reduce((n, r) => n + (r.item.est > 0 ? r.item.est * r.qty : 0), 0);
