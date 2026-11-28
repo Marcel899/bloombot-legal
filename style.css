@@ -5622,8 +5622,8 @@ body:has(dialog[open]) .xm-hero *,body:has(dialog[open]) .xm-hero *::before,body
 .tboard .live-pill{margin:10px auto}
 .tboard .empty{margin:0;padding:28px 16px}
 .trows{display:block}
-.trow{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who side" "units units";gap:8px 12px;padding:10px 14px 12px;background:var(--card);border-bottom:1px solid rgba(0,0,0,.4)}
-.trow:nth-child(even){background:#232835}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who side" "units units";gap:8px 12px;padding:10px 14px 12px;background:transparent;border-bottom:1px solid rgba(0,0,0,.4)}
+.trow:nth-child(even){background:rgba(255,255,255,.03)}
 .trow:last-child{border-bottom:0}
 .trow.own{box-shadow:inset 4px 0 #a94fff}
 .trow.match{box-shadow:inset 4px 0 #e0b23c}
@@ -5659,7 +5659,7 @@ body:has(dialog[open]) .xm-hero *,body:has(dialog[open]) .xm-hero *::before,body
 [data-theme=light] .tb-head{background:linear-gradient(180deg,#efe7d0,#e6dcc0);border-bottom-color:var(--line-2)}
 [data-theme=light] .tb-filters{border-bottom-color:var(--line)}
 [data-theme=light] .trow{border-bottom-color:var(--line)}
-[data-theme=light] .trow:nth-child(even){background:#f3eddc}
+[data-theme=light] .trow:nth-child(even){background:rgba(120,100,40,.06)}
 [data-theme=light] .tr-star{color:#c98a00}
 [data-theme=light] .ut{border-color:rgba(40,30,10,.55)}
 [data-theme=light] .ut.word,[data-theme=light] .ut.more,[data-theme=light] .ut.lf{--rc:#5a6378}
@@ -5691,9 +5691,7 @@ body:has(dialog[open]) .xm-hero *,body:has(dialog[open]) .xm-hero *::before,body
 .tb-filters{position:relative;isolation:isolate}
 .tb-filters::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/weld-light.png) 0 0/45px 45px;opacity:.05;pointer-events:none}
 .trow{position:relative;isolation:isolate;transition:background-color .12s}
-.trow::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/weld-light.png) 0 0/45px 45px;opacity:.045;pointer-events:none}
-.trow:nth-child(even)::before{opacity:.07}
-.trow:hover{background:#272d3b}
+.trow:hover{background:rgba(255,255,255,.05)}
 .tr-av{border:2px solid #0c0e12;box-shadow:inset 0 2px 0 rgba(255,255,255,.1)}
 .tr-view{padding:6px 20px;font-size:.95rem}
 .ut{box-shadow:inset 0 2px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.22),0 2px 3px -1px rgba(0,0,0,.45);transition:transform .12s}
@@ -5704,9 +5702,7 @@ body:has(dialog[open]) .xm-hero *,body:has(dialog[open]) .xm-hero *::before,body
 .tr-units:hover .ut{transform:translateY(-1px)}
 .tr-units:hover .ut.swap{transform:none}
 [data-theme=light] .tb-head::before{opacity:.14}
-[data-theme=light] .trow::before{background-image:url(img/weld.png);opacity:.03}
-[data-theme=light] .trow:nth-child(even)::before{opacity:.05}
-[data-theme=light] .trow:hover{background:#efe7d2}
+[data-theme=light] .trow:hover{background:rgba(120,100,40,.1)}
 [data-theme=light] .tr-av{border-color:rgba(40,30,10,.45)}
 [data-theme=light] .tb-head h2{text-shadow:none}
 @media (prefers-reduced-motion:reduce){.ut,.trow{transition:none}.tr-units:hover .ut{transform:none}}
@@ -5740,7 +5736,8 @@ body:has(dialog[open]) .xm-hero *,body:has(dialog[open]) .xm-hero *::before,body
 .tv-acts{display:flex;gap:8px;margin-left:auto;flex:none}
 .tv-sides{display:grid;grid-template-columns:1fr 1fr;border-bottom:2px solid rgba(0,0,0,.4)}
 .tv-side{position:relative;isolation:isolate;padding:10px 14px 14px;min-width:0}
-.tv-side::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/weld-light.png) 0 0/45px 45px;opacity:.06;pointer-events:none}
+.tv-sides{position:relative;isolation:isolate}
+.tv-sides::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/weld-light.png) 0 0/45px 45px;opacity:.06;pointer-events:none}
 .tv-side+.tv-side{border-left:2px solid rgba(0,0,0,.4);background:rgba(255,255,255,.02)}
 .tv-side h3{margin:0 0 8px;font-size:1rem;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tv-tiles{display:flex;flex-wrap:wrap;gap:8px}
@@ -5765,8 +5762,8 @@ body:has(dialog[open]) .xm-hero *,body:has(dialog[open]) .xm-hero *::before,body
 [data-theme=light] .tv-head::before{opacity:.14}
 [data-theme=light] .tv-head h2{text-shadow:none}
 [data-theme=light] .tv-sides,[data-theme=light] .tv-side+.tv-side,[data-theme=light] .tv-foot{border-color:var(--line)}
-[data-theme=light] .tv-side::before{background-image:url(img/weld.png);opacity:.04}
-[data-theme=light] .tv-side+.tv-side{background:#f3eddc}
+[data-theme=light] .tv-sides::before{background-image:url(img/weld.png);opacity:.04}
+[data-theme=light] .tv-side+.tv-side{background:rgba(120,100,40,.05)}
 @media (max-width:620px){
   .tv-back{padding:10px}
   .tview{max-height:calc(100vh - 20px)}
@@ -5813,7 +5810,6 @@ a.gacc:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 .czg .cz-slots{border-radius:4px;border:2px solid #0c0e12;background:rgba(0,0,0,.3)}
 .czg .cz-grid{grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr);gap:0;border-bottom:2px solid rgba(0,0,0,.4)}
 .czg .cz-side{position:relative;isolation:isolate;gap:10px;padding:12px 14px 14px;border:0;border-radius:0;background:transparent}
-.czg .cz-side::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/weld-light.png) 0 0/45px 45px;opacity:.06;pointer-events:none}
 .czg .cz-side.get{background:rgba(255,255,255,.02)}
 .czg .cz-band strong{font-size:1rem;font-weight:900}
 .czg .cz-band em{padding:2px 8px;border-radius:4px;background:rgba(0,0,0,.3);color:var(--soft)}
@@ -5874,10 +5870,9 @@ a.gacc:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 [data-theme=light] .czg .cz-head>img,[data-theme=light] .czg .cz-swap img,[data-theme=light] .czg .pchip,[data-theme=light] .czg .tagb,[data-theme=light] .czg .cz-edit,[data-theme=light] .czg .cz-prev,[data-theme=light] .czg #adtext{border-color:#2a2418}
 [data-theme=light] .czg .cz-slots{background:#fff;border-color:var(--line-2)}
 [data-theme=light] .czg .cz-grid,[data-theme=light] .czg .cz-swap{border-color:var(--line)}
-[data-theme=light] .czg .cz-swap{background:#f3eddc}
+[data-theme=light] .czg .cz-swap{background:rgba(120,100,40,.06)}
 [data-theme=light] .czg .cz-swap img{background:#4a5266}
-[data-theme=light] .czg .cz-side::before{background-image:url(img/weld.png);opacity:.04}
-[data-theme=light] .czg .cz-side.get{background:#f8f3e5}
+[data-theme=light] .czg .cz-side.get{background:rgba(120,100,40,.04)}
 [data-theme=light] .czg .cz-none{border-color:var(--line-2);background:#fff}
 [data-theme=light] .czg .cz-band em,[data-theme=light] .czg .cz-rules li{background:#efe8d4;color:var(--soft)}
 [data-theme=light] .czg .tagb{background:#5a6378;color:#fff}
@@ -5906,3 +5901,7 @@ a.gacc:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 [data-theme=light] .czg .pbulk{background:rgba(0,0,0,.3);color:#fff}
 [data-theme=light] .czg .pbulk.on{background:#14aeea}
 @media (prefers-reduced-motion:reduce){.cz-hint.shake{animation:none}}
+/* one weld layer only: the panel's own texture shows through the sides (no second, offset copy) */
+.czg .cz-prev{position:relative;isolation:isolate}
+.czg .cz-prev::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/weld-light.png) 0 0/45px 45px;opacity:.06;pointer-events:none}
+[data-theme=light] .czg .cz-prev::before{background-image:url(img/weld.png);opacity:.04}
