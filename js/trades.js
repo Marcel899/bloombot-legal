@@ -229,7 +229,7 @@
     const tm = el("time", "tr-time", when(a.created_at));
     tm.dateTime = a.created_at || "";
     tm.title = new Date(a.created_at).toLocaleString();
-    const go = el("button", "tr-view", "View");
+    const go = el("button", "brick green sm tr-view", "View");
     go.type = "button";
     go.setAttribute("aria-label", "View " + (a.discord_name || "this") + "'s trade ad");
     go.onclick = () => view(a);

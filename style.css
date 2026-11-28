@@ -5610,15 +5610,11 @@ body:has(dialog[open]) .xm-hero *,body:has(dialog[open]) .xm-hero *::before,body
 .tb-head h2::before,.tb-head h2::after{display:none}
 .tb-head .count-pill{margin:0;font-size:.8rem;padding:2px 10px}
 .tb-acts{margin-left:auto;display:flex;gap:8px}
-.tb-btn{position:relative;display:inline-flex;align-items:center;gap:7px;padding:7px 16px;border:2px solid #0c0e12;border-radius:8px;background:#2c3b58;color:#fff;font:800 .95rem "Nunito",sans-serif;cursor:pointer;box-shadow:inset 0 2px 0 rgba(255,255,255,.14),inset 0 -3px 0 rgba(0,0,0,.22);transition:filter .15s}
-.tb-btn:hover{filter:brightness(1.12)}
 .tb-btn:disabled{cursor:progress}
 .tb-btn svg{width:18px;height:18px;flex:none}
 .tb-btn.spin svg{animation:tbspin .6s linear infinite}
 @keyframes tbspin{to{transform:rotate(360deg)}}
-.tb-filter{background:#3d9ec4}
-.tb-filter.on{background:#2f86a8}
-.tb-dot{position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:50%;background:#f5c542;border:2px solid #0c0e12}
+.tb-dot{position:absolute;top:3px;right:3px;width:11px;height:11px;border-radius:50%;background:#f5c542;border:2px solid #0c0e12}
 .tb-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px 14px;background:var(--card-2);border-bottom:2px solid rgba(0,0,0,.35)}
 .tb-filters .search{flex:1 1 240px;padding:9px 14px}
 .tb-filters select{padding:8px 12px}
@@ -5643,8 +5639,6 @@ body:has(dialog[open]) .xm-hero *,body:has(dialog[open]) .xm-hero *::before,body
 .tr-vf{width:24px;height:24px;filter:hue-rotate(-95deg) saturate(1.2)}
 .tr-star{color:#ffd96a;font-size:1.1rem;line-height:1}
 .tr-time{color:var(--soft);font-size:.85rem;font-weight:900;white-space:nowrap}
-.tr-view{padding:7px 22px;border:2px solid #0c0e12;border-radius:8px;background:linear-gradient(180deg,#62d43c,#3fae1e);color:#fff;font:900 .95rem "Nunito",sans-serif;text-shadow:0 1px 0 rgba(0,0,0,.35);box-shadow:inset 0 2px 0 rgba(255,255,255,.3),inset 0 -3px 0 rgba(0,0,0,.18);cursor:pointer;transition:filter .15s}
-.tr-view:hover{filter:brightness(1.08)}
 .tr-units{grid-area:units;display:flex;flex-wrap:wrap;align-items:center;gap:6px;cursor:pointer;min-width:0}
 .ut{position:relative;flex:none;display:grid;place-items:center;width:52px;height:52px;border:2px solid #0c0e12;border-radius:8px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(0,0,0,.3)),var(--rc,#5b6b8a);color:#fff;font:900 .95rem "Nunito",sans-serif}
 .ut img{width:44px;height:44px;object-fit:contain}
@@ -5670,16 +5664,15 @@ body:has(dialog[open]) .xm-hero *,body:has(dialog[open]) .xm-hero *::before,body
 [data-theme=light] .ut{border-color:rgba(40,30,10,.55)}
 [data-theme=light] .ut.word,[data-theme=light] .ut.more,[data-theme=light] .ut.lf{--rc:#5a6378}
 [data-theme=light] .ut.swap{--rc:#4a5266}
-[data-theme=light] .tr-view,[data-theme=light] .tb-btn{border-color:rgba(20,20,10,.6)}
 @media (max-width:560px){
   .tb-head{padding:8px 10px 8px 12px;gap:8px}
-  .tb-btn{padding:7px 10px}
+  .tb-btn{padding:6px 10px}
   .tb-btn span{display:none}
   .trow{padding:9px 10px 10px;gap:7px 8px}
   .tr-av{width:34px;height:34px}
   .tr-side{gap:7px}
   .tr-time{font-size:.75rem}
-  .tr-view{padding:6px 13px;font-size:.88rem}
+  .tr-view{padding:5px 12px;font-size:.9rem}
   .tr-units{gap:5px}
   .ut{width:44px;height:44px;border-radius:7px}
   .ut img{width:37px;height:37px}
@@ -5688,3 +5681,32 @@ body:has(dialog[open]) .xm-hero *,body:has(dialog[open]) .xm-hero *::before,body
   .ut.swap img{width:22px;height:22px}
 }
 @media (max-width:360px){.tr-time{display:none}}
+/* v2 polish: welds + game-style finish */
+.tb-head{position:relative;isolation:isolate;box-shadow:inset 0 2px 0 rgba(255,255,255,.07)}
+.tb-head::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/weld.png) 0 0/45px 45px repeat;filter:grayscale(100%);opacity:.18;pointer-events:none}
+.tb-head h2{display:flex;align-items:center;gap:8px;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.tb-head h2::before{content:"";display:block!important;width:26px;height:26px;background:url(img/swap.png) center/contain no-repeat}
+.tb-btn{gap:7px;font-size:.95rem}
+.tb-filter.on{--bg:#0f8fc2}
+.tb-filters{position:relative;isolation:isolate}
+.tb-filters::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/weld-light.png) 0 0/45px 45px;opacity:.05;pointer-events:none}
+.trow{position:relative;isolation:isolate;transition:background-color .12s}
+.trow::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/weld-light.png) 0 0/45px 45px;opacity:.045;pointer-events:none}
+.trow:nth-child(even)::before{opacity:.07}
+.trow:hover{background:#272d3b}
+.tr-av{border:2px solid #0c0e12;box-shadow:inset 0 2px 0 rgba(255,255,255,.1)}
+.tr-view{padding:6px 20px;font-size:.95rem}
+.ut{box-shadow:inset 0 2px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.22),0 2px 3px -1px rgba(0,0,0,.45);transition:transform .12s}
+.ut::before{content:"";position:absolute;inset:0;background:url(img/weld.png) 0 0/26px 26px repeat;filter:grayscale(100%);opacity:.16;pointer-events:none}
+.ut img{position:relative;filter:drop-shadow(0 2px 1px rgba(0,0,0,.35))}
+.ut b{z-index:1}
+.ut.swap::before{opacity:.28}
+.tr-units:hover .ut{transform:translateY(-1px)}
+.tr-units:hover .ut.swap{transform:none}
+[data-theme=light] .tb-head::before{opacity:.14}
+[data-theme=light] .trow::before{background-image:url(img/weld.png);opacity:.03}
+[data-theme=light] .trow:nth-child(even)::before{opacity:.05}
+[data-theme=light] .trow:hover{background:#efe7d2}
+[data-theme=light] .tr-av{border-color:rgba(40,30,10,.45)}
+[data-theme=light] .tb-head h2{text-shadow:none}
+@media (prefers-reduced-motion:reduce){.ut,.trow{transition:none}.tr-units:hover .ut{transform:none}}
