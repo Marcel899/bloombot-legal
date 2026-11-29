@@ -27,6 +27,21 @@
     return fontReady;
   }
 
+  /* ── sharing the page ───────────────────────────────────── */
+  /* Work in short slices and let the page draw in between, so the loading animation stays smooth. */
+  const now = () => performance.now();
+  const post = (() => {
+    if (typeof MessageChannel === "undefined") return f => setTimeout(f, 0);
+    const ch = new MessageChannel(), q = [];
+    ch.port1.onmessage = () => { const f = q.shift(); if (f) f(); };
+    return f => { q.push(f); ch.port2.postMessage(0); };
+  })();
+  const SLICE = 8;
+  let until = 0;
+  const pause = () => new Promise(r => post(() => { until = now() + SLICE; r(); }));
+  /* null while there's time left in this slice (no await needed) */
+  const breathe = () => (now() < until ? null : pause());
+
   /* ── colour tests ───────────────────────────────────────── */
   const isFrame = (r, g, b) => {
     const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
@@ -72,24 +87,29 @@
     return out;
   }
 
-  function partsOf(test, W, H) {
+  async function partsOf(m, W, H) {
     const lab = new Int32Array(W * H).fill(-1), par = [];
     const find = a => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x;
-      if (!test(i)) continue;
-      const l = x > 0 ? lab[i - 1] : -1, u = y > 0 ? lab[i - W] : -1;
-      if (l < 0 && u < 0) { lab[i] = par.length; par.push(par.length); }
-      else if (l >= 0 && u >= 0) { const a = find(l), b = find(u); lab[i] = a; if (a !== b) par[b] = a; }
-      else lab[i] = l >= 0 ? l : u;
+    for (let y = 0; y < H; y++) {
+      if (now() >= until) await pause();
+      for (let x = 0, i = y * W; x < W; x++, i++) {
+        if (m[i] !== 1) continue;
+        const l = x > 0 ? lab[i - 1] : -1, u = y > 0 ? lab[i - W] : -1;
+        if (l < 0 && u < 0) { lab[i] = par.length; par.push(par.length); }
+        else if (l >= 0 && u >= 0) { const a = find(l), b = find(u); lab[i] = a; if (a !== b) par[b] = a; }
+        else lab[i] = l >= 0 ? l : u;
+      }
     }
     const box = new Map();
-    for (let i = 0; i < W * H; i++) {
-      if (lab[i] < 0) continue;
-      const r = find(lab[i]), x = i % W, y = (i / W) | 0;
-      let b = box.get(r);
-      if (!b) { b = [x, y, x, y, 0]; box.set(r, b); }
-      if (x < b[0]) b[0] = x; if (x > b[2]) b[2] = x; if (y < b[1]) b[1] = y; if (y > b[3]) b[3] = y; b[4]++;
+    for (let y = 0; y < H; y++) {
+      if (now() >= until) await pause();
+      for (let x = 0, i = y * W; x < W; x++, i++) {
+        if (lab[i] < 0) continue;
+        const r = find(lab[i]);
+        let b = box.get(r);
+        if (!b) { b = [x, y, x, y, 0]; box.set(r, b); }
+        if (x < b[0]) b[0] = x; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y; b[4]++;
+      }
     }
     return [...box.values()].map(b => ({ x: b[0], y: b[1], w: b[2] - b[0] + 1, h: b[3] - b[1] + 1, n: b[4] }));
   }
@@ -102,17 +122,22 @@
     if ((mx - mn) * 2.5 < mx) return false;
     return b >= r && b >= g ? mx >= 140 : mx >= 172;   // purple frames are darker than gold ones
   };
-  function findTiles(px, W, H) {
+  async function findTiles(px, W, H) {
     const m = new Uint8Array(W * H);
-    for (let i = 0, o = 0; i < W * H; i++, o += 4) if (isFrameSoft(px[o], px[o + 1], px[o + 2])) m[i] = 1;
-    const d = new Uint8Array(W * H);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x;
-      if (m[i] || (x > 0 && m[i - 1]) || (x < W - 1 && m[i + 1]) || (y > 0 && m[i - W]) || (y < H - 1 && m[i + W])) d[i] = 1;
+    for (let y = 0; y < H; y++) {
+      if (now() >= until) await pause();
+      for (let i = y * W, e = i + W, o = i * 4; i < e; i++, o += 4) if (isFrameSoft(px[o], px[o + 1], px[o + 2])) m[i] = 1;
     }
-    const test = i => d[i] === 1;
+    const d = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) {
+      if (now() >= until) await pause();
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        if (m[i] || (x > 0 && m[i - 1]) || (x < W - 1 && m[i + 1]) || (y > 0 && m[i - W]) || (y < H - 1 && m[i + W])) d[i] = 1;
+      }
+    }
     const min = Math.max(24, Math.min(W, H) * 0.05), max = Math.min(W, H) * 0.6;
-    const ps = partsOf(test, W, H)
+    const ps = (await partsOf(d, W, H))
       .filter(p => p.w >= min && p.w <= max && p.h >= p.w * 0.25 && p.h <= p.w * 1.12 && p.n < p.w * p.h * 0.55);
     const sq = ps.filter(p => p.h >= p.w * 0.9 && p.n > p.w * 0.25);
     if (!sq.length) return { size: 0, tiles: [] };
@@ -439,9 +464,9 @@
   /* text written in the game's font, as a float map with its ink box */
   let CTX = null;
   const RENDER = new Map();
-  function rendered(text) {
+  function rendered(text, keep) {
     let R = RENDER.get(text);
-    if (R !== undefined) return R;
+    if (R !== undefined && (!keep || !R || R.m)) return R;
     if (!CTX) { const c = document.createElement("canvas"); c.width = 1400; c.height = 90; CTX = c.getContext("2d", { willReadFrequently: true }); }
     const c = CTX, PX = 44;
     c.font = "700 " + PX + "px " + FONT;
@@ -466,10 +491,58 @@
       let a = y0, b = y1;
       while (a < b && row[a] < lim) a++;
       while (b > a && row[b] < lim) b--;
-      R = { m, w: tw, b: { x: x0, y: a, w: x1 - x0 + 1, h: b - a + 1 }, full: { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } };
+      R = { w: tw, b: { x: x0, y: a, w: x1 - x0 + 1, h: b - a + 1 }, full: { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } };
+      /* Names are always compared as GH rows: keep each row's running column sums (small and fast)
+         instead of the whole picture. Short texts (digits) keep the picture too. */
+      const B = R.b, bw = B.w, band = new Float32Array(GH * (bw + 1)), bn = new Int32Array(GH);
+      for (let gy = 0; gy < GH; gy++) {
+        const ya = B.y + Math.floor(gy * B.h / GH), yb = Math.max(ya + 1, B.y + Math.floor((gy + 1) * B.h / GH));
+        bn[gy] = yb - ya;
+        const o = gy * (bw + 1);
+        let run = 0;
+        for (let x = 0; x < bw; x++) {
+          let c = 0;
+          for (let y = ya; y < yb; y++) c += m[y * tw + B.x + x];
+          run += c;
+          band[o + x + 1] = run;
+        }
+      }
+      R.band = band; R.bn = bn;
+      if (keep || text.length <= 2) R.m = m;
     }
     RENDER.set(text, R);
     return R;
+  }
+  /* the same grid as mapGrid(R.m, R.w, R.b, GW, GH), from the row sums */
+  function textGrid(R, GW) {
+    const out = new Float32Array(GW * GH), bw = R.b.w, { band, bn } = R;
+    for (let gy = 0; gy < GH; gy++) {
+      const o = gy * (bw + 1), rows = bn[gy];
+      for (let gx = 0; gx < GW; gx++) {
+        const xa = Math.floor(gx * bw / GW), xb = Math.max(xa + 1, Math.floor((gx + 1) * bw / GW));
+        out[gy * GW + gx] = (band[o + xb] - band[o + xa]) / (rows * (xb - xa));
+      }
+    }
+    return out;
+  }
+  /* every name in the game's font, a few at a time while the page is idle, so reading starts fast */
+  let warming = null;
+  function warm() {
+    if (warming) return warming;
+    warming = (async () => {
+      const texts = new Set();
+      for (const it of REFS.items) {
+        const l = it.l || it.n, w = l.split(" ");
+        texts.add(l);
+        for (let k = 1; k < w.length; k++) { texts.add(w.slice(0, k).join(" ")); texts.add(w.slice(k).join(" ")); }
+      }
+      let end = now() + 5;
+      for (const t of texts) {
+        rendered(t);
+        if (now() >= end) { await new Promise(r => setTimeout(r, 0)); end = now() + 5; }
+      }
+    })();
+    return warming;
   }
 
   /* The name label: one or two centred lines of white letters with a dark outline at the
@@ -574,7 +647,7 @@
     const R = rendered(text);
     if (!R) return -1;
     const asp = R.b.w / R.b.h;
-    const g = mapGrid(R.m, R.w, R.b, line.GW, GH);
+    const g = textGrid(R, line.GW);
     return ncc(line.g, g) - 0.9 * Math.abs(Math.log(line.asp / asp));
   }
   /* how well the label reads as this name, about -1..1 */
@@ -600,7 +673,7 @@
     if (GLYPHS) return GLYPHS;
     GLYPHS = [];
     for (const ch of "0123456789x") {
-      const R = rendered(ch);
+      const R = rendered(ch, true);
       if (R) GLYPHS.push({ ch, asp: R.full.w / R.full.h, g: mapGrid(R.m, R.w, R.full, BW, BH) });
     }
     return GLYPHS;
@@ -712,8 +785,24 @@
   const TOPN = 60;
   const sortKey = n => String(n).toLowerCase();
   const before = (a, b) => sortKey(a) <= sortKey(b);
-  const tick = () => new Promise(r => setTimeout(r, 0));
 
+  /* write the names a tile will be compared with, a few per slice (most are ready from warm()) */
+  async function ensure(ctx, names) {
+    const { icon, lab, P } = ctx;
+    if (!lab) return;
+    let cs = (names ? names.map(n => icon.get(n)).filter(Boolean) : [...icon.values()]).filter(c => (c.kind === "g") === P.gold);
+    if (!names && cs.length > TOPN) cs = cs.sort((a, b) => a.d - b.d).slice(0, TOPN);
+    for (const c of cs) {
+      const w = c.label.split(" "), ts = lab.lines.length === 1 || w.length < 2 ? [c.label] : [];
+      for (let i = 1; i < w.length && lab.lines.length > 1; i++) ts.push(w.slice(0, i).join(" "), w.slice(i).join(" "));
+      for (const t of ts) {
+        if (RENDER.has(t)) continue;
+        rendered(t);
+        const b = breathe();
+        if (b) await b;
+      }
+    }
+  }
   /* candidates for one tile, best first */
   function rank(ctx, names) {
     const { icon, lab, P } = ctx;
@@ -753,19 +842,23 @@
     await loadRefs(opts.refs);
     await loadFont(opts.base);
     const { data: px, width: W, height: H } = imageData;
-    const found = findTiles(px, W, H);
+    until = now() + SLICE;
+    const found = await findTiles(px, W, H);
     if (opts.onTiles) opts.onTiles(found.tiles.map(t => ({ x: t.x, y: t.y, w: t.w, h: t.h, full: t.full })), found.size);
     const out = [], ctxs = [];
     let i = 0;
     for (const t of found.tiles) {
       if (opts.onProgress) opts.onProgress(i, found.tiles.length);
-      if (i++ % 4 === 3) await tick();          // keep the page responsive
+      i++;
+      const b = breathe();
+      if (b) await b;
       const r = { x: t.x, y: t.y, w: t.w, h: t.h, full: t.full, vis: t.vis || 1, cutTop: !!t.cutTop };
       out.push(r);
       if (!t.full && t.vis < 0.55) { r.skip = "cut"; continue; }
       const P = iconPrep(px, W, H, t);
       const lab = t.full || t.cutTop ? readLabel(px, W, H, t) : null;
       const ctx = { r, P, lab, icon: iconCoarse(P) };
+      await ensure(ctx);
       const cands = rank(ctx);
       if (!cands.length) { r.skip = "unknown"; continue; }
       settle(r, cands);
@@ -787,23 +880,34 @@
     const sorted = pairs >= 3 && inOrder >= pairs * 0.85;
     if (sorted) {
       const allNames = [...new Set(REFS.items.filter(it => it.k === "u").map(it => it.n))];
-      units.forEach((c, k) => {
+      for (let k = 0; k < units.length; k++) {
+        const c = units[k];
+        const b = breathe();
+        if (b) await b;
         let lo = null, hi = null;
         for (let j = k - 1; j >= 0; j--) if (units[j].r.conf >= 0.6) { lo = units[j].r.name; break; }
         for (let j = k + 1; j < units.length; j++) if (units[j].r.conf >= 0.6) { hi = units[j].r.name; break; }
         const fits = n => (lo == null || before(lo, n)) && (hi == null || before(n, hi));
-        if (c.r.conf >= 0.6 && fits(c.r.name)) return;
+        if (c.r.conf >= 0.6 && fits(c.r.name)) continue;
         const names = allNames.filter(fits);
-        if (!names.length) return;
+        if (!names.length) continue;
+        await ensure(c, names);
         const cands = rank(c, names);
-        if (!cands.length) return;
+        if (!cands.length) continue;
         settle(c.r, cands, names.length <= 12 ? 0.25 : 0.12);
         c.r.byOrder = true;
-      });
+      }
     }
     if (opts.onProgress) opts.onProgress(found.tiles.length, found.tiles.length);
     return { size: found.size, sorted, tiles: out };
   }
 
-  BBX.invScan = { scan, loadRefs, loadFont };
+  /* get everything ready (refs, font, names) without holding up the page */
+  async function prepare(opts = {}) {
+    await loadRefs(opts.refs);
+    await loadFont(opts.base);
+    warm();
+  }
+
+  BBX.invScan = { scan, loadRefs, loadFont, prepare };
 })();

@@ -28,20 +28,41 @@
     };
   }
 
-  /* picture file -> pixels */
+  /* a picture (or video frame) of w x h -> canvas + pixels at W x H.
+     Copied a strip at a time so the loading animation keeps moving. */
+  const breath = () => new Promise(r => setTimeout(r, 0));
+  async function pixels(src, w, h, W, H, once) {
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    const data = new ImageData(W, H), same = W === w && H === h && !once;
+    const strip = Math.max(16, Math.floor(300000 / W));
+    if (!same) { x.drawImage(src, 0, 0, W, H); await breath(); }
+    for (let y = 0; y < H; y += strip) {
+      const sh = Math.min(strip, H - y);
+      if (same) x.drawImage(src, 0, y, W, sh, 0, y, W, sh);
+      data.data.set(x.getImageData(0, y, W, sh).data, y * W * 4);
+      await breath();
+    }
+    return { c, data };
+  }
+  const fit = (w, h) => { const f = Math.min(1, MAX_SIDE / Math.max(w, h)); return [Math.max(1, Math.round(w * f)), Math.max(1, Math.round(h * f))]; };
+  /* picture file -> pixels (decoded off the main thread where the browser can) */
   async function picture(file) {
+    if (window.createImageBitmap) {
+      let bm = null;
+      try { bm = await createImageBitmap(file); } catch (e) { /* older browsers: below */ }
+      if (bm) {
+        try { return await pixels(bm, bm.width, bm.height, ...fit(bm.width, bm.height)); }
+        finally { if (bm.close) bm.close(); }
+      }
+    }
     const url = URL.createObjectURL(file);
     try {
       const im = new Image();
       im.src = url;
       await im.decode();
-      const f = Math.min(1, MAX_SIDE / Math.max(im.naturalWidth, im.naturalHeight));
-      const c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round(im.naturalWidth * f));
-      c.height = Math.max(1, Math.round(im.naturalHeight * f));
-      const x = c.getContext("2d", { willReadFrequently: true });
-      x.drawImage(im, 0, 0, c.width, c.height);
-      return { c, data: x.getImageData(0, 0, c.width, c.height) };
+      return await pixels(im, im.naturalWidth, im.naturalHeight, ...fit(im.naturalWidth, im.naturalHeight));
     } finally { URL.revokeObjectURL(url); }
   }
   function crop(src, t) {
@@ -86,8 +107,9 @@
       const sx = sc.getContext("2d", { willReadFrequently: true });
       const pv = document.createElement("canvas");
       pv.width = 480; pv.height = Math.round(480 * H / W);
+      const px = pv.getContext("2d", { willReadFrequently: true });   // the video frame is copied once, then shrunk from here
       const grey = () => {
-        sx.drawImage(v, 0, 0, sw, sh);
+        sx.drawImage(pv, 0, 0, sw, sh);
         const d = sx.getImageData(0, 0, sw, sh).data, g = new Float32Array(sw * sh);
         for (let i = 0; i < g.length; i++) g[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
         return g;
@@ -97,8 +119,8 @@
       const every = Math.max(0.25, dur / 180), S = [];
       for (let t = Math.min(0.05, dur / 2); t < dur; t += every) {
         await seek(t);
+        px.drawImage(v, 0, 0, pv.width, pv.height);
         S.push({ t, g: grey() });
-        pv.getContext("2d").drawImage(v, 0, 0, pv.width, pv.height);
         tick(Math.min(1, t / dur) * 0.8, pv, t, dur);
       }
       if (!S.length) throw new Error("video");
@@ -129,16 +151,11 @@
       const use = keep.length > 40 ? keep.filter((x, i) => i % Math.ceil(keep.length / 40) === 0) : keep;
       tick(1, pv, dur, dur, use.length);
       /* 3. each moment at full size, one at a time (a phone can't hold them all) */
-      const f = Math.min(1, MAX_SIDE / Math.max(W, H));
       return {
         count: use.length,
         frame: async i => {
           await seek(use[i].t);
-          const c = document.createElement("canvas");
-          c.width = Math.round(W * f); c.height = Math.round(H * f);
-          const x = c.getContext("2d", { willReadFrequently: true });
-          x.drawImage(v, 0, 0, c.width, c.height);
-          return { c, data: x.getImageData(0, 0, c.width, c.height) };
+          return pixels(v, W, H, ...fit(W, H), true);   // one draw: a video frame is costly to convert
         },
         close: () => { v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); },
       };
@@ -261,7 +278,7 @@
     /* start loading the reader right away, so it's ready by the time a file is picked */
     let ready = null;
     const getReady = () => {
-      if (!ready) ready = BB.invScan.scan(new ImageData(1, 1), { refs: REFS_URL }).then(() => BB.invScan.loadRefs(REFS_URL)).catch(e => { ready = null; throw e; });
+      if (!ready) ready = BB.invScan.prepare({ refs: REFS_URL }).then(() => BB.invScan.loadRefs(REFS_URL)).catch(e => { ready = null; throw e; });
       return ready;
     };
     getReady().catch(() => {});
