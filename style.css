@@ -6704,3 +6704,20 @@ body:not(.col-on-inv) .col-bar{display:none}
 /* stats cleanup: four even cards */
 .col-cunit{margin-left:6px;color:var(--muted);font-size:.8rem;font-weight:800}
 .col-cards .col-card{justify-content:flex-start;min-height:112px}
+
+/* home cleanup: shining mascot, calmer tiles and news */
+.hero-flower-p{display:contents}
+.hero-flower.shine{width:clamp(78px,14.5vw,156px);height:auto;margin:-6px -4px}
+.tiles.six .tile{transition:transform .18s cubic-bezier(.2,.8,.2,1),border-color .18s,box-shadow .18s}
+.tiles.six .tile:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.16);box-shadow:0 14px 26px -18px rgba(0,0,0,.9)}
+.tiles.six .tile .weld{background:none;border:0;box-shadow:none;padding:2px 0;gap:12px;color:var(--text);text-shadow:none;overflow:visible}
+.tiles.six .tile .weld::before{display:none}
+.tiles.six .tile .weld>img{box-sizing:content-box;width:26px;height:26px;padding:7px;border-radius:12px;background:var(--bg);border:3px solid var(--bd);box-shadow:inset 0 3px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.12),0 0 10px rgba(var(--gl),.35)}
+.tiles.six .tile .weld h3,.tiles.six .tile .weld.g-yellow h3{color:var(--text)!important;text-shadow:none!important;font-size:1.08rem}
+.tiles.six .tile .weld .tgo,.tiles.six .tile .weld.g-yellow .tgo{color:var(--muted)!important;filter:none}
+.tiles.six .tile:hover .weld .tgo{color:var(--text)!important}
+.tiles.six .tile p{color:var(--muted)}
+.hnews .nw-band{padding:5px 10px;gap:8px}
+.hnews .nw-band>img{width:26px;height:26px}
+@media (max-width:560px){.tiles.six .tile .weld{flex-direction:column;gap:6px;padding:6px 2px}.tiles.six .tile .weld>img{width:22px;height:22px;padding:6px}.tiles.six .tile .weld h3{font-size:.9rem}}
+@media (prefers-reduced-motion:reduce){.tiles.six .tile,.tiles.six .tile:hover{transition:none;transform:none}}

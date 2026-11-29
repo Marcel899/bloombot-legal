@@ -145,4 +145,25 @@
       $("hstrats").hidden = false;
     }
   });
+
+  /* the mascot shines while you hover it, from the start each time */
+  (() => {
+    const f = document.getElementById("hflower");
+    if (!f || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const still = f.src;
+    let blob = null, url = null, loading = null;
+    const get = () => loading || (loading = fetch(f.dataset.shine).then(r => (r.ok ? r.blob() : null)).then(b => (blob = b)).catch(() => null));
+    const play = async () => {
+      await get();
+      if (!blob) return;
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(blob);    /* a fresh address restarts the animation */
+      f.src = url;
+    };
+    const stop = () => { f.src = still; if (url) { URL.revokeObjectURL(url); url = null; } };
+    const host = f.closest(".hero-mark") || f;
+    host.addEventListener("pointerenter", play);
+    host.addEventListener("pointerleave", stop);
+    f.addEventListener("pointerdown", play);   /* a tap on phones */
+  })();
 })();
