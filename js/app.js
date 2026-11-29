@@ -817,6 +817,60 @@
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && BB.session) checkDms(); });
 
+  /* Giveaway wins (sql/giveaway-wins.sql): the winner gets a "You won" popup the next time
+     they open the site, for website and Discord giveaways alike. Shown once per win. */
+  let winsAt = 0, winsWait = 0;
+  async function checkWins() {
+    if (!BB.session || !BB.user(BB.session).id || document.hidden) return;
+    if (Date.now() - winsAt < 60000 || document.querySelector(".gww")) return;
+    /* another dialog is open (login, welcome...): wait for it, so the two never stack */
+    if (document.querySelector(".wm-back") && winsWait < 40) { winsWait++; setTimeout(checkWins, 3000); return; }
+    winsWait = 0;
+    winsAt = Date.now();
+    let list;
+    try {
+      const { data, error } = await BB.sb.rpc("gw_my_wins");
+      if (error) return;  /* not set up yet */
+      list = Array.isArray(data) ? data : [];
+    } catch (e) { return; }
+    if (list.length) showWins(list);
+  }
+  function showWins(list) {
+    const el = BB.el;
+    const { box, close } = modal("gww-h");
+    box.classList.add("gww");
+    const top = list[0];
+    const pic = el("img", "gww-img" + (BB.safeUrl(top.image_url) ? "" : " gift"));
+    pic.src = BB.safeUrl(top.image_url) || "img/gift.png";
+    pic.alt = "";
+    pic.onerror = () => { pic.onerror = null; pic.src = "img/gift.png"; pic.classList.add("gift"); };
+    const h = el("h2", null, list.length > 1 ? "You won " + list.length + " giveaways!" : "You won the giveaway!");
+    h.id = "gww-h";
+    const where = w => (w.source === "discord" ? "Discord giveaway" + (w.where ? " in " + BB.plain(w.where) : "") : "Website giveaway");
+    const when = w => { const d = new Date(w.won_at); return isNaN(d) ? "" : " · " + d.toLocaleDateString(undefined, { day: "numeric", month: "short" }); };
+    const ul = el("ul", "gww-list");
+    for (const w of list.slice(0, 5)) {
+      const li = el("li");
+      li.append(el("b", null, BB.plain(w.prize) || "A prize"), el("small", null, where(w) + when(w) + (w.entries ? " · beat " + Math.max(0, w.entries - 1).toLocaleString() + " others" : "")));
+      ul.append(li);
+    }
+    const web = list.some(w => w.source !== "discord");
+    const how = el("p", "hint", (web ? "Someone from the Bloombot team will DM you on Discord to hand over your prize." : "The giveaway's host will contact you on Discord to hand over your prize.") + " Keep your DMs open so they can reach you.");
+    const dc = el("a", "brick dark sm", "Bloombot Discord");
+    dc.href = "https://discord.gg/tGuXfcJxwf"; dc.target = "_blank"; dc.rel = "noopener";
+    const ok = el("button", "brick green", "Awesome!");
+    ok.type = "button";
+    ok.onclick = close;
+    const acts = el("div", "post-actions");
+    acts.append(dc, ok);
+    box.append(pic, h, ul, how, acts);
+    setTimeout(() => ok.focus(), 50);
+    if (BB.confetti) setTimeout(() => BB.confetti(140), 150);
+    /* shown: don't show it again, even if the popup is closed with Escape */
+    BB.sb.rpc("gw_wins_seen", { p_ids: list.map(w => w.id) }).then(() => {}, () => {});
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && BB.session) checkWins(); });
+
   /* Live messages: each trader has a private realtime topic only they can join (sql/dm-messages.sql).
      When one of their chats changes, the database sends a nudge with no message text in it, just which
      chat. Pages then fetch through the usual checked functions. BB.dmLive says whether it's connected,
@@ -952,7 +1006,7 @@
       document.title = (n ? "(" + (n > 99 ? "99+" : n) + ") " : "") + document.title.replace(/^\(\d+\+?\) /, "");
       btn.setAttribute("aria-label", "Account menu for " + u.name + (n ? ", " + n + " unread message" + (n === 1 ? "" : "s") : ""));
     };
-    if (u.hasDiscord) checkDms();
+    if (u.hasDiscord) { checkDms(); setTimeout(checkWins, 1200); }
     /* the "my stuff" pages share one compact row instead of four menu lines */
     const tiles = BB.el("div", "me-tiles");
     [["levels.html", "medal_gold", "Levels"], ["values.html#watchlist", "wish_star", "Wishlist"],

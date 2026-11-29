@@ -1186,7 +1186,7 @@
         if (+g.entrants) b(g.winner_id ? "Reroll" : "Pick winner", g.winner_id ? "g-dark" : "g-green", (x) => act(x, { title: g.winner_id ? "Pick a new winner?" : "Pick a winner?", text: (cls === "live" ? "This ends the giveaway. " : "") + "More entries means a better chance.", ok: g.winner_id ? "Reroll" : "Pick winner" }, async () => {
           const d = await gwrpc("gw_admin_draw", { gid: g.id });
           const r = (await gwLoad()).find((o) => o.id === g.id);
-          return "Winner: " + ((r && r.winner_name) || d);
+          return "Winner: " + ((r && r.winner_name) || d) + ". Bloombot DMs them and you, logs it in the mod log, and shows them a popup on the site.";
         }));
         b("Delete", "g-red", (x) => act(x, { title: "Delete giveaway?", text: `"${g.title}" and all its entries are removed. This can't be undone.`, ok: "Delete", danger: true, typed: "delete" }, async () => { await gwrpc("gw_admin_delete", { gid: g.id }); if (GW.editing === g.id) GW.editing = null; return "Giveaway deleted."; }));
       });

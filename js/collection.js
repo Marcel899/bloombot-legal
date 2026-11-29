@@ -42,7 +42,12 @@
   };
   const tierOf = (k, n) => { const t = TRACKS[k].tiers; let i = 0; while (i + 1 < t.length && n >= t[i + 1][1]) i++; return i; };
   const rankImg = (k, i) => "img/crank_" + k + i + ".png";
-  let claims = null;            // task -> status, for your own ranks (null: not loaded / not yours)
+  let claims = null;            // task -> { status, reason }, for your own ranks (null: not loaded / not yours)
+  /* a rank counts as claimed once Bloombot has it (pending, processing or given). A failed
+     one shows why and can be tried again, but never adds to "+XP" or "Claim all". */
+  const claimed = task => { const c = claims && claims.get(task); return !!c && c.status !== "failed"; };
+  const failedClaim = task => { const c = claims && claims.get(task); return c && c.status === "failed" ? c : null; };
+  let claimWatch = null;
   let lastTier = null;          // { v, c } after the first draw, to cheer a rank up
   let tab = "inventory";
   const dirty = { stats: true, ranks: true, lb: true };
@@ -311,7 +316,7 @@
     const T = totals(), out = [];
     for (const [k, tr] of Object.entries(TRACKS)) {
       const top = tierOf(k, k === "v" ? T.now : T.kinds);
-      for (let i = 1; i <= top; i++) if (!claims.has("col" + k + i)) out.push("col" + k + i);
+      for (let i = 1; i <= top; i++) if (!claims.has("col" + k + i)) out.push("col" + k + i);  /* failed ones: "Try again" only */
     }
     return out;
   }
@@ -325,12 +330,41 @@
   async function loadClaims() {
     if (!mine) return;
     try {
-      const { data, error } = await BB.sb.from("xp_task_claims").select("task,status").eq("discord_id", me).like("task", "col%");
-      if (error) throw error;
-      claims = new Map((data || []).filter(x => x.status !== "failed").map(x => [x.task, x.status]));
+      claims = await readClaims();
     } catch (e) { claims = null; }
     claimBadge();
     if (tab === "ranks") ranks(); else dirty.ranks = true;
+    if (claims && [...claims.values()].some(c => c.status === "pending" || c.status === "processing")) watchClaims();
+  }
+  async function readClaims() {
+    const { data, error } = await BB.sb.from("xp_task_claims").select("task,status,reason").eq("discord_id", me).like("task", "col%");
+    if (error) throw error;
+    return new Map((data || []).map(x => [x.task, { status: x.status, reason: x.reason }]));
+  }
+  const xpOf = task => (TRACKS[task[3]] ? TRACKS[task[3]].tiers[Number(task[4])][2] : 0);
+  /* after a claim: wait for Bloombot to add the XP (or say why it didn't), like the Levels page */
+  function watchClaims() {
+    if (claimWatch) return;
+    let tries = 0;
+    claimWatch = setInterval(async () => {
+      tries++;
+      let next;
+      try { next = await readClaims(); } catch (e) { return; }
+      const was = claims || new Map();
+      let given = 0, xp = 0;
+      for (const [task, c] of next) {
+        const old = was.get(task);
+        if (!old || old.status === c.status) continue;
+        if (c.status === "given") { given++; xp += xpOf(task); }
+        if (c.status === "failed") BB.toast(c.reason || "Bloombot couldn't add this XP.", "bad", { title: "Rank XP not added" });
+      }
+      claims = next;
+      if (given) BB.toast("+" + xp + " XP is now on your level.", "ok", { title: given === 1 ? "Rank XP added" : given + " rank rewards added", action: { label: "Levels", run: () => { location.href = "levels.html"; } } });
+      claimBadge();
+      if (tab === "ranks") ranks(); else dirty.ranks = true;
+      const waiting = [...next.values()].some(c => c.status === "pending" || c.status === "processing");
+      if (!waiting || tries > 48) { clearInterval(claimWatch); claimWatch = null; }
+    }, 2500);
   }
   async function claim(task, xp, btn) {
     btn.disabled = true;
@@ -344,13 +378,17 @@
       return;
     }
     if (data === "ok" || data === "done") {
-      claims.set(task, "pending");
+      const again = !!failedClaim(task);
+      claims.set(task, { status: "pending" });
       const row = btn.closest(".cr-tier");
       if (row) row.classList.add("claimed-now");
-      BB.toast("+" + xp + " XP is on its way to your level.", "ok", { title: "Rank reward claimed", action: { label: "Levels", run: () => { location.href = "levels.html"; } } });
-      if (BB.confetti) BB.confetti(70);
+      if (data === "ok" || again) {
+        BB.toast("Bloombot adds the +" + xp + " XP to your level in a moment.", "ok", { title: "Rank reward claimed" });
+        if (BB.confetti && !again) BB.confetti(70);
+      } else BB.toast("You already claimed this rank. Its XP was only given once.", "info", { title: "Already claimed" });
       claimBadge();
       setTimeout(ranks, 650);
+      setTimeout(loadClaims, 1500);
       return;
     }
     const msg = String(data || "Not yet.");
@@ -367,16 +405,16 @@
       let data, error;
       try { ({ data, error } = await BB.sb.rpc("claim_xp_task", { t: task })); } catch (e) { error = e; }
       if (error || (data !== "ok" && data !== "done")) { stop = error ? "Couldn't claim. Try again." : String(data || "Not yet."); break; }
-      claims.set(task, "pending");
-      got++;
-      xp += TRACKS[task[3]].tiers[Number(task[4])][2];
+      claims.set(task, { status: "pending" });
+      if (data === "ok") { got++; xp += xpOf(task); }
     }
     claimBadge();
     ranks();
     if (got) {
-      BB.toast("+" + xp + " XP from " + got + (got === 1 ? " rank" : " ranks") + " is on its way to your level.", "ok", { title: "Rank rewards claimed", action: { label: "Levels", run: () => { location.href = "levels.html"; } } });
+      BB.toast("Bloombot adds the +" + xp + " XP from " + got + (got === 1 ? " rank" : " ranks") + " to your level in a moment.", "ok", { title: "Rank rewards claimed" });
       if (BB.confetti) BB.confetti(120);
     }
+    setTimeout(loadClaims, 1500);
     if (stop) {
       const verify = /roblox/i.test(stop) && /verif/i.test(stop);
       BB.toast(stop, "bad", { title: got ? "Some ranks not claimed" : "Not claimed", action: verify ? { label: "Verify", run: () => { location.href = "levels.html#verify"; } } : null });
@@ -395,7 +433,7 @@
     }
     all.hidden = open.length < 2;
     if (open.length >= 2) {
-      const xp = open.reduce((a, t) => a + TRACKS[t[3]].tiers[Number(t[4])][2], 0);
+      const xp = open.reduce((a, t) => a + xpOf(t), 0);
       const txt = el("span");
       txt.append("You have " + open.length + " rank rewards waiting: ", el("b", null, "+" + xp + " XP"));
       const b = el("button", "brick green sm", "Claim all");
@@ -423,15 +461,21 @@
       const lad = el("ol", "cr-ladder");
       tr.tiers.forEach((t, j) => {
         if (!j) return;
-        const task = "col" + k + j, got = claims && claims.has(task), reached = j <= i;
+        const task = "col" + k + j, got = claimed(task), bad = failedClaim(task), reached = j <= i;
         const li = el("li", "cr-tier" + (reached ? " reached" : "") + (got ? " got" : "") + (j === i + 1 ? " next" : ""));
         const ti = el("img"); ti.src = rankImg(k, j); ti.alt = ""; ti.loading = "lazy";
         const tt = el("span", "cr-tt");
         tt.append(el("strong", null, t[0]), el("small", null, (k === "v" ? BB.fmt(t[1]) + " value" : t[1] + " different units")));
         const act = el("span", "cr-act");
         if (!mine) act.append(el("span", "cr-xp", reached ? "Reached" : "+" + t[2] + " XP"));
-        else if (got) act.append(el("span", "cr-done", "Claimed"));
-        else if (reached && claims && !modHidden) {
+        else if (got) act.append(el("span", "cr-done", claims.get(task).status === "given" ? "Claimed" : "Adding XP…"));
+        else if (bad && reached && !modHidden) {
+          const why = el("span", "cr-xp", "Not given: " + (BB.plain(bad.reason || "") || "Bloombot couldn't add it"));
+          const b = el("button", "brick dark sm cr-claim", "Try again");
+          b.type = "button";
+          b.onclick = () => claim(task, t[2], b);
+          act.append(why, b);
+        } else if (reached && claims && !modHidden) {
           const b = el("button", "brick green sm cr-claim", "Claim +" + t[2] + " XP");
           b.type = "button";
           b.onclick = () => claim(task, t[2], b);
