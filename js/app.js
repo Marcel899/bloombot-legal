@@ -1679,10 +1679,13 @@
   };
 
   /* Stat tiles shared by the profile popup and the profile page: [value, label, colour, icon, id?] */
-  BB.statRow = list => {
-    const row = BB.el("div", "upop-stats");
+  /* plain: one quiet strip with coloured numbers (the profile popup) instead of welds */
+  const STAT_INK = { "g-yellow": "#f5c83c", "g-blue": "#4cc6f5", "g-purple": "#c08bff", "g-green": "#5be08b", "g-orange": "#ffa94d" };
+  BB.statRow = (list, opts = {}) => {
+    const row = BB.el("div", "upop-stats" + (opts.plain ? " plain" : ""));
     list.forEach(([v, l, g, ic, id]) => {
-      const s = BB.el("div", "weld " + g);
+      const s = BB.el("div", opts.plain ? "ust" : "weld " + g);
+      if (opts.plain) s.style.setProperty("--c", STAT_INK[g] || "var(--text)");
       const i = BB.el("img"); i.alt = ""; i.src = "img/" + ic + ".png";
       const t = BB.el("span", "st-t");
       const n = BB.el("strong", null, String(v));
@@ -1827,7 +1830,7 @@
       [p && p.level ? p.level : "–", "Level", "g-yellow", "medal_gold"],
       [ads.length, ads.length === 1 ? "Trade ad" : "Trade ads", "g-blue", "swap"],
       [strs.length, strs.length === 1 ? "Strategy" : "Strategies", "g-purple", "bullseye"],
-    ]));
+    ], { plain: true }));
     if (p && p.description) {
       const d = el("div", "upop-sec p-about");
       d.append(el("h3", "upop-h", "About me"), BB.md(p.description, { cls: "p-desc" }));
@@ -1879,7 +1882,8 @@
       const e = el("a", "brick dark sm", "Edit"); e.href = "profile.html#edit";
       foot.append(e);
     }
-    const full = el("a", "brick green sm upop-full", "Open full profile"); full.href = "profile.html?id=" + encodeURIComponent(id); full.dataset.page = "";
+    /* the chat button above is the main action; the full profile is the quieter one then */
+    const full = el("a", "brick " + (isMe || !p ? "green" : "dark") + " sm upop-full", "Open full profile"); full.href = "profile.html?id=" + encodeURIComponent(id); full.dataset.page = "";
     foot.append(full);
     box.append(foot);
   };

@@ -6643,3 +6643,31 @@ body:not(.col-on-inv) .col-bar{display:none}
 .lb-pod.weld,.lb-me.weld{background:var(--bg);border:3px solid var(--bd)}
 .lb-me.weld{border-width:3px}
 .lb-pod.weld.lb-you,.lb-me.weld{box-shadow:0 3px 5px -2px rgba(0,0,0,.25),0 0 5px 1px rgba(var(--gl),.55),0 0 10px 2px rgba(var(--gl),.4),inset 0 3px 0 rgba(255,255,255,.3),inset 0 -3px 0 rgba(0,0,0,.1)}
+
+/* profile popup v2: calmer, one main action */
+.upop .upop-stats.plain{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-radius:14px;background:var(--card-2);border:1px solid var(--border);overflow:hidden}
+.upop .upop-stats.plain>.ust{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:9px;padding:11px 6px;min-width:0;border:0;border-radius:0;background:none}
+.upop .upop-stats.plain>.ust+.ust{border-left:1px solid var(--border)}
+.upop .upop-stats.plain img{width:24px;height:24px;flex:none}
+.upop .upop-stats.plain .st-t{display:flex;flex-direction:column;align-items:flex-start;min-width:0;line-height:1.1}
+.upop .upop-stats.plain strong{font-size:1.2rem;color:var(--c)}
+.upop .upop-stats.plain .st-t span{font-size:.64rem;letter-spacing:.05em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.upop .pdm.sm{background:var(--card-2);border:1px solid var(--border);box-shadow:none}
+.upop .pdm.sm .pdm-ic{background:rgba(255,255,255,.05);border:0}
+.upop .upop-accs .acc{background:var(--card-2);border:1px solid var(--border);border-radius:12px;box-shadow:none;color:var(--text);transition:border-color .15s,background .15s,transform .15s}
+.upop .upop-accs .acc::before{display:none}
+.upop .upop-accs .acc .acc-t em{color:var(--muted)}
+.upop .upop-accs .acc .acc-ic{padding:3px;border-radius:8px;background:rgba(255,255,255,.06)}
+.upop .upop-accs .acc.discord .acc-ic{background:#5865f2}
+.upop .upop-accs .acc .acc-pic{padding:0}
+.upop .upop-accs a.acc:hover{transform:translateY(-1px);background:rgba(255,255,255,.06)}
+.upop .upop-accs a.acc.discord:hover{border-color:rgba(88,101,242,.7)}
+.upop .upop-accs a.acc.roblox:hover{border-color:rgba(255,255,255,.3)}
+.upop .upop-h{align-self:flex-start;padding:0!important;border:0;border-radius:0;background:none;box-shadow:none;color:var(--muted)!important;font-size:.74rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+.upop .upop-h::before{display:none}
+.upop .upop-sec{gap:8px}
+[data-theme=light] .upop .upop-accs .acc,[data-theme=light] .upop .upop-accs .acc strong{color:var(--text)}
+[data-theme=light] .upop .upop-stats.plain,[data-theme=light] .upop .pdm.sm,[data-theme=light] .upop .upop-accs .acc{background:#fff}
+.upop .upop-str{background:var(--card-2);border:1px solid var(--border);transition:border-color .15s,background .15s,transform .15s}
+.upop .upop-str:hover{background:rgba(255,255,255,.06);border-color:rgba(169,79,255,.5);transform:translateY(-1px)}
+[data-theme=light] .upop .upop-str{background:#fff}
