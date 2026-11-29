@@ -6727,3 +6727,23 @@ body:not(.col-on-inv) .col-bar{display:none}
 .boost-tag img{width:16px;height:16px;object-fit:contain}
 .boost-tag:hover{filter:brightness(1.15)}
 [data-theme=light] .boost-tag{color:#b0179a!important;background:#fde3f8!important}
+
+/* Home v5: no stats bar, no bottom band, compact news rows */
+.hnews .nw-rows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.hnews .nw-row{position:relative;flex-direction:row;align-items:center;gap:12px;padding:10px 12px;height:auto}
+.hnews .nw-row .nw-band{position:static;align-self:center;padding:7px;border-radius:10px}
+.nw-row .nw-band>img{width:30px;height:30px}
+.nw-row .nw-cb{gap:3px;padding:0}
+.nw-row .nw-ct{font-size:.98rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nw-row .nw-when{align-items:center;gap:5px;font-size:.78rem;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+.nw-row .nw-when img{width:16px;height:16px}
+.nw-row .nw-go{width:18px;height:18px;flex:none;color:var(--muted);transition:transform .15s,color .15s}
+.nw-row:hover .nw-go{transform:translateX(3px);color:var(--text)}
+.nw-row .nw-fresh{position:absolute;top:-9px;right:12px;margin:0;font-size:.62rem}
+.home .how{margin-top:28px}
+.step img{width:48px;height:48px;image-rendering:auto}
+.hero.big{padding-bottom:64px}
+@media (max-width:900px){
+  .hnews .nw-rows{grid-template-columns:1fr;gap:10px}
+}
+@media (max-width:700px){.hero.big{padding-bottom:44px}}

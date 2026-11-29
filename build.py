@@ -343,6 +343,16 @@ def news_card(p, big=False, covers=True):
             f'<span class="more">Read{" the post" if big else ""} &rarr;</span></span></a>')
 
 
+def news_row(p):
+    e = _html.escape
+    t = TAG_ICONS.get(p["tag"].lower(), "news")
+    return (f'<a class="tile nw-card nw-row" href="{p["url"]}" data-tag="{e(p["tag"].lower())}">'
+            f'<span class="nw-band weld g-{p["color"]}"><img src="img/{p["icon"]}.png" alt=""></span>'
+            f'<span class="nw-cb"><strong class="nw-ct">{e(p["title"])}</strong>'
+            f'<span class="nw-when"><img src="img/{t}.png" alt="">{e(p["tag"])}<span aria-hidden="true">·</span><time datetime="{p["date"].isoformat()}">{_nice_date(p["date"])}</time></span></span>'
+            f'<svg class="nw-go" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg></a>')
+
+
 SPY = ""
 
 
@@ -455,7 +465,7 @@ def xmas_card():
 """
 
 
-home_news = ('<section class="hnews"><div class="sec-head"><h2>Latest news</h2><a href="news.html">All news &rarr;</a></div><div class="nw-grid">' + "".join(news_card(p) for p in POSTS[:3]) + "</div></section>\n") if POSTS else ""
+home_news = ('<section class="hnews"><div class="sec-head"><h2>Latest news</h2><a href="news.html">All news &rarr;</a></div><div class="nw-rows">' + "".join(news_row(p) for p in POSTS[:3]) + "</div></section>\n") if POSTS else ""
 home = f"""<section class="hero big">
 <div class="wrap hero-in">
 <h1 class="hero-mark"><img class="hero-flower shine" id="hflower" src="img/flower-hero.webp" data-shine="img/flower-shine.webp" alt="" width="240" height="240" fetchpriority="high"><img class="hero-logo" src="img/logo.webp" alt="Bloombot, the Garden Tower Defense trading bot"></h1>
@@ -464,13 +474,6 @@ home = f"""<section class="hero big">
 <div class="ctas">
 <a class="brick discord big-cta" href="{INVITE}">{DISCORD_SVG}Add to Discord</a>
 <a class="brick purple big-cta" href="trades.html"><img src="img/trading.png" alt="">Browse trade ads</a>
-</div>
-<div class="hstats" id="stats">
-<span hidden><img src="img/shield.png" alt=""><strong id="st-servers">–</strong><em>servers</em></span>
-<span hidden><img src="img/medal_gold.png" alt=""><strong id="st-users">–</strong><em>users</em></span>
-<span><i class="live" aria-hidden="true"></i><strong id="st-ads">–</strong><em>live trade ads</em></span>
-<span><img src="img/dollar.png" alt=""><strong id="st-values">–</strong><em>units tracked</em></span>
-<span><img src="img/bullseye.png" alt=""><strong id="st-strats">–</strong><em>strategies</em></span>
 </div>
 </div>
 </section>
@@ -506,15 +509,6 @@ home = f"""<section class="hero big">
 <div class="step"><img src="img/num_1.png" alt="1"><div><h3>Make your account</h3><p>Log in here with Discord or Google and connect your Roblox account, or run <code>/link</code> in Discord.</p></div></div>
 <div class="step"><img src="img/num_2.png" alt="2"><div><h3>Post a trade ad</h3><p>Post it on this site or in a Global Trade Ad Channel. It reaches every server running Bloombot.</p></div></div>
 <div class="step"><img src="img/num_3.png" alt="3"><div><h3>Get offers</h3><p>Traders DM you, and Bloombot DMs you when a unit on your wishlist is offered.</p></div></div>
-</div>
-</section>
-<section class="hband">
-<img class="hband-flower" src="img/flower.png" alt="">
-<div class="hband-text"><h2>Bring Bloombot to your server</h2><p>Free, set up in a minute. Pick your channels and pings from the dashboard.</p></div>
-<div class="hband-btns">
-<a class="brick discord" href="{INVITE}">{DISCORD_SVG}Add to Discord</a>
-<a class="brick dark" href="dashboard.html"><img src="img/gear.png" alt="">Dashboard</a>
-<a class="brick dark" href="{SUPPORT}"><img src="img/envelope.png" alt="">Support</a>
 </div>
 </section>
 </main>
