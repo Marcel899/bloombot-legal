@@ -1,4 +1,5 @@
-/* Collection: the units you own, what they're worth together and how that moved in 30 days.
+/* Collection: the units you own (Inventory), what they're worth over time (Stats) and
+   value / collector ranks that pay XP once each (Ranks, claim_xp_task colv1-7 / colc1-7).
    collection.html is yours; collection.html?id=<discord id> is someone else's, read-only,
    and only if they made it public. Saved through the col_* functions (sql/collections.sql). */
 (() => {
@@ -28,6 +29,24 @@
   const rkey = it => String((it && it.rarity) || "").toLowerCase().replace(/\W/g, "");
   const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 
+  /* Ranks. Needs and XP must match collection-ranks.sql (col_rank_need, xp_task_amount)
+     and XP_TASKS in the bot. Tier 0 is where everyone starts. */
+  const TRACKS = {
+    v: { title: "Value rank", what: "Total value of your collection", unit: "value", fmt: n => BB.fmt(n), tiers: [
+      ["Pebble", 0, 0], ["Bronze", 1e3, 20], ["Silver", 5e3, 30], ["Gold", 15e3, 50],
+      ["Emerald", 5e4, 75], ["Sapphire", 15e4, 100], ["Amethyst", 4e5, 150], ["Ruby", 1e6, 200]] },
+    c: { title: "Collector rank", what: "Different units in your collection", unit: "units", fmt: n => Math.round(n).toLocaleString(), tiers: [
+      ["Newcomer", 0, 0], ["Picker", 10, 20], ["Gatherer", 25, 30], ["Collector", 50, 50],
+      ["Curator", 100, 75], ["Archivist", 150, 100], ["Master Collector", 225, 150], ["Completionist", 300, 200]] },
+  };
+  const tierOf = (k, n) => { const t = TRACKS[k].tiers; let i = 0; while (i + 1 < t.length && n >= t[i + 1][1]) i++; return i; };
+  const rankImg = (k, i) => "img/crank_" + k + i + ".png";
+  let claims = null;            // task -> status, for your own ranks (null: not loaded / not yours)
+  let lastTier = null;          // { v, c } after the first draw, to cheer a rank up
+  let tab = "inventory";
+  const dirty = { stats: true, ranks: true };
+  let range = 90;
+
   /* Value 30 days ago from the price history: the last point on or before then. */
   function past(it) {
     if (pastCache.has(it.name)) return pastCache.get(it.name);
@@ -55,7 +74,8 @@
     if (state === "ok") saveT = setTimeout(() => { s.className = "col-save"; s.textContent = ""; }, 1800);
   }
 
-  function summary() {
+  /* totals everything else reads */
+  function totals() {
     let now = 0, then = 0, n = 0, kinds = 0;
     for (const r of rows) {
       n += r.qty; kinds++;
@@ -64,15 +84,361 @@
       now += it.est * r.qty;
       then += (it.oc ? it.est : past(it)) * r.qty;
     }
-    $("ctotal").textContent = BB.fmt(now);
-    split(now);
     const ch = then > 0 ? Math.round((now - then) / then * 1000) / 10 : null;
+    return { now, then, n, kinds, ch };
+  }
+  const chgCls = ch => "chg " + (ch > 0 ? "up" : ch < 0 ? "down" : "flat");
+  const pct = ch => (ch == null ? "–" : (ch > 0 ? "+" : "") + ch + "%");
+
+  function summary() {
+    const T = totals();
+    $("ctotal").textContent = BB.fmt(T.now);
     const c = $("cchange");
-    c.className = "chg " + (ch > 0 ? "up" : ch < 0 ? "down" : "flat");
-    c.textContent = ch == null ? "–" : (ch > 0 ? "+" : "") + ch + "%";
-    $("cchange-v").textContent = ch == null || !then ? "" : (now >= then ? "+" : "−") + BB.fmt(Math.abs(now - then));
-    $("ccount").textContent = n.toLocaleString();
-    $("ckinds").textContent = kinds === 1 ? "1 unit type" : kinds.toLocaleString() + " different";
+    c.className = chgCls(T.ch);
+    c.textContent = pct(T.ch);
+    $("ccount").textContent = T.n.toLocaleString();
+    $("ckinds").textContent = T.kinds === 1 ? "1 different" : T.kinds.toLocaleString() + " different";
+    $("ctab-n").textContent = T.kinds.toLocaleString();
+    /* the two rank badges in the header */
+    const tv = tierOf("v", T.now), tc = tierOf("c", T.kinds);
+    for (const [k, i] of [["v", tv], ["c", tc]]) {
+      const b = $("crk-" + k);
+      b.querySelector("img").src = rankImg(k, i);
+      b.querySelector("b").textContent = TRACKS[k].tiers[i][0];
+      b.setAttribute("aria-label", TRACKS[k].title + ": " + TRACKS[k].tiers[i][0] + ". Open ranks");
+    }
+    if (lastTier && mine && (tv > lastTier.v || tc > lastTier.c)) {
+      const k = tv > lastTier.v ? "v" : "c", i = k === "v" ? tv : tc;
+      BB.toast("You reached " + TRACKS[k].tiers[i][0] + ". Claim +" + TRACKS[k].tiers[i][2] + " XP on the Ranks tab.", "ok", { title: "New " + TRACKS[k].title.toLowerCase() + "!", action: { label: "Open", run: () => show("ranks") } });
+      if (BB.confetti) BB.confetti(90);
+    }
+    lastTier = { v: tv, c: tc };
+    claimBadge();
+    dirty.stats = dirty.ranks = true;
+    if (tab === "stats") stats();
+    if (tab === "ranks") ranks();
+  }
+
+  /* ── tabs ── */
+  const PANES = { inventory: "cp-inv", stats: "cp-stats", ranks: "cp-ranks" };
+  function show(name, focus) {
+    if (!PANES[name]) name = "inventory";
+    tab = name;
+    for (const b of document.querySelectorAll(".col-tab")) {
+      const on = b.dataset.tab === name;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-selected", String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus();
+    }
+    for (const [k, id] of Object.entries(PANES)) $(id).hidden = k !== name;
+    document.body.classList.toggle("col-on-inv", name === "inventory");
+    const h = name === "inventory" ? "" : "#" + name;
+    if (location.hash !== h) history.replaceState(null, "", location.pathname + location.search + h);
+    if (name === "stats" && dirty.stats) stats();
+    if (name === "ranks" && dirty.ranks) ranks();
+    bar();
+  }
+  function tabs() {
+    const list = [...document.querySelectorAll(".col-tab")];
+    list.forEach((b, i) => {
+      b.onclick = () => show(b.dataset.tab);
+      b.onkeydown = e => {
+        const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!d) return;
+        e.preventDefault();
+        show(list[(i + d + list.length) % list.length].dataset.tab, true);
+      };
+    });
+    for (const b of document.querySelectorAll(".col-rk")) b.onclick = () => { show("ranks"); $("cp-ranks").scrollIntoView({ behavior: "smooth", block: "start" }); };
+    addEventListener("hashchange", () => show(location.hash.slice(1)));
+    show(location.hash.slice(1));
+  }
+
+  /* ── stats ── */
+  /* the collection's worth on each day: today's amounts at that day's prices */
+  function series(days) {
+    const now = Date.now(), own = [];
+    let total = 0;
+    for (const r of rows) {
+      const it = byName.get(r.name);
+      if (!it || !(it.est > 0)) continue;
+      total += it.est * r.qty;
+      const h = it.oc ? [] : (it.history || []).map(p => [new Date(p[0]).getTime(), Number(p[1])])
+        .filter(p => isFinite(p[0]) && p[1] > 0).sort((a, b) => a[0] - b[0]);
+      own.push({ q: r.qty, h, v: it.est });
+    }
+    let first = now - 30 * 864e5;
+    for (const o of own) if (o.h.length && o.h[0][0] < first) first = o.h[0][0];
+    const start = days ? now - days * 864e5 : first;
+    const ts = new Set([start, now]);
+    for (const o of own) for (const p of o.h) if (p[0] > start && p[0] < now) ts.add(p[0]);
+    const pts = [...ts].sort((a, b) => a - b).map(t => [t, 0]);
+    for (const o of own) {
+      if (!o.h.length) { for (const p of pts) p[1] += o.q * o.v; continue; }
+      let k = 0;
+      for (const p of pts) {
+        while (k + 1 < o.h.length && o.h[k + 1][0] <= p[0]) k++;
+        p[1] += o.q * o.h[k][1];
+      }
+    }
+    pts[pts.length - 1][1] = total;
+    return { pts, total, has: own.some(o => o.h.length) };
+  }
+  const day = t => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const RANGE_TXT = { 30: "in a month", 90: "in 3 months", 180: "in 6 months", 365: "in a year", 0: "since the start" };
+  function graph() {
+    const box = $("cg-box");
+    const { pts, total, has } = series(range);
+    $("cg-now").textContent = BB.fmt(total);
+    const a = pts[0][1], b = total;
+    const ch = a > 0 ? Math.round((b - a) / a * 1000) / 10 : null;
+    $("cg-chg").className = chgCls(ch);
+    $("cg-chg").textContent = pct(ch);
+    $("cg-chg-v").textContent = ch == null || a === b ? "" : (b > a ? "+" : "−") + BB.fmt(Math.abs(b - a)) + " " + RANGE_TXT[range];
+    for (const r of document.querySelectorAll(".cg-range button")) r.classList.toggle("on", Number(r.dataset.r) === range);
+    box.replaceChildren();
+    if (!total) { box.append(el("p", "cg-empty", "Add units with a value to see the graph.")); return; }
+    const x0 = pts[0][0], x1 = pts[pts.length - 1][0];
+    let lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1]));
+    if (hi - lo < hi * 0.02) { hi = hi * 1.05 || 1; lo = Math.max(0, lo * 0.95); }
+    const pad = (hi - lo) * 0.12;
+    hi += pad; lo = Math.max(0, lo - pad);
+    const X = t => (x1 > x0 ? (t - x0) / (x1 - x0) : 1) * 100;
+    const Y = v => (1 - (v - lo) / (hi - lo)) * 100;
+    let d = "M0," + Y(pts[0][1]).toFixed(2);
+    for (let i = 1; i < pts.length; i++) d += "H" + X(pts[i][0]).toFixed(2) + "V" + Y(pts[i][1]).toFixed(2);
+    d += "H100";
+    const up = b >= a, col = up ? "#33c46a" : "#ef4b4f";
+    const wrap = el("div", "cg");
+    wrap.style.setProperty("--cg", col);
+    wrap.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="cgf" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="' + col + '" stop-opacity=".32"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></linearGradient></defs>' +
+      [0, 1, 2, 3].map(i => '<line class="cg-gl" x1="0" x2="100" y1="' + (i / 3 * 100) + '" y2="' + (i / 3 * 100) + '" vector-effect="non-scaling-stroke"/>').join("") +
+      '<path d="' + d + 'V100H0Z" fill="url(#cgf)"/><path class="cg-line" d="' + d + '" fill="none" stroke="' + col + '" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
+    for (let i = 0; i <= 3; i++) {
+      const v = lo + (hi - lo) * (1 - i / 3);
+      const g = el("span", "cg-y", BB.fmt(v));
+      g.style.top = (i / 3 * 100) + "%";
+      wrap.append(g);
+    }
+    const xa = el("div", "cg-x");
+    xa.append(el("span", null, day(x0)), el("span", null, "Today"));
+    const cross = el("i", "cg-cross"), dot = el("i", "cg-dot"), tip = el("div", "cg-tip");
+    cross.hidden = dot.hidden = tip.hidden = true;
+    wrap.append(cross, dot, tip);
+    box.append(wrap, xa);
+    if (!has) box.append(el("p", "cg-empty sm", "No price history for these units yet, so the line is flat."));
+    const at = t => { let v = pts[0][1]; for (const p of pts) { if (p[0] <= t) v = p[1]; else break; } return v; };
+    const move = e => {
+      const r = wrap.getBoundingClientRect();
+      const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      const t = x0 + f * (x1 - x0), v = at(t);
+      cross.hidden = dot.hidden = tip.hidden = false;
+      cross.style.left = dot.style.left = f * 100 + "%";
+      dot.style.top = Y(v) + "%";
+      const dv = a > 0 ? Math.round((v - a) / a * 1000) / 10 : null;
+      tip.replaceChildren(el("strong", null, BB.fmt(v)), el("span", null, f > 0.995 ? "Today" : day(t)));
+      if (dv) tip.append(el("em", chgCls(dv) + " sm", pct(dv)));
+      const w = tip.offsetWidth;
+      tip.style.left = Math.min(r.width - w - 4, Math.max(4, f * r.width - w / 2)) + "px";
+    };
+    const leave = () => { cross.hidden = dot.hidden = tip.hidden = true; };
+    wrap.addEventListener("pointermove", move);
+    wrap.addEventListener("pointerdown", move);
+    wrap.addEventListener("pointerleave", leave);
+  }
+
+  function card(label, big, small, cls) {
+    const c = el("div", "col-card" + (cls ? " " + cls : ""));
+    c.append(el("span", null, label));
+    if (typeof big === "string") c.append(el("strong", null, big)); else c.append(big);
+    if (small) c.append(el("small", null, small));
+    return c;
+  }
+  function topRow(r, i, right, sub) {
+    const it = byName.get(r.name);
+    const li = el("li");
+    const a = el("a", "col-tu");
+    a.href = BB.unitUrl(r.name);
+    a.append(el("b", "col-tn", String(i + 1)), BB.itemImg(it || { name: r.name }, "col-timg"));
+    const t = el("span", "col-tt");
+    t.append(el("strong", null, r.name), el("small", null, sub));
+    a.append(t, right);
+    li.append(a);
+    return li;
+  }
+  function stats() {
+    dirty.stats = false;
+    graph();
+    const T = totals();
+    const valued = rows.filter(r => worth(r) > 0).sort((a, b) => worth(b) - worth(a));
+    const best = valued[0];
+    const most = rows.slice().sort((a, b) => b.qty - a.qty)[0];
+    const cards = [];
+    const ch = el("strong");
+    ch.append(el("em", chgCls(T.ch), pct(T.ch)));
+    cards.push(card("Last 30 days", ch, T.ch == null || !T.then ? "No price moves yet" : (T.now >= T.then ? "+" : "−") + BB.fmt(Math.abs(T.now - T.then)) + " in value"));
+    cards.push(card("Different units", T.kinds.toLocaleString(), "of " + values.length.toLocaleString() + " on the value list"));
+    cards.push(card("Average unit", T.n ? BB.fmt(T.now / T.n) : "–", T.n.toLocaleString() + " units in total"));
+    if (best) {
+      const b = el("strong", "col-cbest");
+      b.append(BB.itemImg(byName.get(best.name) || { name: best.name }, "col-cimg"), el("span", null, best.name));
+      cards.push(card("Most valuable", b, BB.fmt(worth(best)) + (best.qty > 1 ? " for " + best.qty : "") + " · " + Math.round(worth(best) / (T.now || 1) * 100) + "% of the total"));
+    } else if (most) cards.push(card("Most owned", most.name, "×" + most.qty));
+    $("cs-cards").replaceChildren(...cards);
+    split(T.now);
+    $("csplit-none").hidden = T.now > 0;
+    $("cs-top").replaceChildren(...(valued.length ? valued.slice(0, 5).map((r, i) => topRow(r, i, el("strong", "col-tv", BB.fmt(worth(r))), (r.qty > 1 ? "×" + r.qty + " · " : "") + BB.fmt(byName.get(r.name).est) + " each")) : [el("li", "hint", "Nothing with a value yet.")]));
+    const moves = valued.map(r => { const it = byName.get(r.name), mv = move(it); return mv ? { r, mv, gain: (it.est - past(it)) * r.qty } : null; })
+      .filter(Boolean).sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain)).slice(0, 5);
+    $("cs-move").replaceChildren(...(moves.length ? moves.map((m, i) => {
+      const right = el("span", "col-tm");
+      right.append(el("em", chgCls(m.mv) + " sm", pct(m.mv)), el("small", null, (m.gain >= 0 ? "+" : "−") + BB.fmt(Math.abs(m.gain))));
+      return topRow(m.r, i, right, (m.r.qty > 1 ? "×" + m.r.qty + " · " : "") + BB.fmt(byName.get(m.r.name).est) + " each");
+    }) : [el("li", "hint", "No price moves in the last 30 days.")]));
+  }
+
+  /* ── ranks ── */
+  function claimable() {
+    if (!mine || !claims) return [];
+    const T = totals(), out = [];
+    for (const [k, tr] of Object.entries(TRACKS)) {
+      const top = tierOf(k, k === "v" ? T.now : T.kinds);
+      for (let i = 1; i <= top; i++) if (!claims.has("col" + k + i)) out.push("col" + k + i);
+    }
+    return out;
+  }
+  function claimBadge() {
+    const n = claimable().length;
+    $("ctab-xp").hidden = !n;
+    $("ctab-xp").textContent = "+XP";
+    $("ctab-xp").title = n ? n + " rank reward" + (n === 1 ? "" : "s") + " to claim" : "";
+  }
+  async function loadClaims() {
+    if (!mine) return;
+    try {
+      const { data, error } = await BB.sb.from("xp_task_claims").select("task,status").like("task", "col%");
+      if (error) throw error;
+      claims = new Map((data || []).filter(x => x.status !== "failed").map(x => [x.task, x.status]));
+    } catch (e) { claims = null; }
+    claimBadge();
+    if (tab === "ranks") ranks(); else dirty.ranks = true;
+  }
+  async function claim(task, xp, btn) {
+    btn.disabled = true;
+    btn.classList.add("busy");
+    let data, error;
+    try { ({ data, error } = await BB.sb.rpc("claim_xp_task", { t: task })); } catch (e) { error = e; }
+    btn.disabled = false;
+    btn.classList.remove("busy");
+    if (error) {
+      BB.toast(/function|schema|exist|unknown/i.test(String(error.message || error)) ? "Rank XP isn't switched on yet. Try again later." : "Couldn't claim. Try again.", "bad", { title: "Not claimed" });
+      return;
+    }
+    if (data === "ok" || data === "done") {
+      claims.set(task, "pending");
+      const row = btn.closest(".cr-tier");
+      if (row) row.classList.add("claimed-now");
+      BB.toast("+" + xp + " XP is on its way to your level.", "ok", { title: "Rank reward claimed", action: { label: "Levels", run: () => { location.href = "levels.html"; } } });
+      if (BB.confetti) BB.confetti(70);
+      claimBadge();
+      setTimeout(ranks, 650);
+      return;
+    }
+    const msg = String(data || "Not yet.");
+    const verify = /roblox/i.test(msg) && /verif/i.test(msg);
+    BB.toast(msg, "bad", { title: "Not claimed", action: verify ? { label: "Verify", run: () => { location.href = "levels.html#verify"; } } : null });
+  }
+  /* every reached rank in one go */
+  async function claimAll(btn) {
+    const list = claimable();
+    btn.disabled = true;
+    let got = 0, xp = 0, stop = null;
+    for (const task of list) {
+      btn.textContent = "Claiming " + (got + 1) + " of " + list.length + "…";
+      let data, error;
+      try { ({ data, error } = await BB.sb.rpc("claim_xp_task", { t: task })); } catch (e) { error = e; }
+      if (error || (data !== "ok" && data !== "done")) { stop = error ? "Couldn't claim. Try again." : String(data || "Not yet."); break; }
+      claims.set(task, "pending");
+      got++;
+      xp += TRACKS[task[3]].tiers[Number(task[4])][2];
+    }
+    claimBadge();
+    ranks();
+    if (got) {
+      BB.toast("+" + xp + " XP from " + got + (got === 1 ? " rank" : " ranks") + " is on its way to your level.", "ok", { title: "Rank rewards claimed", action: { label: "Levels", run: () => { location.href = "levels.html"; } } });
+      if (BB.confetti) BB.confetti(120);
+    }
+    if (stop) {
+      const verify = /roblox/i.test(stop) && /verif/i.test(stop);
+      BB.toast(stop, "bad", { title: got ? "Some ranks not claimed" : "Not claimed", action: verify ? { label: "Verify", run: () => { location.href = "levels.html#verify"; } } : null });
+    }
+  }
+  function ranks() {
+    dirty.ranks = false;
+    const T = totals();
+    const box = $("cr-tracks");
+    const open = claimable();
+    let all = $("cr-all");
+    if (!all) {
+      all = el("div", "cr-all");
+      all.id = "cr-all";
+      box.before(all);
+    }
+    all.hidden = open.length < 2;
+    if (open.length >= 2) {
+      const xp = open.reduce((a, t) => a + TRACKS[t[3]].tiers[Number(t[4])][2], 0);
+      const txt = el("span");
+      txt.append("You have " + open.length + " rank rewards waiting: ", el("b", null, "+" + xp + " XP"));
+      const b = el("button", "brick green sm", "Claim all");
+      b.type = "button";
+      b.onclick = () => claimAll(b);
+      all.replaceChildren(txt, b);
+    }
+    box.replaceChildren(...Object.entries(TRACKS).map(([k, tr]) => {
+      const have = k === "v" ? T.now : T.kinds, i = tierOf(k, have), cur = tr.tiers[i], nx = tr.tiers[i + 1];
+      const c = el("section", "panel cr-track cr-" + k);
+      const head = el("div", "cr-head");
+      const im = el("img", "cr-big"); im.src = rankImg(k, i); im.alt = "";
+      const ht = el("div", "cr-ht");
+      ht.append(el("span", "cr-k", tr.title), el("strong", null, cur[0]), el("small", null, tr.what + ": " + tr.fmt(have)));
+      head.append(im, ht);
+      c.append(head);
+      const prog = el("div", "cr-prog");
+      const barEl = el("div", "cr-bar");
+      const fill = el("i");
+      const f = nx ? Math.max(0, Math.min(1, (have - cur[1]) / (nx[1] - cur[1]))) : 1;
+      fill.style.transform = "scaleX(" + f.toFixed(3) + ")";
+      barEl.append(fill);
+      prog.append(barEl, el("span", "cr-next", nx ? tr.fmt(nx[1] - have) + " more " + tr.unit + " to " + nx[0] : "Top rank reached. Amazing!"));
+      c.append(prog);
+      const lad = el("ol", "cr-ladder");
+      tr.tiers.forEach((t, j) => {
+        if (!j) return;
+        const task = "col" + k + j, got = claims && claims.has(task), reached = j <= i;
+        const li = el("li", "cr-tier" + (reached ? " reached" : "") + (got ? " got" : "") + (j === i + 1 ? " next" : ""));
+        const ti = el("img"); ti.src = rankImg(k, j); ti.alt = ""; ti.loading = "lazy";
+        const tt = el("span", "cr-tt");
+        tt.append(el("strong", null, t[0]), el("small", null, (k === "v" ? BB.fmt(t[1]) + " value" : t[1] + " different units")));
+        const act = el("span", "cr-act");
+        if (!mine) act.append(el("span", "cr-xp", reached ? "Reached" : "+" + t[2] + " XP"));
+        else if (got) act.append(el("span", "cr-done", "Claimed"));
+        else if (reached && claims) {
+          const b = el("button", "brick green sm cr-claim", "Claim +" + t[2] + " XP");
+          b.type = "button";
+          b.onclick = () => claim(task, t[2], b);
+          act.append(b);
+        } else act.append(el("span", "cr-xp", "+" + t[2] + " XP"));
+        li.append(ti, tt, act);
+        lad.append(li);
+      });
+      c.append(lad);
+      return c;
+    }));
+    const left = Object.values(TRACKS).reduce((s, tr) => s + tr.tiers.reduce((a, t) => a + t[2], 0), 0);
+    $("cr-note").textContent = mine
+      ? "Each rank pays XP once (up to " + left.toLocaleString() + " XP in all), and needs a verified Roblox account. Values come from the live value list."
+      : "Ranks use the live value list.";
   }
 
   /* value share by rarity: one bar, biggest first */
@@ -93,11 +459,11 @@
       i.style.background = RCOL[k] || "#5b6b8a";
       return i;
     }));
-    $("clegend").replaceChildren(...parts.slice(0, 6).map(([k, v]) => {
+    $("clegend").replaceChildren(...parts.map(([k, v]) => {
       const li = el("li");
       const dot = el("i");
       dot.style.background = RCOL[k] || "#5b6b8a";
-      li.append(dot, el("span", null, cap(k === "lowrarityvaluable" ? "low rarity valuable" : k)), el("b", null, Math.max(1, Math.round(v / total * 100)) + "%"));
+      li.append(dot, el("span", null, cap(k === "lowrarityvaluable" ? "low rarity valuable" : k)), el("b", null, Math.max(1, Math.round(v / total * 100)) + "%"), el("small", null, BB.fmt(v)));
       return li;
     }));
   }
@@ -227,7 +593,6 @@
       }
     }
     $("cempty").hidden = rows.length > 0;
-    $("cstats").hidden = !rows.length;
     $("cnomatch").hidden = !rows.length || list.length > 0;
     $("cfilter").hidden = rows.length < 8;
     $("csort").hidden = rows.length < 3;
@@ -241,7 +606,7 @@
     if (!mine) return;
     const sel = rows.filter(r => picked.has(r.name));
     $("ctip").hidden = !rows.length || sel.length > 0;
-    $("cbar").hidden = !sel.length;
+    $("cbar").hidden = !sel.length || tab !== "inventory";
     $("cbar-n").textContent = sel.length === 1 ? "1 unit selected" : sel.length + " units selected";
     const have = sel.slice(0, 15).map(r => encodeURIComponent(r.name) + (r.qty > 1 ? "*" + r.qty : "")).join(",");
     $("cbar-go").href = "trades.html#have=" + have;
@@ -426,6 +791,7 @@
       draw();
     };
     resort();
+    for (const b of document.querySelectorAll(".cg-range button")) b.onclick = () => { range = Number(b.dataset.r); graph(); };
     /* copy as text, ready to paste in Discord */
     $("ccopy").onclick = () => {
       const list = order.map(n => rows.find(r => r.name === n)).filter(Boolean);
@@ -437,7 +803,9 @@
     showShare();
     if (mine) $("cpub").addEventListener("change", showShare);
     $("cshare").onclick = () => BB.share(shareUrl(), $("ch").textContent + " · Bloombot");
+    tabs();
     draw();
+    loadClaims();
   }
 
   BB.onAuth(s => {

@@ -167,7 +167,7 @@ NAV = [
     ("a", "trades.html", "trading", "Trade ads", "purple"),
     ("s", "strategies.html", "bullseye", "Strategies", "orange"),
     ("f", "features.html", "gem", "Features", "yellow"),
-    ("n", "news.html", "news", "News", "red"),
+    ("m", "collection.html", "crank_v7", "Collection", "red"),
 ]
 APPVER = hashlib.md5(open("js/app.js", "rb").read()).hexdigest()[:8]
 SITEVER = hashlib.md5(open("js/site.js", "rb").read()).hexdigest()[:8]
@@ -184,7 +184,7 @@ def _news_attr():
 
 def page(title, desc, body, cur="", path="", index=True, ld="", kw=""):
     nav = "".join(
-        f'<a class="nl{" on g-" + color if key == cur else ""}" data-g="{color}" href="{href}"{' title="' + label + '"' + _news_attr() if key == "n" else ""}><img src="img/{icon}.png" alt=""><span>{label}</span></a>'
+        f'<a class="nl{" on g-" + color if key == cur else ""}" data-g="{color}" href="{href}"><img src="img/{icon}.png" alt=""><span>{label}</span></a>'
         for key, href, icon, label, color in NAV)
     kw = kw or PAGE_KW.get(path, "")
     return (HEAD.format(title=title, desc=desc, support=SUPPORT, ver=VER, base=BASE, path=path,
@@ -192,7 +192,7 @@ def page(title, desc, body, cur="", path="", index=True, ld="", kw=""):
                         appver=APPVER, themever=THEMEVER, sitever=SITEVER, gwver=GWVER, ckver=CKVER, trver=TRVER,
                         robots="index, follow, max-image-preview:large" if index else "noindex, follow",
                         ld=ld, keywords=(kw + ", " if kw else "") + KEYWORDS)
-            + body + FOOT.replace("{support}", SUPPORT).replace("{invite}", INVITE).replace("{dsvg}", DISCORD_SVG))
+            + body + FOOT.replace('<a href="news.html">News</a>', f'<a href="news.html"{_news_attr()}>News</a>', 1).replace("{support}", SUPPORT).replace("{invite}", INVITE).replace("{dsvg}", DISCORD_SVG))
 
 
 # ── News: blog posts from posts/*.md ─────────────────────────────────────
@@ -544,11 +544,11 @@ WEB_FEATURES = [
     ("trading", "Trade ads on the web", "Browse every ad from every server, filter by unit, and post your own with unit pickers. Bump, auto-bump and delete your ads.", [], ("trades.html", "Trade ads")),
     ("dollar", "Value list and unit pages", "Sort by value, demand or 30-day change, switch to list view, star units for your watchlist and open any unit for its price chart.", [], ("values.html", "Values")),
     ("calculator", "Three calculators", "Check if a trade is fair, see your real odds per crate with luck and pity, and work out Seeds and Fertilizer per hour.", [], ("calculator.html", "Calculators")),
-    ("gem", "Collection tracker", "Add the units you own and see what they're worth together. Sort them, see the split by rarity, then copy or share your list.", [], ("collection.html", "My collection")),
+    ("gem", "Collection tracker", "Add the units you own, or import them from game screenshots. See a graph of your value, your top units, and climb value and collector ranks that give XP.", [], ("collection.html", "My collection")),
     ("bell", "Price alerts", "Pick a unit and a price. Get a Discord DM or an email when its value goes past it.", [], ("alerts.html", "Alerts")),
     ("bullseye", "Strategies", "Community guides for every map. Upvote the best ones, sort by most upvoted and post your own.", [], ("strategies.html", "Strategies")),
     ("gift", "Advent calendar", "One door a day from 1 to 24 December: XP, two profile banners, 12 hidden units and an Infectia draw.", [], ("advent.html", "Calendar")),
-    ("news", "News", "Bloombot updates and Garden Tower Defense news with codes and events. A red dot on the bell shows what's new.", [], ("news.html", "News")),
+    ("news", "News", "Bloombot updates and Garden Tower Defense news with codes and events. Open it from your account menu or the footer. A dot shows what's new.", [], ("news.html", "News")),
     ("medal_gold", "Levels and weekly quests", "Your level, every rank perk, one-time XP tasks and new quests every week. XP is shared with the bot.", [], ("levels.html", "Levels")),
     ("envelope", "Messages", "Talk to other traders in private. Get an email if a message sits unread.", [], None),
     ("gear", "Server dashboard", "Server admins change Bloombot's channels, pings and features from the website, no commands needed.", [], ("dashboard.html", "Dashboard")),
@@ -1281,25 +1281,29 @@ JSVER["collection"] = hashlib.md5(open("js/collection.js", "rb").read()).hexdige
 JSVER["inv"] = hashlib.md5(b"".join(open(f, "rb").read() for f in ("js/inv-scan.js", "js/inv-import.js", "data/inv-refs.json"))).hexdigest()[:8]
 collection_body = f"""<main class="wrap colp" id="main">
 <section class="panel login" id="clogin" hidden>
-<img class="login-icon" src="img/gem.png" alt="">
+<img class="login-icon" src="img/crank_v7.png" alt="">
 <h2>Log in to track your collection</h2>
-<p>Add the units you own and see what they're worth together, updated with the live value list.</p>
+<p>Add the units you own, import them from game screenshots, and watch what they're worth. Reach value and collector ranks for XP.</p>
 <button class="brick green" type="button" data-login>Log in</button>
 </section>
 <div class="skel-grid" id="cload" hidden aria-busy="true" aria-label="Loading"><div class="skel"><i></i><i></i><i></i></div></div>
 <section class="panel col-msg" id="cmsg" hidden></section>
 <div class="col-wrap" id="cmain" hidden>
 <section class="panel col-head">
-<div class="col-ht"><span class="col-ico"><img src="img/gem.png" alt=""></span><div><h1 id="ch">My collection</h1><p class="hint" id="csub">What you own and what it's worth today.</p></div><a class="brick dark sm col-who" id="cwho" href="profile.html" hidden>Profile</a><span class="col-save" id="csave" role="status" aria-live="polite"></span></div>
-<div class="col-stats" id="cstats">
-<div class="col-stat big"><span>Total value</span><strong id="ctotal">0</strong></div>
-<div class="col-stat"><span>Last 30 days</span><strong><em class="chg flat" id="cchange">–</em><small id="cchange-v"></small></strong></div>
-<div class="col-stat"><span>Units</span><strong id="ccount">0</strong><small id="ckinds"></small></div>
+<div class="col-ht"><span class="col-ico"><img src="img/crank_v7.png" alt=""></span><div><h1 id="ch">My collection</h1><p class="hint" id="csub">What you own and what it's worth today.</p></div><a class="brick dark sm col-who" id="cwho" href="profile.html" hidden>Profile</a><span class="col-save" id="csave" role="status" aria-live="polite"></span></div>
+<div class="col-strip" id="cstats">
+<div class="col-big"><span>Total value</span><strong id="ctotal">0</strong><em class="chg flat" id="cchange" title="Last 30 days">–</em></div>
+<div class="col-mini"><span>Units</span><strong id="ccount">0</strong><small id="ckinds"></small></div>
+<button class="col-rk" type="button" id="crk-v" data-tab="ranks" aria-label="Value rank"><img alt="" src="img/crank_v0.png"><span><small>Value<span class="rk-w"> rank</span></small><b>–</b></span></button>
+<button class="col-rk" type="button" id="crk-c" data-tab="ranks" aria-label="Collector rank"><img alt="" src="img/crank_c0.png"><span><small>Collector<span class="rk-w"> rank</span></small><b>–</b></span></button>
 </div>
-<div class="col-split" id="csplit" hidden><div class="col-sbar" id="csbar" aria-hidden="true"></div><ul class="col-legend" id="clegend" aria-label="Value by rarity"></ul></div>
-<label class="ktog-line col-pub" id="cpub-row" hidden><span class="ktog"><input type="checkbox" id="cpub"><i></i></span><span><strong>Show on my profile</strong><span>Off: only you can see it.</span></span></label>
 </section>
-<section class="panel col-body">
+<nav class="col-tabs" role="tablist" aria-label="Collection">
+<button class="col-tab on" type="button" role="tab" id="ctab-inv" data-tab="inventory" aria-controls="cp-inv" aria-selected="true"><img src="img/crate.png" alt=""><span>Inventory</span><i id="ctab-n">0</i></button>
+<button class="col-tab" type="button" role="tab" id="ctab-stats" data-tab="stats" aria-controls="cp-stats" aria-selected="false" tabindex="-1"><img src="img/chart_up.png" alt=""><span>Stats</span></button>
+<button class="col-tab" type="button" role="tab" id="ctab-ranks" data-tab="ranks" aria-controls="cp-ranks" aria-selected="false" tabindex="-1"><img src="img/medal_gold.png" alt=""><span>Ranks</span><i class="col-claim" id="ctab-xp" hidden>XP</i></button>
+</nav>
+<section class="panel col-body col-pane" id="cp-inv" role="tabpanel" aria-labelledby="ctab-inv">
 <div class="col-tools">
 <div class="picker col-add" id="cadd" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Zm5.4-2.1L21 21"/></svg><input class="search" id="cq" type="search" placeholder="Add a unit you own…" aria-label="Add a unit you own" autocomplete="off"><div class="sugs" id="csug" hidden></div></div>
 <button class="brick purple sm col-imp" type="button" id="cimp" data-v="{JSVER['inv']}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M4 5h16v14H4z"/><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="m4 16 5-5 4 4 2.5-2.5L20 17"/></svg>Import<span class="col-imp-l"> from game</span></button>
@@ -1309,15 +1313,31 @@ collection_body = f"""<main class="wrap colp" id="main">
 </div>
 <p class="col-tip" id="ctip" hidden>Tick units to put them in a trade ad.</p>
 <div class="col-list" id="clist"></div>
-<div class="col-empty" id="cempty" hidden><img src="img/gem.png" alt=""><strong id="cempty-own">Add the units you own</strong><strong id="cempty-other" hidden>Nothing here yet</strong><span>Search above to add one. Values update on their own.</span><button class="brick purple sm col-imp2" type="button" id="cimp2" hidden>Import from screenshots or a video</button></div>
+<div class="col-empty" id="cempty" hidden><img src="img/crate.png" alt=""><strong id="cempty-own">Add the units you own</strong><strong id="cempty-other" hidden>Nothing here yet</strong><span>Search above to add one, or import them from the game. Values update on their own.</span><button class="brick purple sm col-imp2" type="button" id="cimp2" hidden>Import from screenshots or a video</button></div>
 <p class="hint col-nomatch" id="cnomatch" hidden>No unit matches that.</p>
+<label class="ktog-line col-pub" id="cpub-row" hidden><span class="ktog"><input type="checkbox" id="cpub"><i></i></span><span><strong>Show on my profile</strong><span>Off: only you can see it.</span></span></label>
 </section>
+<div class="col-pane col-stats-p" id="cp-stats" role="tabpanel" aria-labelledby="ctab-stats" hidden>
+<section class="panel col-graph">
+<div class="cg-top"><div><span class="cg-k">Value over time</span><strong id="cg-now">0</strong><em class="chg flat" id="cg-chg">–</em><small id="cg-chg-v"></small></div>
+<div class="cg-range" role="group" aria-label="Time range"><button type="button" data-r="30">1M</button><button type="button" data-r="90" class="on">3M</button><button type="button" data-r="180">6M</button><button type="button" data-r="365">1Y</button><button type="button" data-r="0">All</button></div></div>
+<div class="cg-box" id="cg-box"></div>
+<p class="hint cg-note">Today's amounts at each day's prices, from the value list history.</p>
+</section>
+<div class="col-cards" id="cs-cards"></div>
+<section class="panel col-sec"><h2>Value by rarity</h2><div class="col-split" id="csplit" hidden><div class="col-sbar" id="csbar" aria-hidden="true"></div><ul class="col-legend" id="clegend" aria-label="Value by rarity"></ul></div><p class="hint" id="csplit-none" hidden>Add units with a value to see the split.</p></section>
+<div class="col-tops"><section class="panel col-sec"><h2>Most valuable</h2><ol class="col-top" id="cs-top"></ol></section><section class="panel col-sec"><h2>Moving this month</h2><ol class="col-top" id="cs-move"></ol></section></div>
+</div>
+<div class="col-pane col-ranks-p" id="cp-ranks" role="tabpanel" aria-labelledby="ctab-ranks" hidden>
+<div class="col-tracks" id="cr-tracks"></div>
+<p class="note" id="cr-note"></p>
+</div>
 </div>
 <div class="col-bar" id="cbar" hidden><span id="cbar-n"></span><a class="brick purple sm" id="cbar-go" href="trades.html">Post a trade ad</a><a class="brick dark sm" id="cbar-calc" href="calculator.html">Check value</a><button class="col-barx" type="button" id="cbar-x" aria-label="Clear selection">&times;</button></div>
 </main>
 <script defer src="js/collection.js?v={JSVER['collection']}"></script>
 """
-open("collection.html", "w").write(page("My collection · Bloombot", "Track the Garden Tower Defense units you own and what they're worth together.", collection_body, "", "collection.html", index=False))
+open("collection.html", "w").write(page("My collection · Bloombot", "Track the Garden Tower Defense units you own and what they're worth together.", collection_body, "m", "collection.html", index=False))
 
 # ── Price alerts ─────────────────────────────────────────────────────────
 alerts_body = f"""<main class="wrap colp" id="main">

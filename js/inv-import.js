@@ -310,6 +310,14 @@
     x.setAttribute("aria-label", "Close");
     x.innerHTML = I_X;
     head.append(hic, ht, x);
+    /* where you are: add -> read -> check and save */
+    const steps = el("ol", "ci-steps");
+    const stepLis = ["Add pictures", "Read", "Check and save"].map((t, i) => {
+      const li = el("li");
+      li.append(el("i", null, String(i + 1)), el("span", null, t));
+      return li;
+    });
+    steps.append(...stepLis);
 
     /* step 1: pick pictures or a recording */
     const file = el("input");
@@ -355,14 +363,16 @@
     const rev = el("div", "ci-rev");
     rev.hidden = true;
     const sum = el("div", "ci-sum");
+    const imp = el("div", "ci-imp");
+    imp.setAttribute("aria-live", "polite");
     const note = el("div", "ci-note");
     const list = el("div", "ci-list");
     const modeBox = el("div", "ci-mode");
     modeBox.setAttribute("role", "radiogroup");
     modeBox.setAttribute("aria-label", "How to save");
     const MODES = {
-      set: ["Match my inventory", "New units, new amounts, and remove what's gone."],
-      add: ["Add on top", "Only add these to what you already have."],
+      set: ["Match my inventory", "Amounts become what's in the pictures. Ticked units that are gone get removed."],
+      add: ["Add on top", "Adds these amounts to what you already have. Nothing is removed."],
     };
     const modeBtns = Object.entries(MODES).map(([k, [t, d]]) => {
       const b = el("button", "ci-mb");
@@ -374,15 +384,16 @@
       return b;
     });
     modeBox.append(...modeBtns);
+    const modeHint = el("p", "ci-mh");
     const foot = el("div", "ci-foot");
     const more = el("button", "brick dark sm", "Add more");
     more.type = "button";
     const save = el("button", "brick green ci-save", "Save");
     save.type = "button";
     foot.append(more, save);
-    rev.append(sum, modeBox, note, list);
+    rev.append(sum, imp, modeBox, modeHint, note, list);
 
-    box.append(head, pick, run, rev, foot);
+    box.append(head, steps, pick, run, rev, foot);
     foot.hidden = true;
     back.append(box);
     document.body.append(back);
@@ -429,6 +440,8 @@
     setTimeout(() => drop.focus(), 30);
 
     function stage(s) {
+      const at = ["pick", "run", "rev"].indexOf(s);
+      stepLis.forEach((li, i) => { li.className = i < at ? "done" : i === at ? "on" : ""; if (i === at) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current"); });
       pick.hidden = s !== "pick";
       run.hidden = s !== "run";
       rev.hidden = s !== "rev";
@@ -670,9 +683,9 @@
       const fl = el("span", "ci-flags");
       if (!r.item) fl.append(el("em", "ci-flag bad", "Not on the value list, can't be saved"));
       else {
-        if (r.flags.includes("cut")) fl.append(el("em", "ci-flag", "Partly visible"));
-        if (r.flags.includes("name")) fl.append(el("em", "ci-flag", "Check the unit"));
-        if (r.flags.includes("qty")) fl.append(el("em", "ci-flag", "Check the amount"));
+        if (r.flags.includes("cut")) fl.append(el("em", "ci-flag", "Only partly in the picture"));
+        if (r.flags.includes("name")) fl.append(el("em", "ci-flag", "Is this the right unit?"));
+        if (r.flags.includes("qty")) fl.append(el("em", "ci-flag", "Is " + r.qty + " the right amount?"));
       }
       if (r.flags.includes("name") || !r.item) {
         for (const a of r.alts.slice(0, 2)) {
@@ -802,6 +815,7 @@
       return g;
     }
 
+    let checkG = null, checkN = 0;
     function draw() {
       gone = mode === "set" ? missing() : [];
       const check = rows.filter(r => r.item && r.flags.length && !r.edited);
@@ -813,17 +827,18 @@
         ? "Ticked ones are surely gone: they'd show between two units Bloombot read. Untick any you still have."
         : "Nothing here is removed unless you tick it.");
       list.replaceChildren(...[
-        group("Check these", check, "warn"),
+        group("Check these", check, "warn", null, "Bloombot isn't sure about these. Tap the name or change the amount if it's wrong, or untick to skip."),
         sureGone ? goneG : null,
-        group(check.length || gone.length ? "Looks right" : "Found", ok, ""),
+        group(check.length || gone.length ? "Looks right" : "Found", ok, "", null, "Read clearly. Untick anything you don't want saved."),
         sureGone ? null : goneG,
-        group("Can't be saved", skip, "skip"),
+        group("Can't be saved", skip, "skip", null, "These aren't on the value list, so they can't go in a collection. If one was misread, tap its name to pick the right unit."),
       ].filter(Boolean));
       list.scrollTop = st;
       const nu = new Set(rows.filter(r => r.item).map(r => r.name)).size;
       const what = shots.length === 1 ? "1 picture" : shots.length + " pictures";
-      sum.replaceChildren(el("strong", null, nu + (nu === 1 ? " unit" : " units")), " found in " + what + ".");
-      if (sureGone) sum.append(" ", el("span", "ci-d down", sureGone === 1 ? "1 looks gone" : sureGone + " look gone"));
+      sum.replaceChildren("Found ", el("strong", null, nu + (nu === 1 ? " unit" : " units")), " in " + what + ". Here's what will change:");
+      checkG = list.querySelector(".ci-grp.warn");
+      checkN = check.length;
       const ns = [...new Set(notes)];
       const cut = merge(shots, match).cut;
       if (cut) ns.push((cut === 1 ? "1 tile at the edge was" : cut + " tiles at the edge were") + " cut off. Add another picture to include " + (cut === 1 ? "it." : "them."));
@@ -835,6 +850,7 @@
     /* everything that depends on the mode, the ticks and the amounts */
     function paint() {
       modeBtns.forEach(b => { const on = b.dataset.k === mode; b.setAttribute("aria-checked", String(on)); b.classList.toggle("on", on); });
+      modeHint.textContent = MODES[mode][1];
       const t = totals();
       for (const r of rows) {
         if (!r._sub) continue;
@@ -843,13 +859,28 @@
         const to = finalQty(r.name, t);
         r._sub.replaceChildren();
         if (!r.item) { r._sub.append(el("span", null, "×" + r.qty + " in the picture")); continue; }
-        if (!have) r._sub.append(el("span", "ci-d new", "New"));
+        if (!r.on) r._sub.append(el("span", null, have ? "You have " + have : "Not in your collection"), el("span", "ci-d same", "Skipped"));
+        else if (!have) r._sub.append(el("span", "ci-d new", "New"));
         else if (to === have) r._sub.append(el("span", null, "You have " + have), el("span", "ci-d same", "No change"));
-        else r._sub.append(el("span", null, "You have " + have), el("span", "ci-d " + (to > have ? "up" : "down"), (to > have ? "+" : "−") + Math.abs(to - have) + " → " + to));
+        else r._sub.append(el("span", null, "You have " + have), el("span", "ci-d " + (to > have ? "up" : "down"), "→ " + to + " (" + (to > have ? "+" : "−") + Math.abs(to - have) + ")"));
       }
       const c = changes();
       const nNew = c.filter(x => !x.was).length, nDel = c.filter(x => !x.qty).length, nUp = c.length - nNew - nDel;
       const bits = [nNew && nNew + " new", nUp && nUp + " changed", nDel && nDel + " removed"].filter(Boolean);
+      const chip = (n, cls, one, many) => { const c = el("span", "ci-ic " + cls); c.append(el("b", null, String(n)), " " + (n === 1 ? one : many)); return c; };
+      const chips = [];
+      if (nNew) chips.push(chip(nNew, "new", "new unit", "new units"));
+      if (nUp) chips.push(chip(nUp, "up", "amount changed", "amounts changed"));
+      if (nDel) chips.push(chip(nDel, "down", "removed", "removed"));
+      if (!c.length) chips.push(el("span", "ci-ic", "Nothing changes: your collection already matches"));
+      if (checkN) {
+        const c = el("button", "ci-ic warn");
+        c.type = "button";
+        c.append(el("b", null, String(checkN)), " to check");
+        c.onclick = () => { if (checkG) checkG.scrollIntoView({ behavior: "smooth", block: "start" }); };
+        chips.push(c);
+      }
+      imp.replaceChildren(...chips);
       save.disabled = !c.length || !!busy;
       if (!c.length) save.textContent = "Nothing to change";
       else save.replaceChildren(el("span", "ci-sl", "Save: " + bits.join(", ")), el("span", "ci-ss", "Save " + (c.length === 1 ? "1 change" : c.length + " changes")));

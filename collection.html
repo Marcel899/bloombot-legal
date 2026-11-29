@@ -23,11 +23,11 @@
 <meta name="color-scheme" content="dark">
 <meta name="darkreader-lock">
 <link rel="icon" href="img/favicon.png">
-<link rel="stylesheet" href="style.css?v=146c648a">
+<link rel="stylesheet" href="style.css?v=dd00f76a">
 <script src="js/theme.js?v=9fa9b3c2"></script>
 <script defer src="js/supabase.js?v=2.45.4"></script>
-<script defer src="js/app.js?v=4c1ead10"></script>
-<script defer src="js/site.js?v=0765f481"></script>
+<script defer src="js/app.js?v=166c7860"></script>
+<script defer src="js/site.js?v=095e881a"></script>
 <script defer src="js/giveaway.js?v=2bd59658"></script>
 <script defer src="js/consent.js?v=8ed0e46f"></script>
 <script defer src="js/track.js?v=0580d865"></script>
@@ -38,7 +38,7 @@
 <header class="topbar">
 <div class="wrap bar">
 <a class="mini" href="./"><img class="flower" src="img/flower.png" alt=""><img src="img/logo-sm.webp" alt="Bloombot home" width="126" height="20"></a>
-<nav class="links" id="links"><a class="nl" data-g="blue" href="values.html"><img src="img/dollar.png" alt=""><span>Values</span></a><a class="nl" data-g="green" href="calculator.html"><img src="img/calculator.png" alt=""><span>Calculator</span></a><a class="nl" data-g="purple" href="trades.html"><img src="img/trading.png" alt=""><span>Trade ads</span></a><a class="nl" data-g="orange" href="strategies.html"><img src="img/bullseye.png" alt=""><span>Strategies</span></a><a class="nl" data-g="yellow" href="features.html"><img src="img/gem.png" alt=""><span>Features</span></a><a class="nl" data-g="red" href="news.html" title="News" data-new="2026-11-27"><img src="img/news.png" alt=""><span>News</span></a></nav>
+<nav class="links" id="links"><a class="nl" data-g="blue" href="values.html"><img src="img/dollar.png" alt=""><span>Values</span></a><a class="nl" data-g="green" href="calculator.html"><img src="img/calculator.png" alt=""><span>Calculator</span></a><a class="nl" data-g="purple" href="trades.html"><img src="img/trading.png" alt=""><span>Trade ads</span></a><a class="nl" data-g="orange" href="strategies.html"><img src="img/bullseye.png" alt=""><span>Strategies</span></a><a class="nl" data-g="yellow" href="features.html"><img src="img/gem.png" alt=""><span>Features</span></a><a class="nl on g-red" data-g="red" href="collection.html"><img src="img/crank_v7.png" alt=""><span>Collection</span></a></nav>
 <div class="right">
 <button class="qs-btn" id="qs" type="button" aria-label="Search the site (Ctrl+K)"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Zm5.4-2.1L21 21"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>
 <button class="theme-btn" id="themebtn" type="button" aria-label="Switch to light mode" aria-pressed="false"><img class="i-sun" src="img/sun.png" alt=""><img class="i-moon" src="img/moon.png" alt=""></button>
@@ -50,41 +50,61 @@
 </header>
 <main class="wrap colp" id="main">
 <section class="panel login" id="clogin" hidden>
-<img class="login-icon" src="img/gem.png" alt="">
+<img class="login-icon" src="img/crank_v7.png" alt="">
 <h2>Log in to track your collection</h2>
-<p>Add the units you own and see what they're worth together, updated with the live value list.</p>
+<p>Add the units you own, import them from game screenshots, and watch what they're worth. Reach value and collector ranks for XP.</p>
 <button class="brick green" type="button" data-login>Log in</button>
 </section>
 <div class="skel-grid" id="cload" hidden aria-busy="true" aria-label="Loading"><div class="skel"><i></i><i></i><i></i></div></div>
 <section class="panel col-msg" id="cmsg" hidden></section>
 <div class="col-wrap" id="cmain" hidden>
 <section class="panel col-head">
-<div class="col-ht"><span class="col-ico"><img src="img/gem.png" alt=""></span><div><h1 id="ch">My collection</h1><p class="hint" id="csub">What you own and what it's worth today.</p></div><a class="brick dark sm col-who" id="cwho" href="profile.html" hidden>Profile</a><span class="col-save" id="csave" role="status" aria-live="polite"></span></div>
-<div class="col-stats" id="cstats">
-<div class="col-stat big"><span>Total value</span><strong id="ctotal">0</strong></div>
-<div class="col-stat"><span>Last 30 days</span><strong><em class="chg flat" id="cchange">–</em><small id="cchange-v"></small></strong></div>
-<div class="col-stat"><span>Units</span><strong id="ccount">0</strong><small id="ckinds"></small></div>
+<div class="col-ht"><span class="col-ico"><img src="img/crank_v7.png" alt=""></span><div><h1 id="ch">My collection</h1><p class="hint" id="csub">What you own and what it's worth today.</p></div><a class="brick dark sm col-who" id="cwho" href="profile.html" hidden>Profile</a><span class="col-save" id="csave" role="status" aria-live="polite"></span></div>
+<div class="col-strip" id="cstats">
+<div class="col-big"><span>Total value</span><strong id="ctotal">0</strong><em class="chg flat" id="cchange" title="Last 30 days">–</em></div>
+<div class="col-mini"><span>Units</span><strong id="ccount">0</strong><small id="ckinds"></small></div>
+<button class="col-rk" type="button" id="crk-v" data-tab="ranks" aria-label="Value rank"><img alt="" src="img/crank_v0.png"><span><small>Value<span class="rk-w"> rank</span></small><b>–</b></span></button>
+<button class="col-rk" type="button" id="crk-c" data-tab="ranks" aria-label="Collector rank"><img alt="" src="img/crank_c0.png"><span><small>Collector<span class="rk-w"> rank</span></small><b>–</b></span></button>
 </div>
-<div class="col-split" id="csplit" hidden><div class="col-sbar" id="csbar" aria-hidden="true"></div><ul class="col-legend" id="clegend" aria-label="Value by rarity"></ul></div>
-<label class="ktog-line col-pub" id="cpub-row" hidden><span class="ktog"><input type="checkbox" id="cpub"><i></i></span><span><strong>Show on my profile</strong><span>Off: only you can see it.</span></span></label>
 </section>
-<section class="panel col-body">
+<nav class="col-tabs" role="tablist" aria-label="Collection">
+<button class="col-tab on" type="button" role="tab" id="ctab-inv" data-tab="inventory" aria-controls="cp-inv" aria-selected="true"><img src="img/crate.png" alt=""><span>Inventory</span><i id="ctab-n">0</i></button>
+<button class="col-tab" type="button" role="tab" id="ctab-stats" data-tab="stats" aria-controls="cp-stats" aria-selected="false" tabindex="-1"><img src="img/chart_up.png" alt=""><span>Stats</span></button>
+<button class="col-tab" type="button" role="tab" id="ctab-ranks" data-tab="ranks" aria-controls="cp-ranks" aria-selected="false" tabindex="-1"><img src="img/medal_gold.png" alt=""><span>Ranks</span><i class="col-claim" id="ctab-xp" hidden>XP</i></button>
+</nav>
+<section class="panel col-body col-pane" id="cp-inv" role="tabpanel" aria-labelledby="ctab-inv">
 <div class="col-tools">
 <div class="picker col-add" id="cadd" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Zm5.4-2.1L21 21"/></svg><input class="search" id="cq" type="search" placeholder="Add a unit you own…" aria-label="Add a unit you own" autocomplete="off"><div class="sugs" id="csug" hidden></div></div>
-<button class="brick purple sm col-imp" type="button" id="cimp" data-v="a2f10bc7" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M4 5h16v14H4z"/><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="m4 16 5-5 4 4 2.5-2.5L20 17"/></svg>Import<span class="col-imp-l"> from game</span></button>
+<button class="brick purple sm col-imp" type="button" id="cimp" data-v="e564b217" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M4 5h16v14H4z"/><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="m4 16 5-5 4 4 2.5-2.5L20 17"/></svg>Import<span class="col-imp-l"> from game</span></button>
 <input class="search col-filter" id="cfilter" type="search" placeholder="Filter…" aria-label="Filter your collection" hidden>
 <select class="col-sort" id="csort" aria-label="Sort" hidden><option value="worth">Highest value</option><option value="change">Biggest 30-day gain</option><option value="drop">Biggest 30-day drop</option><option value="qty">Most owned</option><option value="rarity">Rarity</option><option value="name">Name A–Z</option></select>
 <div class="col-acts" id="cacts" hidden><button class="brick dark sm" type="button" id="ccopy"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M9 9h10v12H9zM5 15V3h10"/></svg>Copy list</button><button class="brick dark sm" type="button" id="cshare" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share</button></div>
 </div>
 <p class="col-tip" id="ctip" hidden>Tick units to put them in a trade ad.</p>
 <div class="col-list" id="clist"></div>
-<div class="col-empty" id="cempty" hidden><img src="img/gem.png" alt=""><strong id="cempty-own">Add the units you own</strong><strong id="cempty-other" hidden>Nothing here yet</strong><span>Search above to add one. Values update on their own.</span><button class="brick purple sm col-imp2" type="button" id="cimp2" hidden>Import from screenshots or a video</button></div>
+<div class="col-empty" id="cempty" hidden><img src="img/crate.png" alt=""><strong id="cempty-own">Add the units you own</strong><strong id="cempty-other" hidden>Nothing here yet</strong><span>Search above to add one, or import them from the game. Values update on their own.</span><button class="brick purple sm col-imp2" type="button" id="cimp2" hidden>Import from screenshots or a video</button></div>
 <p class="hint col-nomatch" id="cnomatch" hidden>No unit matches that.</p>
+<label class="ktog-line col-pub" id="cpub-row" hidden><span class="ktog"><input type="checkbox" id="cpub"><i></i></span><span><strong>Show on my profile</strong><span>Off: only you can see it.</span></span></label>
 </section>
+<div class="col-pane col-stats-p" id="cp-stats" role="tabpanel" aria-labelledby="ctab-stats" hidden>
+<section class="panel col-graph">
+<div class="cg-top"><div><span class="cg-k">Value over time</span><strong id="cg-now">0</strong><em class="chg flat" id="cg-chg">–</em><small id="cg-chg-v"></small></div>
+<div class="cg-range" role="group" aria-label="Time range"><button type="button" data-r="30">1M</button><button type="button" data-r="90" class="on">3M</button><button type="button" data-r="180">6M</button><button type="button" data-r="365">1Y</button><button type="button" data-r="0">All</button></div></div>
+<div class="cg-box" id="cg-box"></div>
+<p class="hint cg-note">Today's amounts at each day's prices, from the value list history.</p>
+</section>
+<div class="col-cards" id="cs-cards"></div>
+<section class="panel col-sec"><h2>Value by rarity</h2><div class="col-split" id="csplit" hidden><div class="col-sbar" id="csbar" aria-hidden="true"></div><ul class="col-legend" id="clegend" aria-label="Value by rarity"></ul></div><p class="hint" id="csplit-none" hidden>Add units with a value to see the split.</p></section>
+<div class="col-tops"><section class="panel col-sec"><h2>Most valuable</h2><ol class="col-top" id="cs-top"></ol></section><section class="panel col-sec"><h2>Moving this month</h2><ol class="col-top" id="cs-move"></ol></section></div>
+</div>
+<div class="col-pane col-ranks-p" id="cp-ranks" role="tabpanel" aria-labelledby="ctab-ranks" hidden>
+<div class="col-tracks" id="cr-tracks"></div>
+<p class="note" id="cr-note"></p>
+</div>
 </div>
 <div class="col-bar" id="cbar" hidden><span id="cbar-n"></span><a class="brick purple sm" id="cbar-go" href="trades.html">Post a trade ad</a><a class="brick dark sm" id="cbar-calc" href="calculator.html">Check value</a><button class="col-barx" type="button" id="cbar-x" aria-label="Clear selection">&times;</button></div>
 </main>
-<script defer src="js/collection.js?v=d3f2092b"></script>
+<script defer src="js/collection.js?v=65959319"></script>
 <footer>
 <div class="wrap foot">
 <div class="foot-top">
@@ -95,7 +115,7 @@
 </div>
 <nav class="foot-cols" aria-label="Footer">
 <div><h2>Tools</h2><a href="values.html">Values</a><a href="calculator.html">Trade calculator</a><a href="crates.html">Crate calculator</a><a href="farm.html">Farm calculator</a><a href="trades.html">Trade ads</a><a href="strategies.html">Strategies</a><a href="levels.html">Levels &amp; perks</a></div>
-<div><h2>Bot</h2><a href="./">Home</a><a href="features.html">Features &amp; commands</a><a href="news.html">News</a><a href="gtd-news.html">GTD news</a><a href="dashboard.html">Server dashboard</a><a href="https://discord.com/oauth2/authorize?client_id=1510660385517211820&permissions=1374926793824&integration_type=0&scope=bot+applications.commands">Add to Discord</a><a href="https://discord.gg/tGuXfcJxwf">Support server</a></div>
+<div><h2>Bot</h2><a href="./">Home</a><a href="features.html">Features &amp; commands</a><a href="news.html" data-new="2026-11-27">News</a><a href="gtd-news.html">GTD news</a><a href="dashboard.html">Server dashboard</a><a href="https://discord.com/oauth2/authorize?client_id=1510660385517211820&permissions=1374926793824&integration_type=0&scope=bot+applications.commands">Add to Discord</a><a href="https://discord.gg/tGuXfcJxwf">Support server</a></div>
 <div><h2>Legal</h2><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a><a href="privacy.html#cookies" data-cookies>Cookie settings</a></div>
 </nav>
 </div>

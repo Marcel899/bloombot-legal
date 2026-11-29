@@ -30,8 +30,19 @@
     { k: "about", t: "Write an About me", d: "Ten characters or more in profile settings.", xp: 75, ic: "task_about", go: "profile.html#edit", gl: "Write" },
     { k: "banner", t: "Pick a profile banner", d: "Any colour you like. Some unlock with your rank.", xp: 50, ic: "task_banner", go: "profile.html#edit", gl: "Pick" },
     { k: "giveaway", t: "Enter a website giveaway", d: "Look for the gift in the bottom corner.", xp: 50, ic: "gift", run: openGiveaway, gl: "Open" },
+    /* collection ranks: 7 one-time rewards each, claimed on collection.html#ranks */
+    { k: "colv", t: "Reach value ranks", d: "Grow what your collection is worth, from Bronze to Ruby.", ic: "crank_v3", go: "collection.html#ranks", gl: "Open",
+      group: [["colv1", 20], ["colv2", 30], ["colv3", 50], ["colv4", 75], ["colv5", 100], ["colv6", 150], ["colv7", 200]] },
+    { k: "colc", t: "Reach collector ranks", d: "Own more different units, from Picker to Completionist.", ic: "crank_c3", go: "collection.html#ranks", gl: "Open",
+      group: [["colc1", 20], ["colc2", 30], ["colc3", 50], ["colc4", 75], ["colc5", 100], ["colc6", 150], ["colc7", 200]] },
   ];
+  for (const t of TASKS) if (t.group) t.xp = t.group.reduce((a, g) => a + g[1], 0);
   const TASK_TOTAL = TASKS.reduce((a, t) => a + t.xp, 0);
+  /* a group (collection ranks) is done when every rank in it is claimed */
+  const ok = k => claims[k] && claims[k].status !== "failed";
+  const isDone = t => (t.group ? t.group.every(g => ok(g[0])) : ok(t.k));
+  const gotXp = t => (t.group ? t.group.filter(g => ok(g[0])).reduce((a, g) => a + g[1], 0) : ok(t.k) ? t.xp : 0);
+  const isReady = t => !!ready && (t.group ? t.group.some(g => ready.has(g[0])) : ready.has(t.k));
 
   let me = null, prof = null, claims = {}, shown = null, polling = null, ready = null;
   /* Tasks done but not claimed (rpc xp_tasks_ready); null when the check isn't available. */
@@ -115,7 +126,7 @@
 
     const stats = el("div", "lv-stats");
     const st = (v, l, ic) => { const s = el("div", "lv-st"); s.append(icon(ic), el("strong", null, v), el("span", null, l)); return s; };
-    const doneN = Object.values(claims).filter(x => x.status !== "failed").length;
+    const doneN = TASKS.filter(isDone).length;
     stats.append(st(fmt(L.total), "Total XP", "lightning"), st(Math.round(100 * L.into / L.need) + "%", "To next level", "chart_up"),
       st(doneN + "/" + TASKS.length, "Tasks done", "medal_gold"));
     c.append(stats);
@@ -237,11 +248,12 @@
   function tasks() {
     const box = $("lvtasks");
     box.replaceChildren();
-    const got = TASKS.filter(t => claims[t.k] && claims[t.k].status !== "failed").reduce((a, t) => a + t.xp, 0);
+    const got = TASKS.reduce((a, t) => a + gotXp(t), 0);
     $("lvtsum").textContent = me ? fmt(got) + " / " + fmt(TASK_TOTAL) + " XP claimed" : "Up to " + fmt(TASK_TOTAL) + " XP";
-    const rank = t => claims[t.k] ? 2 : ready && ready.has(t.k) ? 0 : 1;
+    const rank = t => (t.group ? isDone(t) : claims[t.k]) ? 2 : isReady(t) ? 0 : 1;
     const order = [...TASKS].sort((a, b) => rank(a) - rank(b));
     order.forEach(t => {
+      if (t.group) { box.append(groupRow(t)); return; }
       const c = claims[t.k];
       const state = !c ? "open" : c.status === "failed" ? "failed" : "done";
       const row = el("article", "tk st-" + state);
@@ -274,6 +286,28 @@
       row.append(ic, txt, xp, acts);
       box.append(row);
     });
+  }
+
+  /* collection ranks: progress here, claimed on the collection page */
+  function groupRow(t) {
+    const n = t.group.filter(g => ok(g[0])).length, done = n === t.group.length;
+    const row = el("article", "tk " + (done ? "st-done" : "st-open"));
+    row.dataset.k = t.k;
+    const ic = el("span", "tk-ic"); ic.append(icon(t.ic));
+    const txt = el("div", "tk-txt");
+    txt.append(el("strong", null, t.t), el("span", null, (me ? n + " of " + t.group.length + " ranks claimed. " : "7 ranks. ") + t.d));
+    const xp = el("span", "tk-xp", (n && !done ? "+" + gotXp(t) + " / " : "+") + t.xp + " XP");
+    const acts = el("div", "tk-acts");
+    if (done) acts.append(el("span", "tk-done", "Claimed"));
+    else if (!me) { const b = el("button", "brick dark sm", "Log in"); b.type = "button"; b.dataset.login = ""; acts.append(b); }
+    else if (isReady(t)) {
+      const cl = el("a", "brick green sm tk-claim", "Claim");
+      cl.href = t.go;
+      acts.append(cl);
+      row.classList.add("st-ready");
+    } else { const go = el("a", "brick blue sm tk-do", t.gl); go.href = t.go; acts.append(go); }
+    row.append(ic, txt, xp, acts);
+    return row;
   }
 
   async function claim(t, btn) {

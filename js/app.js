@@ -948,8 +948,8 @@
     /* the "my stuff" pages share one compact row instead of four menu lines */
     const tiles = BB.el("div", "me-tiles");
     [["levels.html", "medal_gold", "Levels"], ["values.html#watchlist", "wish_star", "Wishlist"],
-     ["collection.html", "gem", "Collection"], ["alerts.html", "bell", "Alerts"]].forEach(([h, i, l]) => {
-      const a = link(h, i, l); a.className = "me-tile"; tiles.append(a);
+     ["news.html", "news", "News"], ["alerts.html", "bell", "Alerts"]].forEach(([h, i, l]) => {
+      const a = link(h, i, l); a.className = "me-tile" + (i === "news" ? " me-news" : ""); tiles.append(a);
     });
     const extra = [];
     if (!u.hasDiscord) extra.push(act("plus", "Connect Discord", () => connectDialog(true)), sep());
