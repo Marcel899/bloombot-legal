@@ -335,16 +335,14 @@
     const T = sat(px, W, H, { x: t.x - 2, y: t.y - 2, w: t.w + 4, h: t.h + 4 });
     /* the frame's colour says gift (gold) or unit (purple) */
     let fr = 0, fb = 0, fn = 0;
-    for (let xx = Math.round(t.x + t.w * 0.2); xx < t.x + t.w * 0.8; xx++) {
-      for (const yy of [t.y, t.y + 1, t.y + 2]) {
-        const o = (yy * W + xx) * 4;
-        if (isFrame(px[o], px[o + 1], px[o + 2])) { fr += px[o]; fb += px[o + 2]; fn++; }
-      }
-    }
-    if (!fn) for (let yy = Math.round(t.y + t.h * 0.3); yy < t.y + t.h * 0.7; yy++) {
-      const o = (yy * W + t.x + 1) * 4;
+    const frameAt = (xx, yy) => {
+      if (xx < 0 || yy < 0 || xx >= W || yy >= H) return;
+      const o = (yy * W + xx) * 4;
       if (isFrame(px[o], px[o + 1], px[o + 2])) { fr += px[o]; fb += px[o + 2]; fn++; }
-    }
+    };
+    /* a tile cut off at the top has its gold star row where the frame would be: use the sides */
+    if (!t.cutTop && t.full) for (let xx = Math.round(t.x + t.w * 0.2); xx < t.x + t.w * 0.8; xx++) for (const yy of [t.y, t.y + 1, t.y + 2]) frameAt(xx, yy);
+    if (!fn) for (let yy = Math.round(t.y + t.h * 0.3); yy < t.y + t.h * 0.9; yy++) for (const xx of [t.x, t.x + 1, t.x + 2, t.x + t.w - 3, t.x + t.w - 2, t.x + t.w - 1]) frameAt(xx, yy);
     const gold = fn > 0 && fb < fr * 0.5;
     const bg = background(px, W, x, y, size, gold);
     const ref = refsOn(bg), wts = weights(g);
