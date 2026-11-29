@@ -294,37 +294,15 @@
     graph();
     const T = totals();
     const valued = rows.filter(r => worth(r) > 0).sort((a, b) => worth(b) - worth(a));
-    const best = valued[0];
-    const most = rows.slice().sort((a, b) => b.qty - a.qty)[0];
     const cards = [];
     const ch = el("strong");
     ch.append(el("em", chgCls(T.ch), pct(T.ch)));
     cards.push(card("Last 30 days", ch, T.ch == null || !T.then ? "No price moves yet" : (T.now >= T.then ? "+" : "−") + BB.fmt(Math.abs(T.now - T.then)) + " in value"));
-    cards.push(card("Different units", T.kinds.toLocaleString(), "of " + values.length.toLocaleString() + " on the value list"));
-    cards.push(card("Average unit", T.n ? BB.fmt(T.now / T.n) : "–", T.n.toLocaleString() + " units in total"));
-    if (best) {
-      const b = el("strong", "col-cbest");
-      b.append(BB.itemImg(byName.get(best.name) || { name: best.name }, "col-cimg"), el("span", null, best.name));
-      cards.push(card("Most valuable", b, BB.fmt(worth(best)) + (best.qty > 1 ? " for " + best.qty : "") + " · " + Math.round(worth(best) / (T.now || 1) * 100) + "% of the total"));
-    } else if (most) cards.push(card("Most owned", most.name, "×" + most.qty));
-    /* the month's biggest gain and drop, by percent */
+    /* one card for what you own: different units, all of them, and the average */
+    const units = el("strong");
+    units.append(T.kinds.toLocaleString(), el("small", "col-cunit", "different"));
+    cards.push(card("Units", units, T.n.toLocaleString() + " in total" + (T.n ? " · " + BB.fmt(T.now / T.n) + " on average" : "")));
     const mvs = valued.map(moveOf).filter(Boolean);
-    const unitBig = (m, cls) => {
-      const b = el("strong", "col-cbest");
-      b.append(BB.itemImg(m.it || { name: m.r.name }, "col-cimg"), el("span", null, m.r.name));
-      return b;
-    };
-    /* the percent goes on the line below, so the name gets the whole width */
-    const moved = (label, m, text, cls) => {
-      const c = card(label, unitBig(m), null, cls);
-      const sm = el("small", "col-cmv");
-      sm.append(el("em", chgCls(m.mv) + " sm", pct(Math.round(m.mv * 10) / 10)), " " + text);
-      c.append(sm);
-      return c;
-    };
-    const up = mvs.filter(m => m.mv > 0).sort((a, b) => b.mv - a.mv)[0], down = mvs.filter(m => m.mv < 0).sort((a, b) => a.mv - b.mv)[0];
-    cards.push(up ? moved("Best this month", up, "+" + BB.fmt(up.gain) + " for your " + (up.r.qty > 1 ? up.r.qty + " units" : "unit"), "col-c-up") : card("Best this month", "–", "Nothing rose in the last 30 days"));
-    cards.push(down ? moved("Worst this month", down, "−" + BB.fmt(Math.abs(down.gain)) + " for your " + (down.r.qty > 1 ? down.r.qty + " units" : "unit"), "col-c-down") : card("Worst this month", "–", "Nothing dropped in the last 30 days"));
     /* how easy it is to trade: value in units traders want most */
     let rated = 0, hot = 0;
     for (const r of valued) { const d = demandOf(byName.get(r.name)); if (d == null) continue; rated += worth(r); if (d >= 7) hot += worth(r); }
@@ -335,7 +313,7 @@
       const bar = el("span", "col-cbar " + (share >= 60 ? "hi" : share >= 30 ? "mid" : "lo"));
       const fill = el("i"); fill.style.transform = "scaleX(" + (share / 100).toFixed(3) + ")";
       bar.append(fill);
-      const c = card("High demand", big, "of your value is in units with demand 7+/10, so it trades easily");
+      const c = card("Easy to trade", big, "of your value is in high-demand units (7+/10)");
       c.insertBefore(bar, c.querySelector("small"));
       cards.push(c);
     }

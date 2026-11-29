@@ -6701,3 +6701,6 @@ body:not(.col-on-inv) .col-bar{display:none}
 .col-card .col-cbest span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2}
 .col-cmv{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 .col-cmv em{font-style:normal;font-size:.74rem;padding:0 6px}
+/* stats cleanup: four even cards */
+.col-cunit{margin-left:6px;color:var(--muted);font-size:.8rem;font-weight:800}
+.col-cards .col-card{justify-content:flex-start;min-height:112px}
