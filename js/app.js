@@ -1554,7 +1554,7 @@
     { level: 35, name: "Grove", color: "#e63c37", icon: "img/rank_grove.png" },
     { level: 50, name: "Ancient Tree", color: "#ffc447", icon: EMO("1548052475964039189") },
   ];
-  BB.xpForNext = lv => 5 * lv * lv + 50 * lv + 100;
+  BB.xpForNext = lv => 3 * lv * lv + 30 * lv + 60;  /* must match xp_for_next in the bot (bot/leveling.py) */
   /* total XP -> { level, into, need, total } */
   BB.levelFromXp = xp => {
     let level = 1, rest = Math.max(0, Math.floor(Number(xp) || 0));

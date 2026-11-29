@@ -141,7 +141,7 @@ GUIDES = {
         ("How do I share a strategy?", "Log in, press Share a strategy and fill in four short steps: basics, units, how to play, then share."),
     ]),
     "levels": ("About Bloombot levels", [
-        ("How do I earn XP?", "Use any Bloombot command (+15 XP, once every 30 seconds), post trade ads (+50 XP for your first 3 each day) and finish the one-time tasks on this page."),
+        ("How do I earn XP?", "Use any Bloombot command (+20 XP, once every 20 seconds, and +100 XP for your first one each day), post trade ads (+50 XP for your first 5 each day) and finish the one-time tasks on this page."),
         ("What do ranks unlock?", "Each rank adds perks in Discord and on this website. You keep every perk from the ranks below yours."),
     ]),
 }
@@ -1017,8 +1017,9 @@ levels_body = hero("medal_gold", "Levels", "Earn XP in Discord and on the websit
 <section class="lv-sec" id="earn">
 <div class="lv-sh"><h2><img src="img/chart_up.png" alt="">How to earn XP</h2></div>
 <div class="lv-earn">
-<div class="weld g-blue"><img src="img/gem.png" alt=""><strong>+15 XP</strong><span>for a command in any Bloombot server, once every 30 seconds</span></div>
-<div class="weld g-purple"><img src="img/swap.png" alt=""><strong>+50 XP</strong><span>for a trade ad, your first 3 each day</span></div>
+<div class="weld g-blue"><img src="img/gem.png" alt=""><strong>+20 XP</strong><span>for a command in any Bloombot server, once every 20 seconds</span></div>
+<div class="weld g-yellow"><img src="img/gift.png" alt=""><strong>+100 XP</strong><span>daily bonus for your first command each day</span></div>
+<div class="weld g-purple"><img src="img/swap.png" alt=""><strong>+50 XP</strong><span>for a trade ad, your first 5 each day</span></div>
 <div class="weld g-green"><img src="img/lightning.png" alt=""><strong>Bonus XP</strong><span>from the tasks above, and from XP boosts during events</span></div>
 </div>
 </section>

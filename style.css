@@ -2831,11 +2831,12 @@ main.dash,main.gwa{min-width:0;width:100%;max-width:1148px;box-sizing:border-box
 .tk.pop{animation:lvpop .5s cubic-bezier(.2,1.6,.4,1)}
 .tk-claim.busy{opacity:.7;pointer-events:none}
 
-.lv-earn{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lv-earn{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .lv-earn>.weld{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px 16px;border-radius:14px}
 .lv-earn img{width:30px;height:30px;margin-bottom:4px}
 .lv-earn strong{font-size:1.35rem;color:#fff}
 .lv-earn span{display:block;color:rgba(255,255,255,.9);font-weight:700;font-size:.9rem}
+@media (max-width:1000px){.lv-earn{grid-template-columns:repeat(2,1fr)}}
 
 .lv-perks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
 .pk-row{--rk:#8b95a1;position:relative;display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;border-radius:16px;background:var(--card);border:3px solid #0c0e12;scroll-margin-top:90px;overflow:hidden}
