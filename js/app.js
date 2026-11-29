@@ -1577,6 +1577,18 @@
     return t;
   };
 
+  /* Boosting the official Bloombot Discord server (the bot fills profiles.booster_since). */
+  BB.boosterTag = p => {
+    if (!p || !p.booster_since) return null;
+    const t = BB.el("a", "p-tag boost-tag");
+    t.href = "https://discord.gg/tGuXfcJxwf"; t.target = "_blank"; t.rel = "noopener";
+    const i = BB.el("img"); i.alt = ""; i.src = "img/gem.png";
+    t.append(i, BB.el("span", null, "Server Booster"));
+    const d = new Date(p.booster_since);
+    t.title = "Boosting the Bloombot server" + (isNaN(d) ? "" : " since " + d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }));
+    return t;
+  };
+
   /* ── profile banners (Profile settings → Banner; table profile_banners) ── */
   BB.BANNERS = [
     ["auto", "Surprise me"], ["green", "Grass"], ["blue", "Sky"], ["purple", "Mythic"],
@@ -1819,6 +1831,8 @@
     if (p && p.registered_at) tags.append(el("span", "p-tag", "Joined " + new Date(p.registered_at).toLocaleDateString(undefined, { month: "short", year: "numeric" })));
     if (p && p.level) tags.append(BB.rankTag(p.level));
     if (p && p.roblox_name) tags.append(BB.robloxTag(p));
+    const boostTag = BB.boosterTag(p);
+    if (boostTag) tags.append(boostTag);
     if (isMe) tags.append(el("span", "p-tag you", "You"));
     if (p && p.level >= 50) name.classList.add("ancient-name");
     if (p && p.roblox_name && p.roblox_verified) name.append(BB.verifiedBadge());

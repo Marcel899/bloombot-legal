@@ -6721,3 +6721,9 @@ body:not(.col-on-inv) .col-bar{display:none}
 .hnews .nw-band>img{width:26px;height:26px}
 @media (max-width:560px){.tiles.six .tile .weld{flex-direction:column;gap:6px;padding:6px 2px}.tiles.six .tile .weld>img{width:22px;height:22px;padding:6px}.tiles.six .tile .weld h3{font-size:.9rem}}
 @media (prefers-reduced-motion:reduce){.tiles.six .tile,.tiles.six .tile:hover{transition:none;transform:none}}
+
+/* Server Booster tag (profiles.booster_since) */
+.boost-tag{display:inline-flex;align-items:center;gap:5px;text-decoration:none;color:#ff9ef0!important;background:rgba(244,127,255,.17)!important}
+.boost-tag img{width:16px;height:16px;object-fit:contain}
+.boost-tag:hover{filter:brightness(1.15)}
+[data-theme=light] .boost-tag{color:#b0179a!important;background:#fde3f8!important}

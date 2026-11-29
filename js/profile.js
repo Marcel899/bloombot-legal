@@ -33,6 +33,8 @@
     if (p && p.registered_at) tags.append(el("span", "p-tag", "Joined " + since(p.registered_at)));
     if (p && p.level) tags.append(BB.rankTag(p.level));
     if (p && p.roblox_name) tags.append(BB.robloxTag(p));
+    const boostTag = BB.boosterTag(p);
+    if (boostTag) tags.append(boostTag);
     if (isMe) tags.append(el("span", "p-tag you", "You"));
     who.append(tags);
     const acts = el("div", "p-acts");
