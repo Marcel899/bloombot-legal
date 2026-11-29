@@ -5,7 +5,7 @@ import re
 VER = hashlib.md5(open("style.css", "rb").read()).hexdigest()[:8]
 SUPPORT = "https://discord.gg/tGuXfcJxwf"
 BASE = "https://bloombot-gtd.vercel.app/"
-UPDATED = "7 November 2026"
+UPDATED = "29 November 2026"
 CLIENT_ID = "1510660385517211820"
 # Bot permissions: view/send/history, embeds, files, reactions, external emojis, manage messages,
 # manage webhooks (trade ads), manage server (invite tracking), threads, timeout members.
@@ -167,7 +167,7 @@ NAV = [
     ("a", "trades.html", "trading", "Trade ads", "purple"),
     ("s", "strategies.html", "bullseye", "Strategies", "orange"),
     ("f", "features.html", "gem", "Features", "yellow"),
-    ("m", "collection.html", "crank_v7", "Collection", "red"),
+    ("m", "collection.html", "collection", "Collection", "red"),
 ]
 APPVER = hashlib.md5(open("js/app.js", "rb").read()).hexdigest()[:8]
 SITEVER = hashlib.md5(open("js/site.js", "rb").read()).hexdigest()[:8]
@@ -544,7 +544,7 @@ WEB_FEATURES = [
     ("trading", "Trade ads on the web", "Browse every ad from every server, filter by unit, and post your own with unit pickers. Bump, auto-bump and delete your ads.", [], ("trades.html", "Trade ads")),
     ("dollar", "Value list and unit pages", "Sort by value, demand or 30-day change, switch to list view, star units for your watchlist and open any unit for its price chart.", [], ("values.html", "Values")),
     ("calculator", "Three calculators", "Check if a trade is fair, see your real odds per crate with luck and pity, and work out Seeds and Fertilizer per hour.", [], ("calculator.html", "Calculators")),
-    ("gem", "Collection tracker", "Add the units you own, or import them from game screenshots. See a graph of your value, your top units, and climb value and collector ranks that give XP.", [], ("collection.html", "My collection")),
+    ("collection", "Collection tracker", "Add the units you own, or import them from game screenshots. See a graph of your value, climb value and collector ranks that give XP, and the collection leaderboard.", [], ("collection.html", "My collection")),
     ("bell", "Price alerts", "Pick a unit and a price. Get a Discord DM or an email when its value goes past it.", [], ("alerts.html", "Alerts")),
     ("bullseye", "Strategies", "Community guides for every map. Upvote the best ones, sort by most upvoted and post your own.", [], ("strategies.html", "Strategies")),
     ("gift", "Advent calendar", "One door a day from 1 to 24 December: XP, two profile banners, 12 hidden units and an Infectia draw.", [], ("advent.html", "Calendar")),
@@ -1281,16 +1281,16 @@ JSVER["collection"] = hashlib.md5(open("js/collection.js", "rb").read()).hexdige
 JSVER["inv"] = hashlib.md5(b"".join(open(f, "rb").read() for f in ("js/inv-scan.js", "js/inv-import.js", "data/inv-refs.json"))).hexdigest()[:8]
 collection_body = f"""<main class="wrap colp" id="main">
 <section class="panel login" id="clogin" hidden>
-<img class="login-icon" src="img/crank_v7.png" alt="">
+<img class="login-icon" src="img/collection.png" alt="">
 <h2>Log in to track your collection</h2>
-<p>Add the units you own, import them from game screenshots, and watch what they're worth. Reach value and collector ranks for XP.</p>
+<p>Add the units you own, import them from game screenshots, and watch what they're worth. Reach value and collector ranks for XP, and climb the leaderboard.</p>
 <button class="brick green" type="button" data-login>Log in</button>
 </section>
 <div class="skel-grid" id="cload" hidden aria-busy="true" aria-label="Loading"><div class="skel"><i></i><i></i><i></i></div></div>
 <section class="panel col-msg" id="cmsg" hidden></section>
 <div class="col-wrap" id="cmain" hidden>
 <section class="panel col-head">
-<div class="col-ht"><span class="col-ico"><img src="img/crank_v7.png" alt=""></span><div><h1 id="ch">My collection</h1><p class="hint" id="csub">What you own and what it's worth today.</p></div><a class="brick dark sm col-who" id="cwho" href="profile.html" hidden>Profile</a><span class="col-save" id="csave" role="status" aria-live="polite"></span></div>
+<div class="col-ht"><span class="col-ico"><img src="img/collection.png" alt=""></span><div><h1 id="ch">My collection</h1><p class="hint" id="csub">What you own and what it's worth today.</p></div><a class="brick dark sm col-who" id="cwho" href="profile.html" hidden>Profile</a><button class="brick dark sm col-rep" type="button" id="crep" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 21V4m0 0h11l-2 4 2 4H5"/></svg>Report</button><span class="col-save" id="csave" role="status" aria-live="polite"></span></div>
 <div class="col-strip" id="cstats">
 <div class="col-big"><span>Total value</span><strong id="ctotal">0</strong><em class="chg flat" id="cchange" title="Last 30 days">–</em></div>
 <div class="col-mini"><span>Units</span><strong id="ccount">0</strong><small id="ckinds"></small></div>
@@ -1302,8 +1302,10 @@ collection_body = f"""<main class="wrap colp" id="main">
 <button class="ctab on" type="button" role="tab" id="ctab-inv" data-tab="inventory" aria-controls="cp-inv" aria-selected="true"><img src="img/crate.png" alt=""><span class="ct-t"><b>Inventory</b><small id="ctab-n">What you own</small></span></button>
 <button class="ctab" type="button" role="tab" id="ctab-stats" data-tab="stats" aria-controls="cp-stats" aria-selected="false" tabindex="-1"><img src="img/chart_up.png" alt=""><span class="ct-t"><b>Stats</b><small>Value over time</small></span></button>
 <button class="ctab" type="button" role="tab" id="ctab-ranks" data-tab="ranks" aria-controls="cp-ranks" aria-selected="false" tabindex="-1"><img src="img/medal_gold.png" alt=""><span class="ct-t"><b>Ranks</b><small>Earn XP</small></span><i class="col-claim" id="ctab-xp" hidden>+XP</i></button>
+<button class="ctab" type="button" role="tab" id="ctab-lb" data-tab="leaderboard" aria-controls="cp-lb" aria-selected="false" tabindex="-1"><img src="img/trophy.png" alt=""><span class="ct-t"><b>Leaderboard</b><small>Top collections</small></span></button>
 </nav>
 <section class="panel col-body col-pane" id="cp-inv" role="tabpanel" aria-labelledby="ctab-inv">
+<div class="col-mod" id="cmod" role="status" hidden></div>
 <div class="col-tools">
 <div class="picker col-add" id="cadd" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Zm5.4-2.1L21 21"/></svg><input class="search" id="cq" type="search" placeholder="Add a unit you own…" aria-label="Add a unit you own" autocomplete="off"><div class="sugs" id="csug" hidden></div></div>
 <button class="brick purple sm col-imp" type="button" id="cimp" data-v="{JSVER['inv']}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M4 5h16v14H4z"/><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="m4 16 5-5 4 4 2.5-2.5L20 17"/></svg>Import<span class="col-imp-l"> from game</span></button>
@@ -1311,11 +1313,12 @@ collection_body = f"""<main class="wrap colp" id="main">
 <select class="col-sort" id="csort" aria-label="Sort" hidden><option value="worth">Highest value</option><option value="change">Biggest 30-day gain</option><option value="drop">Biggest 30-day drop</option><option value="qty">Most owned</option><option value="rarity">Rarity</option><option value="name">Name A–Z</option></select>
 <div class="col-acts" id="cacts" hidden><button class="brick dark sm" type="button" id="ccopy"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M9 9h10v12H9zM5 15V3h10"/></svg>Copy list</button><button class="brick dark sm" type="button" id="cshare" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share</button></div>
 </div>
+<p class="col-rule" id="crule" hidden><img src="img/shield.png" alt=""><span><b>Only add units you really own.</b> Fake items aren't allowed. A moderator can take your collection off the leaderboard, clear it and stop its rank XP.</span></p>
 <p class="col-tip" id="ctip" hidden>Tick units to put them in a trade ad.</p>
 <div class="col-list" id="clist"></div>
 <div class="col-empty" id="cempty" hidden><img src="img/crate.png" alt=""><strong id="cempty-own">Add the units you own</strong><strong id="cempty-other" hidden>Nothing here yet</strong><span>Search above to add one, or import them from the game. Values update on their own.</span><button class="brick purple sm col-imp2" type="button" id="cimp2" hidden>Import from screenshots or a video</button></div>
 <p class="hint col-nomatch" id="cnomatch" hidden>No unit matches that.</p>
-<label class="ktog-line col-pub" id="cpub-row" hidden><span class="ktog"><input type="checkbox" id="cpub"><i></i></span><span><strong>Show on my profile</strong><span>Off: only you can see it.</span></span></label>
+<label class="ktog-line col-pub" id="cpub-row" hidden><span class="ktog"><input type="checkbox" id="cpub"><i></i></span><span><strong>Show on my profile and the leaderboard</strong><span>Off: only you can see it.</span></span></label>
 </section>
 <div class="col-pane col-stats-p" id="cp-stats" role="tabpanel" aria-labelledby="ctab-stats" hidden>
 <section class="panel col-graph">
@@ -1331,6 +1334,17 @@ collection_body = f"""<main class="wrap colp" id="main">
 <div class="col-pane col-ranks-p" id="cp-ranks" role="tabpanel" aria-labelledby="ctab-ranks" hidden>
 <div class="col-tracks" id="cr-tracks"></div>
 <p class="note" id="cr-note"></p>
+</div>
+<div class="col-pane col-lb-p" id="cp-lb" role="tabpanel" aria-labelledby="ctab-lb" hidden>
+<section class="panel lb-mod" id="lb-mod" hidden><h2>Reports to check</h2><ul class="lb-reps" id="lb-reps"></ul></section>
+<section class="panel col-sec col-lb">
+<div class="lb-top"><h2>Top collections</h2>
+<div class="cg-range lb-kind" role="group" aria-label="Rank by"><button type="button" data-k="value" class="on">Total value</button><button type="button" data-k="kinds">Different units</button></div></div>
+<div class="lb-me" id="lb-me" hidden></div>
+<ol class="lb-list" id="lb-list"></ol>
+<p class="hint lb-empty" id="lb-empty" hidden>No public collections yet.</p>
+</section>
+<p class="col-rule lb-rule"><img src="img/shield.png" alt=""><span><b>Fake items aren't allowed.</b> Only public collections are listed. If one lists units its owner doesn't have, report it and a moderator will check it.</span></p>
 </div>
 </div>
 <div class="col-bar" id="cbar" hidden><span id="cbar-n"></span><a class="brick purple sm" id="cbar-go" href="trades.html">Post a trade ad</a><a class="brick dark sm" id="cbar-calc" href="calculator.html">Check value</a><button class="col-barx" type="button" id="cbar-x" aria-label="Clear selection">&times;</button></div>

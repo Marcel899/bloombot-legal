@@ -1,5 +1,6 @@
-/* Collection: the units you own (Inventory), what they're worth over time (Stats) and
-   value / collector ranks that pay XP once each (Ranks, claim_xp_task colv1-7 / colc1-7).
+/* Collection: the units you own (Inventory), what they're worth over time (Stats),
+   value / collector ranks that pay XP once each (Ranks, claim_xp_task colv1-7 / colc1-7)
+   and the public collections leaderboard with fake-item reports (collection-leaderboard.sql).
    collection.html is yours; collection.html?id=<discord id> is someone else's, read-only,
    and only if they made it public. Saved through the col_* functions (sql/collections.sql). */
 (() => {
@@ -44,7 +45,10 @@
   let claims = null;            // task -> status, for your own ranks (null: not loaded / not yours)
   let lastTier = null;          // { v, c } after the first draw, to cheer a rank up
   let tab = "inventory";
-  const dirty = { stats: true, ranks: true };
+  const dirty = { stats: true, ranks: true, lb: true };
+  let modHidden = false;        // a moderator took your collection off the leaderboard: no rank XP
+  let isOwner = false, lbKind = "value";
+  const lbCache = {};
   let range = 90;
 
   /* Value 30 days ago from the price history: the last point on or before then. */
@@ -120,7 +124,7 @@
   }
 
   /* ── tabs ── */
-  const PANES = { inventory: "cp-inv", stats: "cp-stats", ranks: "cp-ranks" };
+  const PANES = { inventory: "cp-inv", stats: "cp-stats", ranks: "cp-ranks", leaderboard: "cp-lb" };
   function show(name, focus) {
     if (!PANES[name]) name = "inventory";
     tab = name;
@@ -139,6 +143,7 @@
     if (location.hash !== h) history.replaceState(null, "", location.pathname + location.search + h);
     if (name === "stats" && dirty.stats) stats();
     if (name === "ranks" && dirty.ranks) ranks();
+    if (name === "leaderboard" && dirty.lb) leaderboard();
     bar();
   }
   function tabs() {
@@ -302,7 +307,7 @@
 
   /* ── ranks ── */
   function claimable() {
-    if (!mine || !claims) return [];
+    if (!mine || !claims || modHidden) return [];
     const T = totals(), out = [];
     for (const [k, tr] of Object.entries(TRACKS)) {
       const top = tierOf(k, k === "v" ? T.now : T.kinds);
@@ -335,7 +340,7 @@
     btn.disabled = false;
     btn.classList.remove("busy");
     if (error) {
-      BB.toast(/function|schema|exist|unknown/i.test(String(error.message || error)) ? "Rank XP isn't switched on yet. Try again later." : "Couldn't claim. Try again.", "bad", { title: "Not claimed" });
+      BB.toast(/function|schema|exist|unknown|check constraint|violates/i.test(String(error.message || error)) ? "Rank XP isn't switched on yet. Try again later." : "Couldn't claim. Try again.", "bad", { title: "Not claimed" });
       return;
     }
     if (data === "ok" || data === "done") {
@@ -426,7 +431,7 @@
         const act = el("span", "cr-act");
         if (!mine) act.append(el("span", "cr-xp", reached ? "Reached" : "+" + t[2] + " XP"));
         else if (got) act.append(el("span", "cr-done", "Claimed"));
-        else if (reached && claims) {
+        else if (reached && claims && !modHidden) {
           const b = el("button", "brick green sm cr-claim", "Claim +" + t[2] + " XP");
           b.type = "button";
           b.onclick = () => claim(task, t[2], b);
@@ -440,8 +445,206 @@
     }));
     const left = Object.values(TRACKS).reduce((s, tr) => s + tr.tiers.reduce((a, t) => a + t[2], 0), 0);
     $("cr-note").textContent = mine
-      ? "Each rank pays XP once (up to " + left.toLocaleString() + " XP in all), and needs a verified Roblox account. Values come from the live value list."
+      ? (modHidden ? "Rank XP is paused because a moderator took your collection off the leaderboard. " : "") + "Each rank pays XP once (up to " + left.toLocaleString() + " XP in all), and needs a verified Roblox account. Only count units you really own: fake items get collections moderated."
       : "Ranks use the live value list.";
+  }
+
+  /* ── leaderboard: public collections only, ranked by value or different units ── */
+  function dialog({ title, text, input, buttons }) {
+    return new Promise(done => {
+      const back = el("div", "wm-back");
+      const box = el("form", "wm panel cf lb-dlg");
+      box.setAttribute("role", "dialog");
+      box.setAttribute("aria-modal", "true");
+      box.setAttribute("aria-labelledby", "lbd-h");
+      const h = el("h2", null, title); h.id = "lbd-h";
+      box.append(h, el("p", "hint", text));
+      let area = null;
+      if (input) {
+        const l = el("label", "lb-in");
+        l.append(el("span", null, input.label));
+        area = el("textarea", "search");
+        area.rows = 3; area.maxLength = input.max || 300; area.placeholder = input.placeholder || ""; area.value = input.value || "";
+        l.append(area);
+        box.append(l);
+      }
+      const acts = el("div", "post-actions");
+      const close = v => { back.remove(); document.removeEventListener("keydown", esc); done(v); };
+      const esc = e => { if (e.key === "Escape") close(null); };
+      const no = el("button", "brick dark sm", "Cancel"); no.type = "button"; no.onclick = () => close(null);
+      acts.append(no);
+      for (const b of buttons) {
+        const x = el("button", "brick sm " + (b.cls || "green"), b.label);
+        x.type = "button";
+        x.onclick = () => close({ value: b.value, text: area ? area.value.trim() : "" });
+        acts.append(x);
+      }
+      box.append(acts);
+      box.onsubmit = e => e.preventDefault();
+      back.append(box);
+      document.body.append(back);
+      document.addEventListener("keydown", esc);
+      back.onclick = e => { if (e.target === back) close(null); };
+      setTimeout(() => (area || no).focus(), 50);
+    });
+  }
+  async function report(id, name) {
+    const r = await dialog({
+      title: "Report " + name + "'s collection",
+      text: "Use this when a collection lists units its owner doesn't have. A moderator checks every report. False reports break the rules too.",
+      input: { label: "What looks fake? (optional)", placeholder: "For example: 5 Rainbow Golems on a new account" },
+      buttons: [{ label: "Send report", cls: "red", value: "send" }],
+    });
+    if (!r) return;
+    let msg;
+    try { msg = await rpc("col_report", { p_user: id, p_note: r.text || null }); } catch (e) { msg = null; }
+    if (msg === "ok") BB.toast("Thanks. A moderator will check it.", "ok", { title: "Report sent" });
+    else BB.toast(msg || "Couldn't send it. Try again.", "bad", { title: "Not sent" });
+  }
+  async function moderate(id, name, hidden) {
+    const buttons = hidden
+      ? [{ label: "Put back on the board", cls: "green", value: "unhide" }, { label: "Clear collection", cls: "red", value: "clear" }]
+      : [{ label: "Take off the board", cls: "purple", value: "hide" }, { label: "Clear collection", cls: "red", value: "clear" }];
+    const r = await dialog({
+      title: "Moderate " + name + "'s collection",
+      text: hidden ? "It's off the leaderboard and gets no rank XP." : "Taking it off the board also stops its rank XP. Clearing deletes every unit in it too. They see the reason on their collection page.",
+      input: hidden ? null : { label: "Reason they see", value: "Units they don't own", max: 200 },
+      buttons,
+    });
+    if (!r) return;
+    if (r.value === "clear" && !(await BB.confirm({ title: "Clear " + name + "'s collection?", text: "Every unit in it is deleted. This can't be undone.", ok: "Clear it" }))) return;
+    await modAct(id, r.value, r.text);
+  }
+  async function modAct(id, action, why) {
+    let msg;
+    try { msg = await rpc("col_admin_moderate", { p_user: id, p_action: action, p_reason: why || null }); } catch (e) { msg = null; }
+    if (msg !== "ok") { BB.toast(msg || "Couldn't do that. Try again.", "bad"); return; }
+    BB.toast({ hide: "Taken off the leaderboard.", unhide: "Back on the leaderboard.", clear: "Collection cleared and taken off the leaderboard.", dismiss: "Reports dismissed." }[action], "ok", { title: "Done" });
+    for (const k of Object.keys(lbCache)) delete lbCache[k];
+    leaderboard();
+  }
+  function lbRow(r, byk) {
+    const li = el("li", "lb-row" + (r.place <= 3 ? " lb-p" + r.place : "") + (r.id === me ? " lb-you" : ""));
+    const pl = el("span", "lb-pl");
+    if (r.place <= 3) { const m = el("img"); m.src = "img/medal_" + ["gold", "silver", "bronze"][r.place - 1] + ".png"; m.alt = "#" + r.place; pl.append(m); }
+    else pl.textContent = r.place;
+    const av = el("img", "lb-av");
+    av.alt = ""; av.loading = "lazy";
+    av.src = BB.safeUrl(r.avatar) || "img/flower.png";
+    av.onerror = () => { if (av.src.indexOf("img/flower.png") < 0) av.src = "img/flower.png"; };
+    const name = BB.plain(r.name || "") || "Trader";
+    const who = el("span", "lb-who");
+    const a = el("a", "lb-n", name);
+    a.href = "collection.html?id=" + encodeURIComponent(r.id);
+    const k = byk ? "c" : "v", t = tierOf(k, byk ? r.kinds : r.worth);
+    const rk = el("small", "lb-rk");
+    const ri = el("img"); ri.src = rankImg(k, t); ri.alt = ""; ri.loading = "lazy";
+    rk.append(ri, TRACKS[k].tiers[t][0] + (r.id === me ? " · you" : ""));
+    who.append(a, rk);
+    const v = el("span", "lb-v");
+    v.append(el("b", null, byk ? r.kinds.toLocaleString() + (r.kinds === 1 ? " unit" : " units") : BB.fmt(r.worth)),
+      el("small", null, byk ? BB.fmt(r.worth) + " value" : r.kinds.toLocaleString() + (r.kinds === 1 ? " unit" : " units")));
+    li.append(pl, av, who, v);
+    if (isOwner && r.id !== me) {
+      const b = el("button", "lb-act lb-modb");
+      b.type = "button"; b.title = "Moderate"; b.setAttribute("aria-label", "Moderate " + name + "'s collection");
+      const i = el("img"); i.src = "img/shield.png"; i.alt = ""; b.append(i);
+      b.onclick = () => moderate(r.id, name, false);
+      li.append(b);
+    } else if (r.id !== me) {
+      const b = el("button", "lb-act");
+      b.type = "button"; b.title = "Report fake items"; b.setAttribute("aria-label", "Report " + name + "'s collection");
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 21V4m0 0h11l-2 4 2 4H5"/></svg>';
+      b.onclick = () => report(r.id, name);
+      li.append(b);
+    }
+    return li;
+  }
+  function lbMe(res, byk) {
+    const box = $("lb-me"), m = res.me;
+    box.hidden = !m;
+    if (!m) return;
+    const what = byk ? "different units" : "total value";
+    const txt = el("span");
+    let act = null;
+    if (m.hidden) txt.append(el("b", null, "Your collection is off the leaderboard."), " A moderator took it off. See Inventory for why.");
+    else if (!m.kinds) txt.append(el("b", null, "No place yet."), " Add the units you own to join.");
+    else if (!m.public) {
+      txt.append(el("b", null, "You'd be #" + m.place + " by " + what + "."), " Your collection is private, so it isn't listed.");
+      if (mine) {
+        act = el("button", "brick green sm", "Show me on it");
+        act.type = "button";
+        act.onclick = () => {
+          act.disabled = true;
+          $("cpub").checked = true;
+          $("cpub").dispatchEvent(new Event("change"));   // saves it, then reloads the board
+        };
+      }
+    } else txt.append(el("b", null, "You're #" + m.place + " of " + res.total.toLocaleString()), " by " + what + ".");
+    box.className = "lb-me" + (m.public && !m.hidden && m.kinds ? " on" : "");
+    box.replaceChildren(txt);
+    if (act) box.append(act);
+  }
+  async function leaderboard(force) {
+    dirty.lb = false;
+    const list = $("lb-list"), empty = $("lb-empty"), byk = lbKind === "kinds";
+    for (const b of document.querySelectorAll(".lb-kind button")) b.classList.toggle("on", b.dataset.k === lbKind);
+    if (!lbCache[lbKind] || force) {
+      if (!list.children.length || force) list.replaceChildren(...[0, 1, 2, 3, 4].map(() => el("li", "lb-row lb-skel")));
+      try { lbCache[lbKind] = await rpc("col_leaderboard", { p_kind: lbKind, p_limit: 50 }); }
+      catch (e) {
+        list.replaceChildren();
+        empty.hidden = false;
+        empty.textContent = /function|schema|exist/i.test(String((e && e.message) || e)) ? "The leaderboard opens soon. Check back later." : "Couldn't load the leaderboard. Try again.";
+        return;
+      }
+    }
+    const res = lbCache[lbKind];
+    if (byk !== (lbKind === "kinds")) return;
+    empty.hidden = res.rows.length > 0;
+    empty.textContent = "No public collections yet. Turn on \"Show on my profile and the leaderboard\" in Inventory to be the first.";
+    list.replaceChildren(...res.rows.map(r => lbRow(r, byk)));
+    lbMe(res, byk);
+    if (isOwner) reports();
+  }
+  async function reports() {
+    let list = [];
+    try { list = await rpc("col_admin_reports"); } catch (e) { list = []; }
+    const box = $("lb-mod");
+    box.hidden = !list.length;
+    $("lb-reps").replaceChildren(...list.map(r => {
+      const li = el("li", "lb-rep");
+      const name = BB.plain(r.name || "") || "Trader";
+      const t = el("div", "lb-rt");
+      const a = el("a", null, name); a.href = "collection.html?id=" + encodeURIComponent(r.id);
+      t.append(a, el("small", null, r.n + (r.n === 1 ? " report" : " reports") + (r.hidden ? " · off the board" : "")));
+      for (const n of (r.notes || [])) t.append(el("q", null, BB.plain(n)));
+      const acts = el("div", "lb-ra");
+      const mk = (label, cls, fn) => { const b = el("button", "brick sm " + cls, label); b.type = "button"; b.onclick = fn; acts.append(b); };
+      mk("Moderate", "purple", () => moderate(r.id, name, r.hidden));
+      mk("Dismiss", "dark", () => modAct(r.id, "dismiss"));
+      li.append(t, acts);
+      return li;
+    }));
+  }
+  /* your own collection: did a moderator take it off the board? */
+  async function modStatus() {
+    let st = null;
+    try { st = await rpc("col_my_status"); } catch (e) { return; }
+    modHidden = !!(st && st.hidden);
+    const box = $("cmod");
+    box.hidden = !modHidden;
+    if (modHidden) {
+      const t = el("span");
+      t.append(el("b", null, "A moderator took your collection off the leaderboard."), " Reason: " + (BB.plain(st.reason || "") || "units you don't own") + ". Rank XP is paused. Think it's a mistake? ");
+      const a = el("a", null, "Ask in the support server"); a.href = "https://discord.gg/tGuXfcJxwf"; a.target = "_blank"; a.rel = "noopener";
+      t.append(a, ".");
+      const i = el("img"); i.src = "img/shield.png"; i.alt = "";
+      box.replaceChildren(i, t);
+      claimBadge();
+      dirty.ranks = true;
+      if (tab === "ranks") ranks();
+    }
   }
 
   /* value share by rarity: one bar, biggest first */
@@ -756,7 +959,7 @@
     $("cempty-other").hidden = mine;
     if (mine) {
       $("cpub").checked = pub;
-      const pubHint = () => { $("cpub-row").querySelector("span:last-child > span").textContent = $("cpub").checked ? "On: traders see it on your profile." : "Off: only you can see it."; };
+      const pubHint = () => { $("cpub-row").querySelector("span:last-child > span").textContent = $("cpub").checked ? "On: it shows on your profile and the leaderboard." : "Off: only you can see it."; };
       pubHint();
       $("cpub").addEventListener("change", pubHint);
       $("cpub").onchange = async () => {
@@ -764,7 +967,10 @@
         $("cpub").disabled = true;
         try {
           await rpc("col_set_public", { p_on: on });
-          BB.toast(on ? "Traders can see it on your profile." : "Only you can see it now.", "ok", { title: on ? "Collection is public" : "Collection is private" });
+          BB.toast(on ? "It shows on your profile and the leaderboard." : "Only you can see it now.", "ok", { title: on ? "Collection is public" : "Collection is private" });
+          for (const k of Object.keys(lbCache)) delete lbCache[k];
+          dirty.lb = true;
+          if (tab === "leaderboard") leaderboard();
         } catch (e) { $("cpub").checked = !on; pubHint(); BB.toast(errText(e), "bad"); }
         $("cpub").disabled = false;
       };
@@ -774,6 +980,8 @@
       $("cimp2").hidden = false;
       $("cimp2").onclick = () => openImport($("cimp2"));
       $("cbar-x").onclick = () => { picked.clear(); draw(); };
+      $("crule").hidden = false;
+      modStatus();
     } else {
       const { data: p } = await BB.sb.from("profiles").select("discord_name,discord_avatar").eq("discord_id", asked).maybeSingle();
       const name = BB.plain((p && p.discord_name) || "") || "Trader";
@@ -784,6 +992,8 @@
       back.hidden = false;
       back.href = "profile.html?id=" + encodeURIComponent(asked);
       back.dataset.name = name;
+      $("crep").hidden = false;
+      $("crep").onclick = () => report(asked, name);
     }
     let ft = 0;
     $("cfilter").oninput = () => { clearTimeout(ft); ft = setTimeout(draw, 120); };
@@ -806,6 +1016,8 @@
     showShare();
     if (mine) $("cpub").addEventListener("change", showShare);
     $("cshare").onclick = () => BB.share(shareUrl(), $("ch").textContent + " · Bloombot");
+    for (const b of document.querySelectorAll(".lb-kind button")) b.onclick = () => { lbKind = b.dataset.k; leaderboard(); };
+    BB.sb.rpc("is_site_owner").then(({ data }) => { isOwner = data === true; if (isOwner && tab === "leaderboard") leaderboard(); }, () => {});
     tabs();
     draw();
     loadClaims();
