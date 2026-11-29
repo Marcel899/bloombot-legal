@@ -336,10 +336,19 @@
     if (tab === "ranks") ranks(); else dirty.ranks = true;
     if (claims && [...claims.values()].some(c => c.status === "pending" || c.status === "processing")) watchClaims();
   }
+  /* sql/collection-claims.sql: col_my_claims reads your claims in the database itself, and
+     col_claim checks the claim was saved. Until it's run, the older direct calls are used. */
+  const missingFn = err => /function|schema cache|does not exist|PGRST202/i.test(String((err && (err.message || err.code)) || err));
   async function readClaims() {
-    const { data, error } = await BB.sb.from("xp_task_claims").select("task,status,reason").eq("discord_id", me).like("task", "col%");
+    let { data, error } = await BB.sb.rpc("col_my_claims");
+    if (error && missingFn(error)) ({ data, error } = await BB.sb.from("xp_task_claims").select("task,status,reason").eq("discord_id", me).like("task", "col%"));
     if (error) throw error;
-    return new Map((data || []).map(x => [x.task, { status: x.status, reason: x.reason }]));
+    return new Map((Array.isArray(data) ? data : []).map(x => [x.task, { status: x.status, reason: x.reason }]));
+  }
+  async function claimRpc(task) {
+    let res = await BB.sb.rpc("col_claim", { t: task });
+    if (res.error && missingFn(res.error)) res = await BB.sb.rpc("claim_xp_task", { t: task });
+    return res;
   }
   const xpOf = task => (TRACKS[task[3]] ? TRACKS[task[3]].tiers[Number(task[4])][2] : 0);
   /* after a claim: wait for Bloombot to add the XP (or say why it didn't), like the Levels page */
@@ -370,11 +379,12 @@
     btn.disabled = true;
     btn.classList.add("busy");
     let data, error;
-    try { ({ data, error } = await BB.sb.rpc("claim_xp_task", { t: task })); } catch (e) { error = e; }
+    try { ({ data, error } = await claimRpc(task)); } catch (e) { error = e; }
     btn.disabled = false;
     btn.classList.remove("busy");
     if (error) {
-      BB.toast(/function|schema|exist|unknown|check constraint|violates/i.test(String(error.message || error)) ? "Rank XP isn't switched on yet. Try again later." : "Couldn't claim. Try again.", "bad", { title: "Not claimed" });
+      const why = String((error && error.message) || error || "");
+      BB.toast(missingFn(error) ? "Rank XP isn't switched on yet. Try again later." : "Couldn't claim: " + (why || "try again."), "bad", { title: "Not claimed" });
       return;
     }
     if (data === "ok" || data === "done") {
@@ -403,8 +413,8 @@
     for (const task of list) {
       btn.textContent = "Claiming " + (got + 1) + " of " + list.length + "…";
       let data, error;
-      try { ({ data, error } = await BB.sb.rpc("claim_xp_task", { t: task })); } catch (e) { error = e; }
-      if (error || (data !== "ok" && data !== "done")) { stop = error ? "Couldn't claim. Try again." : String(data || "Not yet."); break; }
+      try { ({ data, error } = await claimRpc(task)); } catch (e) { error = e; }
+      if (error || (data !== "ok" && data !== "done")) { stop = error ? "Couldn't claim: " + String((error && error.message) || error || "try again.") : String(data || "Not yet."); break; }
       claims.set(task, { status: "pending" });
       if (data === "ok") { got++; xp += xpOf(task); }
     }
