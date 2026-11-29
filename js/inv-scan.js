@@ -14,16 +14,21 @@
    Everything runs in the browser: the picture never leaves the device. */
 (() => {
   const BBX = window.BB || (window.BB = {});
-  /* The game writes names and amounts in a Comic Neue style font (SIL Open Font License), self-hosted. */
+  /* The game writes unit names in Fredoka One and the amount badges are read against Comic Neue
+     (both SIL Open Font License, self-hosted). */
   const FONT = "'BB Comic', 'Comic Neue', 'Comic Sans MS', sans-serif";
+  const NAME_FONT = "'BB Fredoka One', 'Fredoka One', 'BB Comic', sans-serif";
+  const fontFor = text => (/^[0-9x]{1,2}$/.test(text) ? "700 {px}px " + FONT : "400 {px}px " + NAME_FONT);
   let fontReady = null;
   function loadFont(base) {
     if (!fontReady) {
       fontReady = (async () => {
         try {
           const f = new FontFace("BB Comic", "url(" + (base || "") + "fonts/comic-neue-latin-700.woff2)", { weight: "700" });
-          await f.load();
+          const g = new FontFace("BB Fredoka One", "url(" + (base || "") + "fonts/fredoka-one-latin-400.woff2)", { weight: "400" });
+          await Promise.all([f.load(), g.load()]);
           document.fonts.add(f);
+          document.fonts.add(g);
         } catch (e) { /* falls back to a system font */ }
       })();
     }
@@ -192,10 +197,25 @@
         for (let k = 0; k < size; k += 2) for (let b = 0; b < 3; b++) { add(x + k, y + b); add(x + k, y + size - 1 - b); add(x + b, y + k); add(x + size - 1 - b, y + k); }
         return n ? on / n : 0;
       };
+      /* share of a box that is the purple unit background */
+      const purple = (x, y) => {
+        let on = 0, n = 0;
+        const st = Math.max(2, Math.round(size / 24));
+        for (let yy = y + size * 0.15; yy < y + size * 0.85; yy += st) for (let xx = x + size * 0.15; xx < x + size * 0.85; xx += st) {
+          const o = ((yy | 0) * W + (xx | 0)) * 4, r = px[o], g = px[o + 1], b = px[o + 2];
+          n++;
+          if (b > 60 && b >= r && b > g * 1.5) on++;
+        }
+        return n ? on / n : 0;
+      };
       for (const X of span(cx, sx)) for (const Y of span(cy, sy)) {
         if (X < 0 || Y < 0 || X + size > W || Y + size > H) continue;
         if (tiles.some(t => Math.abs(t.x - X) < size * 0.3 && Math.abs(t.y - Y) < size * 0.3)) continue;
-        if (ring(X, Y) >= 0.4) tiles.push({ x: X, y: Y, w: size, h: size, full: true, filled: true });
+        /* a tile drawn with a dimmer frame (selected, hovered): a gap between two tiles of a row
+           that is filled with the purple tile background */
+        const row = tiles.filter(t => t.full && Math.abs(t.y - Y) < size * 0.3);
+        const between = row.some(t => t.x < X) && row.some(t => t.x > X);
+        if (ring(X, Y) >= 0.4 || (between && purple(X, Y) >= 0.25)) tiles.push({ x: X, y: Y, w: size, h: size, full: true, filled: true });
       }
     }
     for (const t of tiles) {
@@ -470,7 +490,7 @@
     if (R !== undefined && (!keep || !R || R.m)) return R;
     if (!CTX) { const c = document.createElement("canvas"); c.width = 1400; c.height = 90; CTX = c.getContext("2d", { willReadFrequently: true }); }
     const c = CTX, PX = 44;
-    c.font = "700 " + PX + "px " + FONT;
+    c.font = fontFor(text).replace("{px}", PX);
     const tw = Math.min(1390, Math.ceil(c.measureText(text).width) + 6);
     c.clearRect(0, 0, tw, 90);
     c.fillStyle = "#fff";
@@ -551,7 +571,7 @@
   const GH = 8;
   function readLabel(px, W, H, t) {
     const x0 = Math.round(t.x + t.w * 0.03), x1 = Math.round(t.x + t.w * 0.97);
-    const y0 = Math.round(t.y + t.h * 0.71), y1 = Math.min(H, Math.round(t.y + t.h * 0.985));
+    const y0 = Math.round(t.y + t.h * 0.64), y1 = Math.min(H, Math.round(t.y + t.h * 0.985));
     const w = x1 - x0, h = y1 - y0;
     if (w < 8 || h < 4) return null;
     /* letter strokes: thin runs of white with dark on both sides, across or down */
@@ -599,11 +619,38 @@
     if (rmax < 3) return null;
     const busy = y => y >= 0 && y < h && row[y] >= Math.max(2, rmax * 0.2);
     let c0 = Math.round(t.y + t.h * 0.85) - y0, best = -1;
-    for (let y = Math.max(0, c0 - Math.round(h * 0.3)); y < Math.min(h, c0 + Math.round(h * 0.3)); y++) if (best < 0 || row[y] - Math.abs(y - c0) * 0.3 > row[best] - Math.abs(best - c0) * 0.3) best = y;
+    /* where the label's middle may be: the bottom quarter of the tile (the window starts higher
+       only so a first line above it can be joined) */
+    const hc = Math.round(t.h * 0.275);
+    for (let y = Math.max(0, c0 - Math.round(hc * 0.3)); y < Math.min(h, c0 + Math.round(hc * 0.3)); y++) if (best < 0 || row[y] - Math.abs(y - c0) * 0.3 > row[best] - Math.abs(best - c0) * 0.3) best = y;
     if (best < 0 || !busy(best)) return null;
     let top = best, bot = best;
     while (busy(top - 1) || (busy(top - 2) && top - 2 >= 0)) top -= busy(top - 1) ? 1 : 2;
     while (busy(bot + 1) || (busy(bot + 2) && bot + 2 < h)) bot += busy(bot + 1) ? 1 : 2;
+    /* a long name wraps onto two lines, sometimes so close together that they read as two
+       blocks: take a block of about the same height just above as the first line */
+    {
+      const E1 = bot - top + 1, lineRows = y => y >= 0 && y < h && row[y] >= Math.max(2, rmax * 0.15);
+      let y = top - 1, gap = 0;
+      while (y >= 0 && !lineRows(y) && gap <= Math.max(2, E1 * 0.6)) { y--; gap++; }
+      if (y >= 0 && lineRows(y) && gap >= 1) {
+        let a = y;
+        while (a - 1 >= 0 && (lineRows(a - 1) || lineRows(a - 2))) a--;
+        const E2 = y - a + 1;
+        if (E2 >= E1 * 0.6 && E2 <= E1 * 1.6) top = a;
+      }
+      /* and the second line just below */
+      if (top === bot - E1 + 1) {
+        let z = bot + 1, gz = 0;
+        while (z < h && !lineRows(z) && gz <= Math.max(2, E1 * 0.6)) { z++; gz++; }
+        if (z < h && lineRows(z) && gz >= 1) {
+          let b2 = z;
+          while (b2 + 1 < h && (lineRows(b2 + 1) || lineRows(b2 + 2))) b2++;
+          const E2 = b2 - z + 1;
+          if (E2 >= E1 * 0.6 && E2 <= E1 * 1.6) bot = b2;
+        }
+      }
+    }
     const E = bot - top + 1;
     if (E < 3) return null;
     /* one line or two: two lines leave a thin, nearly empty row in the middle */
@@ -642,7 +689,10 @@
       const GW = Math.max(6, Math.min(96, Math.round(GH * box.w / box.h)));
       lines.push({ box: { x: box.x + x0, y: box.y + y0, w: box.w, h: box.h }, asp: box.w / box.h, GW, g: mapGrid(S, w, box, GW, GH) });
     }
-    return lines.length ? { lines } : null;
+    if (!lines.length) return null;
+    /* the whole block of text, for names written on two lines too close together to split */
+    const bx0 = Math.min(...lines.map(l => l.box.x)), bx1 = Math.max(...lines.map(l => l.box.x + l.box.w));
+    return { lines, block: { x: bx0, y: top + y0, w: bx1 - bx0, h: bot - top + 1 } };
   }
   function lineScore(line, text) {
     const R = rendered(text);
@@ -678,7 +728,7 @@
     if (TMPL.size > 4000) TMPL.clear();
     if (!FCTX) { const c = document.createElement("canvas"); c.width = 600; c.height = 120; FCTX = c.getContext("2d", { willReadFrequently: true }); }
     const c = FCTX, ow = Math.max(1.5, size * 0.18);
-    c.font = "700 " + size + "px " + FONT;
+    c.font = fontFor(text).replace("{px}", size);
     const tw = Math.min(598, Math.ceil(c.measureText(text).width + ow * 2 + 4)), th = Math.min(118, Math.ceil(size * 1.6 + ow * 2));
     c.clearRect(0, 0, tw, th);
     c.lineJoin = "round"; c.textBaseline = "alphabetic";
@@ -718,6 +768,89 @@
       }
     }
     return m;
+  }
+  /* the name written on two centred lines, as the game wraps a long name */
+  function template2(a, b, size) {
+    const key = a + "\n" + b + "|" + size;
+    let T = TMPL.get(key);
+    if (T !== undefined) return T;
+    if (!FCTX) { const c = document.createElement("canvas"); c.width = 600; c.height = 120; FCTX = c.getContext("2d", { willReadFrequently: true }); }
+    const c = FCTX, ow = Math.max(1.5, size * 0.18), font = fontFor(a).replace("{px}", size);
+    c.font = font;
+    const tw = Math.min(598, Math.ceil(Math.max(c.measureText(a).width, c.measureText(b).width) + ow * 2 + 6));
+    const gap = size * 0.92, th = Math.min(118, Math.ceil(size * 1.3 + gap + ow * 2 + 4));
+    c.clearRect(0, 0, tw, th);
+    c.lineJoin = "round"; c.textBaseline = "alphabetic"; c.textAlign = "center";
+    const y1 = Math.round(size * 0.95 + ow + 1), y2 = Math.round(y1 + gap);
+    c.lineWidth = ow * 2; c.strokeStyle = "#f00"; c.strokeText(a, tw / 2, y1); c.strokeText(b, tw / 2, y2);
+    c.fillStyle = "#0f0"; c.fillText(a, tw / 2, y1); c.fillText(b, tw / 2, y2);
+    c.textAlign = "start";
+    const d = c.getImageData(0, 0, tw, th).data, v = new Int8Array(tw * th);
+    let x0 = tw, x1 = -1, ya = th, yb = -1;
+    for (let i = 0; i < tw * th; i++) {
+      const g = d[i * 4 + 1], r = d[i * 4], al = d[i * 4 + 3];
+      if (al < 90) continue;
+      v[i] = g > r ? 1 : -1;
+      if (g > r) { const x = i % tw, y = (i / tw) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < ya) ya = y; if (y > yb) yb = y; }
+    }
+    T = x1 < 0 ? null : { v, w: tw, h: th, ink: { x: x0, w: x1 - x0 + 1 }, main: { y: ya, h: yb - ya + 1 } };
+    TMPL.set(key, T);
+    return T;
+  }
+  /* best correlation of a template over the screenshot, its ink box laid on ``box`` */
+  function slide(ctx, T, box, reach) {
+    const { px, W, H } = ctx;
+    const pad = Math.ceil(Math.max(T.main.y, T.h - T.main.y - T.main.h, 4)) + reach + 2;
+    const bx = box.x - T.ink.x - pad, by = box.y - T.main.y - pad, bw = T.w + 2 * pad, bh = T.h + 2 * pad;
+    const key = bx + "," + by + "," + bw + "," + bh;
+    if (!ctx.signs) ctx.signs = new Map();
+    let M = ctx.signs.get(key);
+    if (!M) { M = signMap(px, W, H, bx, by, bw, bh); if (ctx.signs.size > 64) ctx.signs.clear(); ctx.signs.set(key, M); }
+    const ox = pad + Math.round((box.w - T.ink.w) / 2), oy = pad + Math.round((box.h - T.main.h) / 2);
+    let best = -1;
+    for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
+      let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, n = 0;
+      for (let y = 0; y < T.h; y++) {
+        const my = y + oy + dy;
+        if (my < 0 || my >= bh) continue;
+        const ro = y * T.w, mo = my * bw;
+        for (let x = 0; x < T.w; x++) {
+          const t = T.v[ro + x];
+          if (!t) continue;
+          const mx = x + ox + dx;
+          if (mx < 0 || mx >= bw) continue;
+          const m = M[mo + mx];
+          sx += t; sy += m; sxx += t * t; syy += m * m; sxy += t * m; n++;
+        }
+      }
+      if (n < 20) continue;
+      const cov = sxy - sx * sy / n, vx = sxx - sx * sx / n, vy = syy - sy * sy / n;
+      const r = vx > 0 && vy > 0 ? cov / Math.sqrt(vx * vy) : 0;
+      if (r > best) best = r;
+    }
+    return best;
+  }
+  /* a name of two or more words written on two lines, over the whole text block */
+  function fineBlock(ctx, text, quick) {
+    const B = ctx.lab && ctx.lab.block, words = text.split(" ");
+    if (!B || words.length < 2 || B.h < 6) return -2;
+    let best = -2;
+    for (let i = 1; i < words.length; i++) {
+      const a = words.slice(0, i).join(" "), b = words.slice(i).join(" ");
+      const T44 = template2(a, b, 44);
+      if (!T44) continue;
+      const size0 = 44 * B.h / T44.main.h;
+      if (!(size0 > 4 && size0 < 80)) continue;
+      for (const k of quick ? [1] : [0.94, 1, 1.06]) {
+        const T = template2(a, b, Math.round(size0 * k * 2) / 2);
+        if (!T) continue;
+        /* as wide as the block too, or it isn't this split */
+        const wrong = Math.abs(Math.log(T.ink.w / B.w));
+        const v = slide(ctx, T, B, quick ? 1 : 2) - 1.2 * wrong;
+        if (v > best) best = v;
+      }
+    }
+    return best;
   }
   function fineLine(ctx, line, text, quick) {
     const R = rendered(text);
@@ -765,7 +898,7 @@
   function fineText(ctx, text, quick) {
     const ls = ctx.lab && ctx.lab.lines;
     if (!ls) return null;
-    if (ls.length === 1) return fineLine(ctx, ls[0], text, quick);
+    if (ls.length === 1) return Math.max(fineLine(ctx, ls[0], text, quick), fineBlock(ctx, text, quick));
     const words = text.split(" ");
     if (words.length < 2) return fineLine(ctx, ls[1], text, quick) - 0.5;
     let best = -2;
@@ -987,6 +1120,7 @@
     const found = await findTiles(px, W, H);
     if (opts.onTiles) opts.onTiles(found.tiles.map(t => ({ x: t.x, y: t.y, w: t.w, h: t.h, full: t.full })), found.size);
     const out = [], ctxs = [];
+    const topFull = Math.min(Infinity, ...found.tiles.filter(t => t.full).map(t => t.y));
     let i = 0;
     for (const t of found.tiles) {
       if (opts.onProgress) opts.onProgress(i, found.tiles.length);
@@ -996,6 +1130,9 @@
       const r = { x: t.x, y: t.y, w: t.w, h: t.h, full: t.full, vis: t.vis || 1, cutTop: !!t.cutTop };
       out.push(r);
       if (!t.full && t.vis < 0.55) { r.skip = "cut"; continue; }
+      /* cut off at the bottom: its name label is hidden, and the picture alone is too often a
+         look-alike. The next screenshot (scrolled a little) shows it whole. */
+      if (!t.full && !t.cutTop && t.vis < 0.9 && t.y > topFull) { r.skip = "cut"; continue; }
       const P = iconPrep(px, W, H, t);
       const lab = t.full || t.cutTop ? readLabel(px, W, H, t) : null;
       const ctx = { r, P, lab, icon: iconCoarse(P), px, W, H };
@@ -1019,6 +1156,18 @@
     let inOrder = 0, pairs = 0;
     for (let k = 1; k < sure.length; k++) { pairs++; if (before(sure[k - 1].r.name, sure[k].r.name)) inOrder++; }
     const sorted = pairs >= 3 && inOrder >= pairs * 0.85;
+    /* the sure tiles that agree with each other on A-Z order (the longest run in order): one read
+       as the wrong look-alike (Bronze for Silver) mustn't decide its neighbours */
+    const anchor = new Set();
+    if (sorted) {
+      const len = sure.map(() => 1), prev = sure.map(() => -1);
+      for (let i = 0; i < sure.length; i++) for (let j = 0; j < i; j++) {
+        if (before(sure[j].r.name, sure[i].r.name) && len[j] + 1 > len[i]) { len[i] = len[j] + 1; prev[i] = j; }
+      }
+      let end = 0;
+      for (let i = 1; i < sure.length; i++) if (len[i] > len[end]) end = i;
+      for (let i = end; i >= 0; i = prev[i]) anchor.add(sure[i]);
+    }
     if (sorted) {
       const allNames = [...new Set(REFS.items.filter(it => it.k === "u").map(it => it.n))];
       for (let k = 0; k < units.length; k++) {
@@ -1026,10 +1175,10 @@
         const b = breathe();
         if (b) await b;
         let lo = null, hi = null;
-        for (let j = k - 1; j >= 0; j--) if (units[j].r.conf >= 0.6) { lo = units[j].r.name; break; }
-        for (let j = k + 1; j < units.length; j++) if (units[j].r.conf >= 0.6) { hi = units[j].r.name; break; }
+        for (let j = k - 1; j >= 0; j--) if (anchor.has(units[j])) { lo = units[j].r.name; break; }
+        for (let j = k + 1; j < units.length; j++) if (anchor.has(units[j])) { hi = units[j].r.name; break; }
         const fits = n => (lo == null || before(lo, n)) && (hi == null || before(n, hi));
-        if (c.r.conf >= 0.6 && fits(c.r.name)) continue;
+        if (anchor.has(c) && fits(c.r.name)) continue;
         const names = allNames.filter(fits);
         if (!names.length) continue;
         await ensure(c, names);
