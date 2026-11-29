@@ -389,7 +389,7 @@
     polling = setInterval(async () => {
       tries++;
       const { data } = await BB.sb.from("xp_task_claims").select("task,status,xp,reason").eq("discord_id", me);
-      const next = Object.fromEntries((data || []).map(r => [r.task, r]));
+      const next = await withColClaims(data);
       const failed = Object.keys(next).filter(k => next[k].status === "failed" && (!claims[k] || claims[k].status !== "failed"));
       const given = Object.keys(next).some(k => next[k].status === "given" && claims[k] && claims[k].status !== "given");
       const before = shownXp();
@@ -409,6 +409,17 @@
     }, 2500);
   }
 
+  /* collection rank claims, read in the database itself (sql/collection-claims.sql), so they
+     show here even when the table read leaves them out */
+  async function withColClaims(rows) {
+    const out = Object.fromEntries((rows || []).map(r => [r.task, r]));
+    try {
+      const { data, error } = await BB.sb.rpc("col_my_claims");
+      if (!error && Array.isArray(data)) for (const r of data) if (r && r.task && !out[r.task]) out[r.task] = r;
+    } catch (e) { /* not set up yet */ }
+    return out;
+  }
+
   async function load() {
     const [p, c] = await Promise.all([
       BB.sb.from("profiles").select("*").eq("discord_id", me).maybeSingle(),
@@ -416,7 +427,7 @@
       loadReady(),
     ]);
     prof = p.data;
-    claims = Object.fromEntries(((c && c.data) || []).map(r => [r.task, r]));
+    claims = await withColClaims(c && c.data);
     $("lvloading").hidden = true;
     $("lvcard").hidden = false;
     card(shownXp(), { noXp: !!prof && prof.xp == null });
