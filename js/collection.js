@@ -72,6 +72,16 @@
   }
   /* the 30-day move the value list shows (change_30d skips stale catch-ups) */
   const move = it => (it && it.change_30d != null ? it.change_30d : null);
+  /* one unit's 30-day move and what it did to your value, both from that same number, so the
+     percent and the gain never disagree */
+  function moveOf(r) {
+    const it = byName.get(r.name), mv = move(it);
+    if (!it || mv == null || !(it.est > 0) || mv <= -100) return null;
+    const then = it.est / (1 + mv / 100);
+    return { r, it, mv, gain: Math.round((it.est - then) * r.qty) };
+  }
+  /* demand out of 10 ("8", "8/10", "7.5") */
+  const demandOf = it => { const m = String((it && it.demand) || "").match(/\d+(?:\.\d+)?/); const n = m ? Number(m[0]) : NaN; return n >= 0 && n <= 10 ? n : null; };
 
   /* "Saving…" / "Saved" next to the title */
   let saveT = 0;
@@ -297,15 +307,74 @@
       b.append(BB.itemImg(byName.get(best.name) || { name: best.name }, "col-cimg"), el("span", null, best.name));
       cards.push(card("Most valuable", b, BB.fmt(worth(best)) + (best.qty > 1 ? " for " + best.qty : "") + " · " + Math.round(worth(best) / (T.now || 1) * 100) + "% of the total"));
     } else if (most) cards.push(card("Most owned", most.name, "×" + most.qty));
+    /* the month's biggest gain and drop, by percent */
+    const mvs = valued.map(moveOf).filter(Boolean);
+    const unitBig = (m, cls) => {
+      const b = el("strong", "col-cbest");
+      b.append(BB.itemImg(m.it || { name: m.r.name }, "col-cimg"), el("span", null, m.r.name));
+      return b;
+    };
+    /* the percent goes on the line below, so the name gets the whole width */
+    const moved = (label, m, text, cls) => {
+      const c = card(label, unitBig(m), null, cls);
+      const sm = el("small", "col-cmv");
+      sm.append(el("em", chgCls(m.mv) + " sm", pct(Math.round(m.mv * 10) / 10)), " " + text);
+      c.append(sm);
+      return c;
+    };
+    const up = mvs.filter(m => m.mv > 0).sort((a, b) => b.mv - a.mv)[0], down = mvs.filter(m => m.mv < 0).sort((a, b) => a.mv - b.mv)[0];
+    cards.push(up ? moved("Best this month", up, "+" + BB.fmt(up.gain) + " for your " + (up.r.qty > 1 ? up.r.qty + " units" : "unit"), "col-c-up") : card("Best this month", "–", "Nothing rose in the last 30 days"));
+    cards.push(down ? moved("Worst this month", down, "−" + BB.fmt(Math.abs(down.gain)) + " for your " + (down.r.qty > 1 ? down.r.qty + " units" : "unit"), "col-c-down") : card("Worst this month", "–", "Nothing dropped in the last 30 days"));
+    /* how easy it is to trade: value in units traders want most */
+    let rated = 0, hot = 0;
+    for (const r of valued) { const d = demandOf(byName.get(r.name)); if (d == null) continue; rated += worth(r); if (d >= 7) hot += worth(r); }
+    if (rated > 0) {
+      const share = Math.round(hot / rated * 100);
+      const big = el("strong");
+      big.append(share + "%");
+      const bar = el("span", "col-cbar " + (share >= 60 ? "hi" : share >= 30 ? "mid" : "lo"));
+      const fill = el("i"); fill.style.transform = "scaleX(" + (share / 100).toFixed(3) + ")";
+      bar.append(fill);
+      const c = card("High demand", big, "of your value is in units with demand 7+/10, so it trades easily");
+      c.insertBefore(bar, c.querySelector("small"));
+      cards.push(c);
+    }
+    /* the next value rank */
+    {
+      const i = tierOf("v", T.now), tr = TRACKS.v, cur = tr.tiers[i], nx = tr.tiers[i + 1];
+      const big = el("strong", "col-cbest");
+      const im = el("img", "col-cimg col-crk"); im.src = rankImg("v", nx ? i + 1 : i); im.alt = "";
+      big.append(im, el("span", null, nx ? nx[0] : cur[0]));
+      const bar = el("span", "col-cbar rank");
+      const f = nx ? Math.max(0, Math.min(1, (T.now - cur[1]) / (nx[1] - cur[1]))) : 1;
+      const fill = el("i"); fill.style.transform = "scaleX(" + f.toFixed(3) + ")";
+      bar.append(fill);
+      const c = card(nx ? "Next value rank" : "Value rank", big, nx ? BB.fmt(nx[1] - T.now) + " more value to go" : "Top rank reached");
+      c.insertBefore(bar, c.querySelector("small"));
+      c.classList.add("col-c-rank");
+      c.tabIndex = 0;
+      c.setAttribute("role", "button");
+      c.onclick = () => show("ranks");
+      c.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show("ranks"); } };
+      cards.push(c);
+    }
     $("cs-cards").replaceChildren(...cards);
     split(T.now);
     $("csplit-none").hidden = T.now > 0;
-    $("cs-top").replaceChildren(...(valued.length ? valued.slice(0, 5).map((r, i) => topRow(r, i, el("strong", "col-tv", BB.fmt(worth(r))), (r.qty > 1 ? "×" + r.qty + " · " : "") + BB.fmt(byName.get(r.name).est) + " each")) : [el("li", "hint", "Nothing with a value yet.")]));
-    const moves = valued.map(r => { const it = byName.get(r.name), mv = move(it); return mv ? { r, mv, gain: (it.est - past(it)) * r.qty } : null; })
-      .filter(Boolean).sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain)).slice(0, 5);
+    $("cs-top").replaceChildren(...(valued.length ? valued.slice(0, 5).map((r, i) => {
+      const right = el("span", "col-tm");
+      right.append(el("strong", "col-tv", BB.fmt(worth(r))), el("small", null, Math.max(1, Math.round(worth(r) / (T.now || 1) * 100)) + "% of total"));
+      const li = topRow(r, i, right, (r.qty > 1 ? "×" + r.qty + " · " : "") + BB.fmt(byName.get(r.name).est) + " each");
+      const bar = el("span", "col-share");
+      const fill = el("i"); fill.style.transform = "scaleX(" + Math.min(1, worth(r) / (T.now || 1)).toFixed(3) + ")";
+      bar.append(fill);
+      li.querySelector(".col-tt").append(bar);
+      return li;
+    }) : [el("li", "hint", "Nothing with a value yet.")]));
+    const moves = mvs.filter(m => m.mv).sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain)).slice(0, 5);
     $("cs-move").replaceChildren(...(moves.length ? moves.map((m, i) => {
       const right = el("span", "col-tm");
-      right.append(el("em", chgCls(m.mv) + " sm", pct(m.mv)), el("small", null, (m.gain >= 0 ? "+" : "−") + BB.fmt(Math.abs(m.gain))));
+      right.append(el("em", chgCls(m.mv) + " sm", pct(Math.round(m.mv * 10) / 10)), el("small", null, (m.gain >= 0 ? "+" : "−") + BB.fmt(Math.abs(m.gain))));
       return topRow(m.r, i, right, (m.r.qty > 1 ? "×" + m.r.qty + " · " : "") + BB.fmt(byName.get(m.r.name).est) + " each");
     }) : [el("li", "hint", "No price moves in the last 30 days.")]));
   }
