@@ -75,6 +75,32 @@
   BB.onAuth(async () => {
     if (started) return;
     started = true;
+    BB.sb.rpc("site_stats").then(({ data }) => {
+      if (!data) return;
+      /* numbers count up once, quickly; straight to the value with reduced motion or in a background tab */
+      const big = n => Number(n).toLocaleString("en-US");
+      const count = (node, n) => {
+        n = Number(n) || 0;
+        if (n < 10 || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) { node.textContent = big(n); return; }
+        const t0 = performance.now(), dur = 900;
+        const step = t => {
+          const k = Math.min(1, (t - t0) / dur);
+          node.textContent = big(Math.round(n * (1 - Math.pow(1 - k, 3))));
+          if (k < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+        setTimeout(() => { node.textContent = big(n); }, dur + 300); // lands even if frames are paused
+      };
+      count($("st-ads"), data.ads);
+      count($("st-values"), data.values);
+      count($("st-strats"), data.strategies);
+      let shown = 0;
+      for (const k of ["servers", "users"]) {
+        if (data[k] > 0) { count($("st-" + k), data[k]); $("st-" + k).parentElement.hidden = false; shown++; }
+      }
+      $("stats").classList.toggle("full", shown === 2);   // phones then keep one row: servers, users, live ads
+      $("stats").classList.add("ready");
+    });
     try {
       const all = await BB.loadValues();
       const items = all.filter(i => i.change_30d != null && i.change_30d !== 0 && i.est >= 100 && i.category !== "gamepasses");
