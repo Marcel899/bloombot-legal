@@ -610,7 +610,7 @@
       if (!r) { box.append(el("div", "lb-pod lb-pod-empty")); continue; }
       const name = BB.plain(r.name || "") || "Trader";
       const k = byk ? "c" : "v", t = tierOf(k, byk ? r.kinds : r.worth);
-      const card = el("div", "lb-pod lb-pod" + r.place + (r.id === me ? " lb-you" : ""));
+      const card = el("div", "lb-pod weld " + ["g-gold", "g-silver", "g-bronze"][r.place - 1] + " lb-pod" + r.place + (r.id === me ? " lb-you" : ""));
       const medal = el("img", "lb-pod-medal"); medal.src = "img/medal_" + ["gold", "silver", "bronze"][r.place - 1] + ".png"; medal.alt = "#" + r.place;
       const ring = el("span", "lb-pod-ring");
       ring.append(lbAvatar(r, "lb-pod-av"));
@@ -632,7 +632,7 @@
     const li = el("li", "lb-row" + (r.place <= 3 ? " lb-p" + r.place : "") + (r.id === me ? " lb-you" : ""));
     const pl = el("span", "lb-pl");
     if (r.place <= 3) { const m = el("img"); m.src = "img/medal_" + ["gold", "silver", "bronze"][r.place - 1] + ".png"; m.alt = "#" + r.place; pl.append(m); }
-    else pl.textContent = r.place;
+    else { pl.classList.add("weld", "g-purple"); pl.textContent = r.place; }
     const av = lbAvatar(r, "lb-av");
     const name = BB.plain(r.name || "") || "Trader";
     const who = el("span", "lb-who");
@@ -685,7 +685,7 @@
         if (gap >= 0) txt.append(el("small", "lb-gap", (byk ? (gap + 1).toLocaleString() + " more different " + (gap + 1 === 1 ? "unit" : "units") : BB.fmt(Math.max(1, gap)) + " more value") + " to pass " + (BB.plain(above.name || "") || "Trader") + " (#" + above.place + ")"));
       } else if (m.place === 1) txt.append(el("small", "lb-gap", "Nobody has a bigger collection. Keep it up!"));
     }
-    box.className = "lb-me" + (m.public && !m.hidden && m.kinds ? " on" : "");
+    box.className = "lb-me" + (m.public && !m.hidden && m.kinds ? " on weld g-orange" : "");
     const T = mine ? totals() : null;
     if (T && m.kinds) {
       const k = byk ? "c" : "v", t = tierOf(k, byk ? T.kinds : T.now);

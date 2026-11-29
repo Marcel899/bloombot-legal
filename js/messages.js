@@ -556,6 +556,19 @@
       lastFrom = m.from_me; lastT = t;
       out.push(node);
     });
+    /* the last bubble of each run from one person: rounder corner, and their picture beside it */
+    const nodes = out.filter(n => n.classList && n.classList.contains("dm-m"));
+    nodes.forEach((n, i) => {
+      const next = nodes[i + 1], prevEl = out[out.indexOf(n) + 1];
+      const joined = next && prevEl === next && next.classList.contains("cont") && next.classList.contains("mine") === n.classList.contains("mine");
+      if (joined) return;
+      n.classList.add("tail");
+      if (n.classList.contains("theirs")) {
+        const av = avatar(curInfo && curInfo.avatar, "dm-mav");
+        av.alt = "";
+        n.append(av);
+      }
+    });
     const lastMine = [...msgs].reverse().find(m => m.from_me && !m.unsent && !m.sending && !m.failed);
     if (lastMine && msgs[msgs.length - 1] === lastMine) {
       const s = el("div", "dm-seen" + (lastMine.read_at ? " read" : ""), lastMine.read_at ? "Seen " + BB.ago(lastMine.read_at) : "Sent");

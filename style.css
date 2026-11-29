@@ -6571,3 +6571,75 @@ body:not(.col-on-inv) .col-bar{display:none}
   .lb-bar{max-width:none}
 }
 @media (prefers-reduced-motion:reduce){.lb-bar i{transition:none}}
+
+/* messages v2: grouped bubbles with the sender's picture, weld send button, livelier inbox */
+.dm-row textarea,.dm-row textarea:focus{box-shadow:none;border:0;background:none}
+.dm-m.theirs{padding-left:36px}
+.dm-mav{position:absolute;left:0;bottom:0;width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--card-2);box-shadow:0 0 0 2px var(--card)}
+.dm-m.mine.tail .dm-b{border-bottom-right-radius:18px}
+.dm-m.theirs.tail .dm-b{border-bottom-left-radius:18px}
+.dm-m.mine.cont:not(.tail) .dm-b,.dm-m.mine:not(.tail) .dm-b{border-bottom-right-radius:6px}
+.dm-m.theirs:not(.tail) .dm-b{border-bottom-left-radius:6px}
+.dm-m.tail{margin-bottom:4px}
+.dm-m.mine .dm-b{background:linear-gradient(160deg,#6a76ff,#5865f2 55%,#4c55d6);box-shadow:0 4px 12px -6px rgba(88,101,242,.8),inset 0 1px 0 rgba(255,255,255,.18)}
+.dm-m.theirs .dm-b{box-shadow:0 3px 10px -7px rgba(0,0,0,.6)}
+.dm-b{transition:transform .15s,box-shadow .15s}
+.dm-m:not(.gone):hover .dm-b{transform:translateY(-1px)}
+.dm-seen.read{color:#7c86ff}
+/* send: a blurple weld once there is something to send */
+.dm-send{position:relative;isolation:isolate;overflow:hidden;border-width:3px;border-radius:12px;box-shadow:inset 0 3px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.12)}
+.dm-send::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/weld.png) 0 0/45px 45px repeat;filter:grayscale(100%);opacity:.35;pointer-events:none}
+.dm-send:not(:disabled){box-shadow:inset 0 3px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.12),0 0 8px 1px rgba(88,101,242,.6)}
+.dm-send:hover:not(:disabled){box-shadow:inset 0 3px 0 rgba(255,255,255,.3),inset 0 -3px 0 rgba(0,0,0,.12),0 0 14px 3px rgba(88,101,242,.7)}
+.dm-send:disabled{opacity:.45;filter:grayscale(.5)}
+/* inbox */
+.dm-c{position:relative;transition:background .15s,transform .15s}
+.dm-c:hover{background:rgba(255,255,255,.06);transform:translateX(2px)}
+.dm-c.on{background:linear-gradient(90deg,rgba(88,101,242,.32),rgba(88,101,242,.12));box-shadow:inset 0 0 0 1px rgba(88,101,242,.35)}
+.dm-c.on::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:#7c86ff;box-shadow:0 0 8px rgba(124,134,255,.8)}
+.dm-c .dm-cav{transition:transform .15s,box-shadow .15s}
+.dm-c:hover .dm-cav{transform:scale(1.05)}
+.dm-c.new .dm-cav{box-shadow:0 0 0 2px #7c86ff,0 0 10px rgba(124,134,255,.6)}
+.dm-badge{border:2px solid #2c3391;background:linear-gradient(180deg,#6f7bff,#5865f2);box-shadow:inset 0 2px 0 rgba(255,255,255,.3),0 0 8px rgba(88,101,242,.7);padding:0 6px}
+[data-theme=light] .dm-c.on{background:linear-gradient(90deg,rgba(88,101,242,.18),rgba(88,101,242,.06))}
+[data-theme=light] .dm-mav{box-shadow:0 0 0 2px #fff}
+@media (prefers-reduced-motion:reduce){.dm-c,.dm-c:hover,.dm-b,.dm-m:hover .dm-b{transition:none;transform:none}}
+
+/* collection leaderboard: welds and hover */
+.g-gold{--bg:#e8b923;--bd:#7a5500;--gl:245,200,60}
+.g-silver{--bg:#8f9bb0;--bd:#3f4756;--gl:190,200,218}
+.g-bronze{--bg:#c0702c;--bd:#5c2c0a;--gl:210,120,50}
+.lb-pod.weld{border-radius:16px 16px 12px 12px;padding-top:22px;color:#fff;transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+.lb-pod.weld::before{border-radius:13px 13px 9px 9px}
+.lb-pod1.weld{padding-top:26px}
+.lb-pod.weld .lb-n{color:#fff}
+.lb-pod.weld .lb-rk{color:rgba(255,255,255,.9)}
+.lb-pod.weld .lb-pod-v b{color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.35)}
+.lb-pod.weld .lb-pod-v small{color:rgba(255,255,255,.85)}
+.lb-pod.weld .lb-pod-step{color:#fff;background:rgba(0,0,0,.22);border-top:2px solid rgba(0,0,0,.18)}
+.lb-pod.weld .lb-pod-ring{background:linear-gradient(135deg,rgba(255,255,255,.95),rgba(255,255,255,.35));box-shadow:0 6px 16px -6px rgba(0,0,0,.6)}
+.lb-pod.weld .lb-pod-av{border-color:var(--bd)}
+.lb-pod.weld .lb-act{color:rgba(255,255,255,.85)}
+.lb-pod.weld .lb-act:hover{background:rgba(0,0,0,.2);color:#fff}
+.lb-pod.weld.lb-you{outline:3px solid #ffb347;outline-offset:2px}
+.lb-pod.weld:hover{transform:translateY(-6px);box-shadow:0 14px 24px -12px rgba(0,0,0,.6),0 0 10px 2px rgba(var(--gl),.65),0 0 22px 6px rgba(var(--gl),.35),inset 0 3px 0 rgba(255,255,255,.3),inset 0 -3px 0 rgba(0,0,0,.1)}
+.lb-pod.weld:hover .lb-pod-ring{transform:scale(1.06) rotate(-3deg)}
+.lb-pod-ring{transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.lb-pod1.weld .lb-pod-medal{animation:lbShine 3s ease-in-out infinite}
+@keyframes lbShine{0%,100%{transform:rotate(0)}50%{transform:rotate(-12deg) scale(1.08)}}
+.lb-pl.weld{width:32px;height:32px;display:grid;place-items:center;padding:0;border-width:2px;border-radius:9px;font-size:.92rem;color:#fff}
+.lb-row{transition:transform .18s cubic-bezier(.2,.8,.2,1),background .18s,border-color .18s,box-shadow .18s}
+.lb-row:not(.lb-skel):hover{transform:translateX(4px);background:rgba(169,79,255,.1);border-color:rgba(169,79,255,.45);box-shadow:0 6px 16px -10px rgba(169,79,255,.8)}
+.lb-row:not(.lb-skel):hover .lb-av{transform:scale(1.08)}
+.lb-av{transition:transform .18s}
+.lb-row:hover .lb-bar i{filter:brightness(1.25)}
+.lb-row.lb-you:hover{background:rgba(224,122,16,.16);border-color:rgba(224,122,16,.8);box-shadow:0 6px 16px -10px rgba(224,122,16,.9)}
+.lb-me.weld{border-radius:12px;border-style:solid;color:#fff}
+.lb-me.weld .lb-gap{color:rgba(255,255,255,.88)}
+.lb-me.weld::before{border-radius:9px}
+.weld.g-gold,.weld.g-gold *{color:#3b2a00!important;text-shadow:0 1px 0 rgba(255,255,255,.35)!important}
+.lb-pod.weld.g-gold .lb-pod-step{background:rgba(122,85,0,.18)}
+@media (prefers-reduced-motion:reduce){.lb-pod.weld,.lb-pod.weld:hover,.lb-row,.lb-row:hover,.lb-pod-ring{transition:none;transform:none!important;animation:none}.lb-pod1.weld .lb-pod-medal{animation:none}}
+.lb-pod.weld,.lb-me.weld{background:var(--bg);border:3px solid var(--bd)}
+.lb-me.weld{border-width:3px}
+.lb-pod.weld.lb-you,.lb-me.weld{box-shadow:0 3px 5px -2px rgba(0,0,0,.25),0 0 5px 1px rgba(var(--gl),.55),0 0 10px 2px rgba(var(--gl),.4),inset 0 3px 0 rgba(255,255,255,.3),inset 0 -3px 0 rgba(0,0,0,.1)}
