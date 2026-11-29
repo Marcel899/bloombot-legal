@@ -325,7 +325,7 @@
   async function loadClaims() {
     if (!mine) return;
     try {
-      const { data, error } = await BB.sb.from("xp_task_claims").select("task,status").like("task", "col%");
+      const { data, error } = await BB.sb.from("xp_task_claims").select("task,status").eq("discord_id", me).like("task", "col%");
       if (error) throw error;
       claims = new Map((data || []).filter(x => x.status !== "failed").map(x => [x.task, x.status]));
     } catch (e) { claims = null; }
