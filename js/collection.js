@@ -480,7 +480,9 @@
         if (!mine) act.append(el("span", "cr-xp", reached ? "Reached" : "+" + t[2] + " XP"));
         else if (got) act.append(el("span", "cr-done", claims.get(task).status === "given" ? "Claimed" : "Adding XP…"));
         else if (bad && reached && !modHidden) {
-          const why = el("span", "cr-xp", "Not given: " + (BB.plain(bad.reason || "") || "Bloombot couldn't add it"));
+          /* "Unknown task." comes from a Bloombot that predates rank XP; it retries these by itself once updated */
+          const reason = /^unknown task\.?$/i.test(String(bad.reason || "").trim()) ? "Bloombot isn't ready for rank XP yet" : BB.plain(bad.reason || "") || "Bloombot couldn't add it";
+          const why = el("span", "cr-xp", "Not given: " + reason);
           const b = el("button", "brick dark sm cr-claim", "Try again");
           b.type = "button";
           b.onclick = () => claim(task, t[2], b);

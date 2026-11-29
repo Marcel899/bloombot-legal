@@ -1487,7 +1487,7 @@ body.scrolled .topbar .bar{height:54px;background:rgba(14,16,21,.94);border-colo
 
 /* ── top bar nav v5: pill track ── */
 @media (min-width:1181px){
-  .links{gap:2px;padding:4px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06)}
+  .links{gap:3px;padding:5px 8px;border-radius:15px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06)}
   .nl{padding:7px 13px;border-radius:10px;font-size:.93rem;color:var(--muted)}
   .nl:hover{background:rgba(255,255,255,.06);color:var(--text)}
   .nl.on{background:linear-gradient(180deg,rgba(var(--gl),.30),rgba(var(--gl),.16));color:#fff;box-shadow:inset 0 0 0 1px rgba(var(--gl),.45),inset 0 1px 0 rgba(255,255,255,.12),0 4px 12px -6px rgba(var(--gl),.7)}
@@ -1499,7 +1499,7 @@ body.scrolled .topbar .bar{height:54px;background:rgba(14,16,21,.94);border-colo
 .nl img{width:20px;height:20px}
 .nl:hover img{transform:translateY(-1px) scale(1.08)}
 @media (min-width:1181px){
-  .links{align-items:center;height:44px;box-sizing:border-box;flex:none}
+  .links{align-items:center;height:46px;box-sizing:border-box;flex:none}
   .bar .links .nl{height:34px;padding:0 12px;box-sizing:border-box;display:inline-flex;align-items:center;line-height:1;transform:none}
 }
 
@@ -6503,3 +6503,19 @@ body:not(.col-on-inv) .col-bar{display:none}
 .cr-act .cr-xp + .cr-claim{flex:none}
 .cr-tier.reached .cr-act .cr-xp:has(+ .cr-claim){background:rgba(237,66,69,.14);color:#ff8b8d;white-space:normal;text-align:right}
 [data-theme=light] .cr-tier.reached .cr-act .cr-xp:has(+ .cr-claim){background:#fde6e6;color:#a1171a}
+
+/* top bar: nav items never squeezed (labels were clipped and the active tab hugged the edge) */
+@media (min-width:1181px){
+  .bar .links{flex:none}
+  .bar .links .nl{flex:none}
+}
+@media (min-width:1181px) and (max-width:1300px){
+  .bar .links{gap:1px;padding:5px 6px}
+  .bar .links .nl{padding:0 6px!important;gap:5px;font-size:.86rem}
+  .bar .links .nl img{width:17px;height:17px}
+}
+@media (min-width:1301px){
+  .bar .links{gap:2px}
+  .bar .links .nl{padding:0 8px!important;gap:6px;font-size:.9rem}
+  .bar .links .nl img{width:19px;height:19px}
+}
