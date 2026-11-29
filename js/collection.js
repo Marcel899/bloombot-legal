@@ -501,7 +501,7 @@
     }));
     const left = Object.values(TRACKS).reduce((s, tr) => s + tr.tiers.reduce((a, t) => a + t[2], 0), 0);
     $("cr-note").textContent = mine
-      ? (modHidden ? "Rank XP is paused because a moderator took your collection off the leaderboard. " : "") + "Each rank pays XP once (up to " + left.toLocaleString() + " XP in all), and needs a verified Roblox account. Only count units you really own: fake items get collections moderated."
+      ? (modHidden ? "Rank XP is paused because a moderator took your collection off the leaderboard. " : "") + "Each rank pays XP once (up to " + left.toLocaleString() + " XP in all), and needs a verified Roblox account. Your value rank is also a role in the official Bloombot Discord while your collection is public. Only count units you really own: fake items get collections moderated."
       : "Ranks use the live value list.";
   }
 
