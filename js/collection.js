@@ -579,15 +579,61 @@
     for (const k of Object.keys(lbCache)) delete lbCache[k];
     leaderboard();
   }
-  function lbRow(r, byk) {
+  function lbAct(r, name) {
+    if (r.id === me) return null;
+    const b = el("button", "lb-act" + (isOwner ? " lb-modb" : ""));
+    b.type = "button";
+    if (isOwner) {
+      b.title = "Moderate"; b.setAttribute("aria-label", "Moderate " + name + "'s collection");
+      const i = el("img"); i.src = "img/shield.png"; i.alt = ""; b.append(i);
+      b.onclick = () => moderate(r.id, name, false);
+    } else {
+      b.title = "Report fake items"; b.setAttribute("aria-label", "Report " + name + "'s collection");
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 21V4m0 0h11l-2 4 2 4H5"/></svg>';
+      b.onclick = () => report(r.id, name);
+    }
+    return b;
+  }
+  const lbAvatar = (r, cls) => {
+    const av = el("img", cls);
+    av.alt = ""; av.loading = "lazy";
+    av.src = BB.safeUrl(r.avatar) || "img/flower.png";
+    av.onerror = () => { if (av.src.indexOf("img/flower.png") < 0) av.src = "img/flower.png"; };
+    return av;
+  };
+  const lbMain = (r, byk) => (byk ? r.kinds.toLocaleString() + (r.kinds === 1 ? " unit" : " units") : BB.fmt(r.worth));
+  const lbSide = (r, byk) => (byk ? BB.fmt(r.worth) + " value" : r.kinds.toLocaleString() + (r.kinds === 1 ? " unit" : " units"));
+  /* the top three, on a podium: 2nd, 1st, 3rd */
+  function lbPodium(top, byk) {
+    const box = el("div", "lb-podium");
+    for (const r of [top[1], top[0], top[2]]) {
+      if (!r) { box.append(el("div", "lb-pod lb-pod-empty")); continue; }
+      const name = BB.plain(r.name || "") || "Trader";
+      const k = byk ? "c" : "v", t = tierOf(k, byk ? r.kinds : r.worth);
+      const card = el("div", "lb-pod lb-pod" + r.place + (r.id === me ? " lb-you" : ""));
+      const medal = el("img", "lb-pod-medal"); medal.src = "img/medal_" + ["gold", "silver", "bronze"][r.place - 1] + ".png"; medal.alt = "#" + r.place;
+      const ring = el("span", "lb-pod-ring");
+      ring.append(lbAvatar(r, "lb-pod-av"));
+      const a = el("a", "lb-n", name); a.href = "collection.html?id=" + encodeURIComponent(r.id);
+      const rk = el("span", "lb-rk");
+      const ri = el("img"); ri.src = rankImg(k, t); ri.alt = ""; ri.loading = "lazy";
+      rk.append(ri, TRACKS[k].tiers[t][0]);
+      const v = el("span", "lb-pod-v");
+      v.append(el("b", null, lbMain(r, byk)), el("small", null, lbSide(r, byk)));
+      const step = el("span", "lb-pod-step", "#" + r.place);
+      card.append(medal, ring, a, rk, v, step);
+      const act = lbAct(r, name);
+      if (act) card.append(act);
+      box.append(card);
+    }
+    return box;
+  }
+  function lbRow(r, byk, top) {
     const li = el("li", "lb-row" + (r.place <= 3 ? " lb-p" + r.place : "") + (r.id === me ? " lb-you" : ""));
     const pl = el("span", "lb-pl");
     if (r.place <= 3) { const m = el("img"); m.src = "img/medal_" + ["gold", "silver", "bronze"][r.place - 1] + ".png"; m.alt = "#" + r.place; pl.append(m); }
     else pl.textContent = r.place;
-    const av = el("img", "lb-av");
-    av.alt = ""; av.loading = "lazy";
-    av.src = BB.safeUrl(r.avatar) || "img/flower.png";
-    av.onerror = () => { if (av.src.indexOf("img/flower.png") < 0) av.src = "img/flower.png"; };
+    const av = lbAvatar(r, "lb-av");
     const name = BB.plain(r.name || "") || "Trader";
     const who = el("span", "lb-who");
     const a = el("a", "lb-n", name);
@@ -597,23 +643,17 @@
     const ri = el("img"); ri.src = rankImg(k, t); ri.alt = ""; ri.loading = "lazy";
     rk.append(ri, TRACKS[k].tiers[t][0] + (r.id === me ? " · you" : ""));
     who.append(a, rk);
+    /* how this collection compares with #1 */
+    const lead = top ? (byk ? top.kinds : top.worth) : 0, mineV = byk ? r.kinds : r.worth;
+    const bar = el("span", "lb-bar");
+    const fill = el("i"); fill.style.transform = "scaleX(" + (lead > 0 ? Math.max(0.02, Math.min(1, mineV / lead)) : 0).toFixed(3) + ")";
+    bar.append(fill);
+    who.append(bar);
     const v = el("span", "lb-v");
-    v.append(el("b", null, byk ? r.kinds.toLocaleString() + (r.kinds === 1 ? " unit" : " units") : BB.fmt(r.worth)),
-      el("small", null, byk ? BB.fmt(r.worth) + " value" : r.kinds.toLocaleString() + (r.kinds === 1 ? " unit" : " units")));
+    v.append(el("b", null, lbMain(r, byk)), el("small", null, lbSide(r, byk)));
     li.append(pl, av, who, v);
-    if (isOwner && r.id !== me) {
-      const b = el("button", "lb-act lb-modb");
-      b.type = "button"; b.title = "Moderate"; b.setAttribute("aria-label", "Moderate " + name + "'s collection");
-      const i = el("img"); i.src = "img/shield.png"; i.alt = ""; b.append(i);
-      b.onclick = () => moderate(r.id, name, false);
-      li.append(b);
-    } else if (r.id !== me) {
-      const b = el("button", "lb-act");
-      b.type = "button"; b.title = "Report fake items"; b.setAttribute("aria-label", "Report " + name + "'s collection");
-      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 21V4m0 0h11l-2 4 2 4H5"/></svg>';
-      b.onclick = () => report(r.id, name);
-      li.append(b);
-    }
+    const act = lbAct(r, name);
+    if (act) li.append(act);
     return li;
   }
   function lbMe(res, byk) {
@@ -636,9 +676,22 @@
           $("cpub").dispatchEvent(new Event("change"));   // saves it, then reloads the board
         };
       }
-    } else txt.append(el("b", null, "You're #" + m.place + " of " + res.total.toLocaleString()), " by " + what + ".");
+    } else {
+      txt.append(el("b", null, "You're #" + m.place + " of " + res.total.toLocaleString()), " by " + what + ".");
+      /* how far to the next place, when both are on the board */
+      const you = res.rows.find(r => r.id === me), above = res.rows.find(r => r.place === m.place - 1);
+      if (you && above) {
+        const gap = byk ? above.kinds - you.kinds : above.worth - you.worth;
+        if (gap >= 0) txt.append(el("small", "lb-gap", (byk ? (gap + 1).toLocaleString() + " more different " + (gap + 1 === 1 ? "unit" : "units") : BB.fmt(Math.max(1, gap)) + " more value") + " to pass " + (BB.plain(above.name || "") || "Trader") + " (#" + above.place + ")"));
+      } else if (m.place === 1) txt.append(el("small", "lb-gap", "Nobody has a bigger collection. Keep it up!"));
+    }
     box.className = "lb-me" + (m.public && !m.hidden && m.kinds ? " on" : "");
-    box.replaceChildren(txt);
+    const T = mine ? totals() : null;
+    if (T && m.kinds) {
+      const k = byk ? "c" : "v", t = tierOf(k, byk ? T.kinds : T.now);
+      const ri = el("img", "lb-me-rk"); ri.src = rankImg(k, t); ri.alt = TRACKS[k].tiers[t][0];
+      box.replaceChildren(ri, txt);
+    } else box.replaceChildren(txt);
     if (act) box.append(act);
   }
   async function leaderboard(force) {
@@ -646,7 +699,7 @@
     const list = $("lb-list"), empty = $("lb-empty"), byk = lbKind === "kinds";
     for (const b of document.querySelectorAll(".lb-kind button")) b.classList.toggle("on", b.dataset.k === lbKind);
     if (!lbCache[lbKind] || force) {
-      if (!list.children.length || force) list.replaceChildren(...[0, 1, 2, 3, 4].map(() => el("li", "lb-row lb-skel")));
+      if (!list.children.length || force) { list.replaceChildren(...[0, 1, 2, 3, 4].map(() => el("li", "lb-row lb-skel"))); if ($("lb-podium")) $("lb-podium").replaceChildren(); }
       try { lbCache[lbKind] = await rpc("col_leaderboard", { p_kind: lbKind, p_limit: 50 }); }
       catch (e) {
         list.replaceChildren();
@@ -659,7 +712,11 @@
     if (byk !== (lbKind === "kinds")) return;
     empty.hidden = res.rows.length > 0;
     empty.textContent = "No public collections yet. Turn on \"Show on my profile and the leaderboard\" in Inventory to be the first.";
-    list.replaceChildren(...res.rows.map(r => lbRow(r, byk)));
+    let pod = $("lb-podium");
+    if (!pod) { pod = el("div"); pod.id = "lb-podium"; list.before(pod); }
+    const top3 = res.rows.filter(r => r.place <= 3);
+    pod.replaceChildren(...(top3.length ? [lbPodium(top3, byk)] : []));
+    list.replaceChildren(...res.rows.filter(r => r.place > 3).map(r => lbRow(r, byk, res.rows[0])));
     lbMe(res, byk);
     if (isOwner) reports();
   }
