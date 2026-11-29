@@ -6397,3 +6397,8 @@ body:not(.col-on-inv) .col-bar{display:none}
 [data-theme=light] .cr-done{color:#17862f}
 [data-theme=light] .col-rk:hover{border-color:rgba(0,0,0,.2)}
 [data-theme=light] #cmain .col-ico{background:#fde6ea}
+
+/* two dialogs open at once: only the bottom one dims and blurs, so the screen never goes near-black */
+.wm-back~.wm-back{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+.wm-back{-webkit-backdrop-filter:blur(4px)}
+.rcb .post-actions{flex-wrap:wrap;justify-content:center}

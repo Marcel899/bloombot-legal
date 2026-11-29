@@ -1366,7 +1366,7 @@ rcb_body = """<main class="wrap colp" id="main">
 <img class="login-icon" src="img/rbx_stud.png" alt="">
 <h1 id="rcb-h">Connecting Roblox…</h1>
 <p class="hint" id="rcb-t">One moment.</p>
-<div class="post-actions"><a class="brick dark sm" id="rcb-back" href="profile.html" hidden>Back</a><button class="brick green" type="button" id="rcb-retry" hidden>Try again</button></div>
+<div class="post-actions"><a class="brick dark sm" id="rcb-back" href="profile.html" hidden>Back</a><a class="brick blue sm" id="rcb-code" href="profile.html#verify-code" hidden>Use a code</a><button class="brick green" type="button" id="rcb-retry" hidden>Try again</button></div>
 </section>
 </main>
 """

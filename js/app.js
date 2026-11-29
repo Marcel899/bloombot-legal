@@ -585,6 +585,14 @@
   BB.addGoogle = () => addGoogleDialog();
 
   /* ── login dialog: Discord or Google ─────────────────────── */
+  /* A button that sends you to another site (Discord, Roblox) stays busy while the page unloads.
+     Coming back with the browser's Back button restores the page from cache exactly as it was left:
+     free those buttons again so a dialog is never stuck with nothing to press. */
+  BB.leaving = btn => { if (btn) { btn.disabled = true; btn.classList.add("busy"); btn.dataset.leaving = "1"; } };
+  addEventListener("pageshow", e => {
+    if (!e.persisted) return;
+    document.querySelectorAll("[data-leaving]").forEach(b => { b.disabled = false; b.classList.remove("busy"); delete b.dataset.leaving; });
+  });
   function modal(labelId) {
     const back = BB.el("div", "wm-back");
     const box = BB.el("div", "wm panel");
@@ -625,13 +633,13 @@
     dc.type = "button";
     dc.innerHTML = dcSvg();
     dc.append(BB.el("span", null, "Continue with Discord"));
-    dc.onclick = () => { dc.disabled = true; dc.classList.add("busy"); BB.loginDiscord(); };
+    dc.onclick = () => { BB.leaving(dc); BB.loginDiscord(); };
     opts.append(dc);
     const rb = BB.el("button", "lg-btn lg-rbx");
     rb.type = "button";
     const ri = BB.el("img"); ri.src = "img/rbx_stud.png"; ri.alt = "";
     rb.append(ri, BB.el("span", null, "Continue with Roblox"));
-    rb.onclick = () => { rb.disabled = true; rb.classList.add("busy"); BB.robloxConnect({ login: true }).finally(() => { rb.disabled = false; rb.classList.remove("busy"); }); };
+    rb.onclick = () => BB.robloxConnect({ login: true, btn: rb });
     opts.append(rb);
     const st = BB.el("p", "post-status"); st.hidden = true;
     const say = (kind, t) => { st.hidden = !t; st.className = "post-status " + kind; st.textContent = t; };
@@ -1164,7 +1172,8 @@
     const esc = e => { if (e.key === "Escape") { remember(id, "later"); close(); } };
     document.addEventListener("keydown", esc);
     later.onclick = () => { remember(id, "later"); close(); };
-    go.onclick = () => { go.disabled = true; BB.robloxConnect(); };
+    back.addEventListener("mousedown", e => { if (e.target === back) { remember(id, "later"); close(); } });
+    go.onclick = () => BB.robloxConnect({ btn: go, onBlocked: close });
     rv.onclick = () => { close(); BB.verifyRoblox({ code: true }); };
   }
 
@@ -1172,17 +1181,20 @@
      rpc roblox_verify_start gives the code, rpc roblox_verify_check hands it to the bot,
      which reads the public profile and sets the row to verified/failed. */
   /* Any page: a link to #verify opens the verify dialog once you're logged in. */
-  let verifyHash = location.hash === "#verify";
+  const verifyOpts = h => h === "#verify" ? {} : h === "#verify-code" ? { code: true } : null;
+  let verifyHash = verifyOpts(location.hash);
   BB.onAuth(sess => {
     if (!verifyHash || !sess) return;
-    verifyHash = false;
+    const o = verifyHash;
+    verifyHash = null;
     history.replaceState(null, "", location.pathname + location.search);
-    BB.verifyRoblox();
+    BB.verifyRoblox(o);
   });
   addEventListener("hashchange", () => {
-    if (location.hash !== "#verify") return;
+    const o = verifyOpts(location.hash);
+    if (!o) return;
     history.replaceState(null, "", location.pathname + location.search);
-    BB.verifyRoblox();
+    BB.verifyRoblox(o);
   });
 
   BB.verifiedBadge = () => {
@@ -1201,6 +1213,8 @@
   };
   BB.verifyRoblox = (opts = {}) => {
     if (!BB.requireDiscord()) return;
+    const open = document.querySelector(".rvd");
+    if (open) open.parentNode.remove();   // never stack two verify dialogs
     const el = BB.el, me = BB.user(BB.session).id;
     const back = el("div", "wm-back");
     const box = el("form", "wm panel rvd");
@@ -1211,7 +1225,7 @@
     const h = el("h2", null, "Verify your Roblox account"); h.id = "rv-h";
     const sub = el("p", "hint", "Pick how to prove the account is yours. You get a verified tag, and it creates your Bloombot account if you don't have one yet. To switch accounts, verify the other one.");
     const oa = el("button", "brick green rv-oauth", "Log in with Roblox"); oa.type = "button";
-    oa.onclick = () => { oa.disabled = true; BB.robloxConnect(); };
+    oa.onclick = () => BB.robloxConnect({ btn: oa, onBlocked: () => close() });
     const alt = el("button", "brick blue rv-oauth", "Put a code in my Roblox About"); alt.type = "button";
     const lab = el("label", null, "Roblox username");
     const u = el("input", "search wm-in"); u.maxLength = 20; u.autocomplete = "off"; u.spellcheck = false;
@@ -1324,18 +1338,30 @@
   const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const rand = n => b64url(crypto.getRandomValues(new Uint8Array(n)));
   BB.robloxConnect = async (opts = {}) => {
-    const mode = opts.login ? "login" : "link";
-    if (mode === "link" && !BB.requireDiscord()) return;
-    const state = rand(24), verifier = rand(48);
-    const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
-    const back = /roblox-callback/.test(location.pathname) ? "profile.html" : location.pathname.replace(/^\//, "") + location.search;
-    try { sessionStorage.setItem(RBX.key, JSON.stringify({ state, verifier, back, mode, t: Date.now() })); }
-    catch (e) { BB.toast("Your browser blocked site storage. Allow it and try again.", "bad", { title: "Couldn't connect Roblox" }); return; }
-    const q = new URLSearchParams({
-      client_id: RBX.client, redirect_uri: RBX.redirect, scope: "openid profile", response_type: "code",
-      state, code_challenge: challenge, code_challenge_method: "S256",
-    });
-    location.href = "https://apis.roblox.com/oauth/v1/authorize?" + q;
+    const mode = opts.login ? "login" : "link", btn = opts.btn;
+    const fail = text => {
+      if (btn) { btn.disabled = false; btn.classList.remove("busy"); delete btn.dataset.leaving; }
+      BB.toast(text, "bad", { title: "Couldn't connect Roblox" });
+      return false;
+    };
+    if (mode === "link" && !BB.requireDiscord()) { if (opts.onBlocked) opts.onBlocked(); return false; }
+    BB.leaving(btn);
+    try {
+      if (!window.crypto || !crypto.subtle || !crypto.getRandomValues) throw new Error("no-crypto");
+      const state = rand(24), verifier = rand(48);
+      const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+      const back = /roblox-callback/.test(location.pathname) ? "profile.html" : location.pathname.replace(/^\//, "") + location.search;
+      try { sessionStorage.setItem(RBX.key, JSON.stringify({ state, verifier, back, mode, t: Date.now() })); }
+      catch (e) { return fail("Your browser blocked site storage. Allow it and try again, or use a code in your Roblox About."); }
+      const q = new URLSearchParams({
+        client_id: RBX.client, redirect_uri: RBX.redirect, scope: "openid profile", response_type: "code",
+        state, code_challenge: challenge, code_challenge_method: "S256",
+      });
+      location.href = "https://apis.roblox.com/oauth/v1/authorize?" + q;
+      return true;
+    } catch (e) {
+      return fail("This browser can't log in with Roblox. Open the site in Chrome or Safari, or use a code in your Roblox About.");
+    }
   };
 
   /* A login made with "Continue with Roblox" that has now connected Discord: link the Roblox
@@ -1374,8 +1400,11 @@
       $("rcb-t").textContent = text;
       $("rcb-retry").hidden = !retry;
       $("rcb-back").hidden = kind === "wait";
+      if (codeLink) codeLink.hidden = !(kind === "bad" && saved && saved.mode !== "login");
     };
-    $("rcb-retry").onclick = () => { $("rcb-retry").disabled = true; BB.robloxConnect({ login: !!(saved && saved.mode === "login") && !BB.session }).finally(() => { $("rcb-retry").disabled = false; }); };
+    $("rcb-retry").onclick = () => BB.robloxConnect({ login: !!(saved && saved.mode === "login") && !BB.session, btn: $("rcb-retry") });
+    const codeLink = $("rcb-code");
+    if (codeLink) codeLink.hidden = true;
     if (err) return show("bad", "Roblox wasn't connected", err === "access_denied" ? "You cancelled on Roblox. Nothing was changed." : "Roblox didn't finish the connection. Please try again.", true);
     if (!code || !saved || !state || state !== saved.state || Date.now() - saved.t > 15 * 60 * 1000)
       return show("bad", "That link ran out", "Start again from the Connect Roblox button.", true);
