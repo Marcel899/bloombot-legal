@@ -98,7 +98,7 @@
     c.textContent = pct(T.ch);
     $("ccount").textContent = T.n.toLocaleString();
     $("ckinds").textContent = T.kinds === 1 ? "1 different" : T.kinds.toLocaleString() + " different";
-    $("ctab-n").textContent = T.kinds.toLocaleString();
+    $("ctab-n").textContent = T.kinds ? T.kinds.toLocaleString() + (T.kinds === 1 ? " unit" : " units") : "What you own";
     /* the two rank badges in the header */
     const tv = tierOf("v", T.now), tc = tierOf("c", T.kinds);
     for (const [k, i] of [["v", tv], ["c", tc]]) {
@@ -124,7 +124,9 @@
   function show(name, focus) {
     if (!PANES[name]) name = "inventory";
     tab = name;
-    for (const b of document.querySelectorAll(".col-tab")) {
+    const nav = document.querySelector(".col-tabs");
+    [...nav.querySelectorAll(".ctab")].forEach((b, i) => { if (b.dataset.tab === name) nav.dataset.tab = i; });
+    for (const b of nav.querySelectorAll(".ctab")) {
       const on = b.dataset.tab === name;
       b.classList.toggle("on", on);
       b.setAttribute("aria-selected", String(on));
@@ -140,7 +142,7 @@
     bar();
   }
   function tabs() {
-    const list = [...document.querySelectorAll(".col-tab")];
+    const list = [...document.querySelectorAll(".col-tabs .ctab")];
     list.forEach((b, i) => {
       b.onclick = () => show(b.dataset.tab);
       b.onkeydown = e => {
@@ -313,6 +315,7 @@
     $("ctab-xp").hidden = !n;
     $("ctab-xp").textContent = "+XP";
     $("ctab-xp").title = n ? n + " rank reward" + (n === 1 ? "" : "s") + " to claim" : "";
+    $("ctab-ranks").querySelector("small").textContent = n ? n + (n === 1 ? " reward" : " rewards") + " to claim" : "Earn XP";
   }
   async function loadClaims() {
     if (!mine) return;

@@ -567,7 +567,7 @@
   const nav = document.querySelector(".ctabs");
   if (!nav) return;
   nav.addEventListener("click", e => {
-    const a = e.target.closest(".ctab");
+    const a = e.target.closest("a.ctab");
     if (!a || a.classList.contains("on") || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     e.preventDefault();

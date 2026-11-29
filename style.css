@@ -6232,18 +6232,6 @@ details.ci-grp[open]>summary::after{transform:rotate(-135deg) translateY(-1px)}
 .col-rk b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.02rem}
 .col-rk small{white-space:nowrap;letter-spacing:.03em}
 .cr-all b{white-space:nowrap}
-.col-tabs{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:-4px 0}
-.col-tab{--tc:20,174,234;display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:12px;background:var(--card);border:3px solid #0c0e12;color:var(--soft);font:800 1rem "Nunito",system-ui,sans-serif;cursor:pointer;transition:transform .15s,background .15s,color .15s}
-.col-tab[data-tab=stats]{--tc:51,196,106}
-.col-tab[data-tab=ranks]{--tc:245,190,45}
-.col-tab img{width:26px;height:26px;object-fit:contain}
-.col-tab i{font-style:normal;font-size:.8rem;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--muted)}
-.col-tab:hover{transform:translateY(-2px);color:var(--text)}
-.col-tab:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
-.col-tab.on{background:linear-gradient(180deg,rgba(var(--tc),.32),rgba(var(--tc),.14));color:#fff;box-shadow:inset 0 0 0 1px rgba(var(--tc),.55)}
-.col-tab.on i{background:rgba(255,255,255,.14);color:#fff}
-.col-tab .col-claim{background:#28a828;color:#fff;animation:crPulse 1.6s ease-in-out infinite}
-.col-tab .col-claim[hidden]{display:none}
 @keyframes crPulse{50%{box-shadow:0 0 0 4px rgba(40,168,40,.25)}}
 .col-pane[hidden]{display:none}
 .col-stats-p,.col-ranks-p{display:flex;flex-direction:column;gap:18px}
@@ -6361,13 +6349,9 @@ body:not(.col-on-inv) .col-bar{display:none}
   .col-big strong{font-size:1.6rem}
   .col-rk img{width:32px;height:32px}
   .col-rk b{font-size:.92rem}
-  .col-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:-6px 0}
-  .col-tab{flex-direction:column;gap:3px;padding:8px 4px 7px;font-size:.88rem;position:relative}
   .col-rk small .rk-w{display:none}
   .col-ht .hint{font-size:.9rem}
   .cr-all{flex-direction:column;align-items:stretch;text-align:center;gap:10px}
-  .col-tab img{width:24px;height:24px}
-  .col-tab i{position:absolute;top:4px;right:6px;font-size:.66rem;padding:0 6px}
   .col-graph,.col-sec{padding:14px 12px}
   .cg{height:190px;margin-right:38px}
   .cg-x{margin-right:38px}
@@ -6381,11 +6365,6 @@ body:not(.col-on-inv) .col-bar{display:none}
   .cr-ht strong{font-size:1.25rem}
 }
 [data-theme=light] .col-strip>*,[data-theme=light] .cr-tier,[data-theme=light] .col-tu,[data-theme=light] .col-legend li{background:#fff;border-color:var(--line)}
-[data-theme=light] .col-tab,[data-theme=light] .col-card{background:#fffdf7;border-color:var(--line)}
-[data-theme=light] .col-tab.on{background:#fff;color:var(--text);box-shadow:inset 0 0 0 2px rgba(var(--tc),.6)}
-[data-theme=light] .col-tab.on i{background:rgba(var(--tc),.16);color:var(--text)}
-[data-theme=light] .col-tab i{background:rgba(120,100,40,.08)}
-[data-theme=light] .col-tab .col-claim{background:#28a828;color:#fff}
 [data-theme=light] .cg-range{background:#f2efe4;border-color:var(--line)}
 [data-theme=light] .cg-range button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 [data-theme=light] .cg-tip{background:#fff;border-color:var(--line);box-shadow:0 10px 24px -12px rgba(0,0,0,.35)}
@@ -6402,3 +6381,16 @@ body:not(.col-on-inv) .col-bar{display:none}
 .wm-back~.wm-back{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
 .wm-back{-webkit-backdrop-filter:blur(4px)}
 .rcb .post-actions{flex-wrap:wrap;justify-content:center}
+
+/* collection tabs use the calculator switcher (.ctabs) */
+#cmain .col-tabs{margin:-4px auto}
+.col-tabs .ctab{font:inherit;font-weight:800;background:none;border:0;cursor:pointer}
+.col-tabs .ctab:not(.on){color:var(--soft)}
+.col-tabs .ctab:not(.on):hover{color:var(--text)}
+.col-tabs .ctab:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.col-tabs .col-claim{position:absolute;top:-7px;right:-4px;font:900 .7rem/1 "Nunito",system-ui,sans-serif;font-style:normal;padding:4px 7px;border-radius:999px;background:#28a828;color:#fff;border:2px solid #0c0e12;box-shadow:0 2px 6px rgba(0,0,0,.35);animation:crPulse 1.6s ease-in-out infinite}
+.col-tabs .col-claim[hidden]{display:none}
+.col-tabs .ctab.on .col-claim{border-color:rgba(0,0,0,.35)}
+[data-theme=light] .col-tabs .col-claim{border-color:#fffdf7}
+@media (max-width:600px){.col-tabs .col-claim{top:-6px;right:-2px;font-size:.64rem;padding:3px 6px}}
+@media (prefers-reduced-motion:reduce){.col-tabs .col-claim{animation:none}}

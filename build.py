@@ -1298,10 +1298,10 @@ collection_body = f"""<main class="wrap colp" id="main">
 <button class="col-rk" type="button" id="crk-c" data-tab="ranks" aria-label="Collector rank"><img alt="" src="img/crank_c0.png"><span><small>Collector<span class="rk-w"> rank</span></small><b>–</b></span></button>
 </div>
 </section>
-<nav class="col-tabs" role="tablist" aria-label="Collection">
-<button class="col-tab on" type="button" role="tab" id="ctab-inv" data-tab="inventory" aria-controls="cp-inv" aria-selected="true"><img src="img/crate.png" alt=""><span>Inventory</span><i id="ctab-n">0</i></button>
-<button class="col-tab" type="button" role="tab" id="ctab-stats" data-tab="stats" aria-controls="cp-stats" aria-selected="false" tabindex="-1"><img src="img/chart_up.png" alt=""><span>Stats</span></button>
-<button class="col-tab" type="button" role="tab" id="ctab-ranks" data-tab="ranks" aria-controls="cp-ranks" aria-selected="false" tabindex="-1"><img src="img/medal_gold.png" alt=""><span>Ranks</span><i class="col-claim" id="ctab-xp" hidden>XP</i></button>
+<nav class="ctabs col-tabs" role="tablist" aria-label="Collection" data-tab="0"><span class="ctab-ind weld" aria-hidden="true"></span>
+<button class="ctab on" type="button" role="tab" id="ctab-inv" data-tab="inventory" aria-controls="cp-inv" aria-selected="true"><img src="img/crate.png" alt=""><span class="ct-t"><b>Inventory</b><small id="ctab-n">What you own</small></span></button>
+<button class="ctab" type="button" role="tab" id="ctab-stats" data-tab="stats" aria-controls="cp-stats" aria-selected="false" tabindex="-1"><img src="img/chart_up.png" alt=""><span class="ct-t"><b>Stats</b><small>Value over time</small></span></button>
+<button class="ctab" type="button" role="tab" id="ctab-ranks" data-tab="ranks" aria-controls="cp-ranks" aria-selected="false" tabindex="-1"><img src="img/medal_gold.png" alt=""><span class="ct-t"><b>Ranks</b><small>Earn XP</small></span><i class="col-claim" id="ctab-xp" hidden>+XP</i></button>
 </nav>
 <section class="panel col-body col-pane" id="cp-inv" role="tabpanel" aria-labelledby="ctab-inv">
 <div class="col-tools">
