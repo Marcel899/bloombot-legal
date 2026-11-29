@@ -5,8 +5,11 @@
                   square size that line up in a grid are the tiles.
      2. icon    - the tile picture, shrunk to a 16 x 16 colour grid, is compared with every
                   unit icon (data/inv-refs.json, laid over the tile's own background colour).
-     3. name    - the white name label is compared with each close guess written in the
-                  game's font, so look-alike icons (Bronze / Silver / Gold, shared art) are told apart.
+     3. name    - the white name label is compared with every name written in the game's font
+                  (a quick look), then the best few are drawn white with a dark outline at the
+                  label's size and slid over it (a close look). The game often shows the picture
+                  zoomed in or with other art, so a label that reads well counts a bit more than
+                  the picture; it also tells look-alikes (Bronze / Silver / Gold) apart.
      4. amount  - the white "x12" badge in the top right, read digit by digit.
    Everything runs in the browser: the picture never leaves the device. */
 (() => {
@@ -665,6 +668,116 @@
     return best;
   }
 
+  /* A closer look for the few best names: the name drawn in the game's font, white with a dark
+     outline, at the label's own size, slid over the screenshot a pixel or two each way. Both the
+     letters and their outline must line up, so busy art behind the label matters much less. */
+  let FCTX = null;
+  const TMPL = new Map();
+  function template(text, size) {
+    const key = text + "|" + size;
+    let T = TMPL.get(key);
+    if (T !== undefined) return T;
+    if (TMPL.size > 4000) TMPL.clear();
+    if (!FCTX) { const c = document.createElement("canvas"); c.width = 600; c.height = 120; FCTX = c.getContext("2d", { willReadFrequently: true }); }
+    const c = FCTX, ow = Math.max(1.5, size * 0.18);
+    c.font = "700 " + size + "px " + FONT;
+    const tw = Math.min(598, Math.ceil(c.measureText(text).width + ow * 2 + 4)), th = Math.min(118, Math.ceil(size * 1.6 + ow * 2));
+    c.clearRect(0, 0, tw, th);
+    c.lineJoin = "round"; c.textBaseline = "alphabetic";
+    const by = Math.round(size * 1.15 + ow);
+    c.lineWidth = ow * 2; c.strokeStyle = "#f00"; c.strokeText(text, ow + 2, by);
+    c.fillStyle = "#0f0"; c.fillText(text, ow + 2, by);
+    const d = c.getImageData(0, 0, tw, th).data, v = new Int8Array(tw * th);
+    let x0 = tw, x1 = -1, rows = new Float32Array(th);
+    for (let i = 0; i < tw * th; i++) {
+      const g = d[i * 4 + 1], r = d[i * 4], a = d[i * 4 + 3];
+      if (a < 90) continue;
+      v[i] = g > r ? 1 : -1;
+      if (g > r) { const x = i % tw; if (x < x0) x0 = x; if (x > x1) x1 = x; rows[(i / tw) | 0]++; }
+    }
+    if (x1 < 0) { TMPL.set(key, null); return null; }
+    /* main rows of the letters, the same rule readLabel uses for its box */
+    const mx = Math.max(...rows), lim = Math.max(2, mx * 0.25);
+    let a = 0, b = th - 1;
+    while (a < b && rows[a] < lim) a++;
+    while (b > a && rows[b] < lim) b--;
+    T = { v, w: tw, h: th, ink: { x: x0, w: x1 - x0 + 1 }, main: { y: a, h: b - a + 1 } };
+    TMPL.set(key, T);
+    return T;
+  }
+  /* screenshot side: +1 white letter, -1 dark outline, by pixel */
+  function signMap(px, W, H, x0, y0, w, h) {
+    const m = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+      const Y = y + y0;
+      if (Y < 0 || Y >= H) continue;
+      for (let x = 0; x < w; x++) {
+        const X = x + x0;
+        if (X < 0 || X >= W) continue;
+        const o = (Y * W + X) * 4, r = px[o], g = px[o + 1], b = px[o + 2];
+        const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        m[y * w + x] = white(px, o) - (mx < 60 ? 1 : mx < 110 ? (110 - mx) / 50 : 0);
+      }
+    }
+    return m;
+  }
+  function fineLine(ctx, line, text, quick) {
+    const R = rendered(text);
+    if (!R) return -1;
+    /* the size that makes the name as wide as the label */
+    const size0 = 44 * line.box.w / R.full.w;
+    if (!(size0 > 4 && size0 < 80)) return -1;
+    const { px, W, H } = ctx;
+    const pad = Math.ceil(size0 * 0.6) + 4;
+    const bx = line.box.x - pad, by = line.box.y - pad, bw = line.box.w + 2 * pad, bh = line.box.h + 2 * pad;
+    const key = bx + "," + by + "," + bw + "," + bh;
+    if (!ctx.sign || ctx.signKey !== key) { ctx.sign = signMap(px, W, H, bx, by, bw, bh); ctx.signKey = key; }
+    const M = ctx.sign;
+    let best = -1;
+    for (const k of quick ? [1] : [0.94, 1, 1.06]) {
+      const size = Math.round(size0 * k * 2) / 2, T = template(text, size);
+      if (!T) continue;
+      /* line the template's letters up with the label box */
+      const ox = line.box.x - bx - T.ink.x + Math.round((line.box.w - T.ink.w) / 2);
+      const oy = line.box.y - by - T.main.y + Math.round((line.box.h - T.main.h) / 2);
+      const reach = quick ? 1 : 2;
+      for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
+        let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, n = 0;
+        for (let y = 0; y < T.h; y++) {
+          const my = y + oy + dy;
+          if (my < 0 || my >= bh) continue;
+          const ro = y * T.w, mo = my * bw;
+          for (let x = 0; x < T.w; x++) {
+            const t = T.v[ro + x];
+            if (!t) continue;
+            const mx = x + ox + dx;
+            if (mx < 0 || mx >= bw) continue;
+            const m = M[mo + mx];
+            sx += t; sy += m; sxx += t * t; syy += m * m; sxy += t * m; n++;
+          }
+        }
+        if (n < 20) continue;
+        const cov = sxy - sx * sy / n, vx = sxx - sx * sx / n, vy = syy - sy * sy / n;
+        const r = vx > 0 && vy > 0 ? cov / Math.sqrt(vx * vy) : 0;
+        if (r > best) best = r;
+      }
+    }
+    return best;
+  }
+  function fineText(ctx, text, quick) {
+    const ls = ctx.lab && ctx.lab.lines;
+    if (!ls) return null;
+    if (ls.length === 1) return fineLine(ctx, ls[0], text, quick);
+    const words = text.split(" ");
+    if (words.length < 2) return fineLine(ctx, ls[1], text, quick) - 0.5;
+    let best = -2;
+    for (let i = 1; i < words.length; i++) {
+      const v = (fineLine(ctx, ls[0], words.slice(0, i).join(" "), quick) + fineLine(ctx, ls[1], words.slice(i).join(" "), quick)) / 2;
+      if (v > best) best = v;
+    }
+    return best;
+  }
+
   /* ── 4. amount badge ────────────────────────────────────── */
   let GLYPHS = null;
   const BW = 9, BH = 12;
@@ -808,17 +921,47 @@
     const { icon, lab, P } = ctx;
     let dBest = Infinity;
     for (const c of icon.values()) if (c.d < dBest) dBest = c.d;
+    /* the in-game picture is often zoomed in, or differs from the reference art; the name
+       label doesn't. So the label is read against every name, and a clear reading counts most. */
+    let wText = 0.45, tBest = null;
+    /* both judged by how far behind the best one a name is: the picture in colour distance,
+       the label in how well it reads */
     const score = c => {
       c.iconS = Math.exp(-(c.d - dBest) / 7);
       if (c.text === undefined) c.text = lab ? textScore(lab, c.label) : null;
-      return c.text == null ? c.iconS : 0.55 * c.iconS + 0.45 * Math.max(-0.2, c.text);
+      if (c.text == null) return c.iconS;
+      const textS = tBest == null ? Math.max(-0.2, c.text) : Math.exp(-(tBest - c.text) / 0.1);
+      return (1 - wText) * c.iconS + wText * textS;
     };
     let cands = (names ? names.map(n => icon.get(n)).filter(Boolean) : [...icon.values()]).map(c => ({ ...c }));
     /* gifts sit on gold, units on purple: never mix them */
     cands = cands.filter(c => (c.kind === "g") === P.gold);
     if (!cands.length) return [];
-    /* the label is only read for the closest-looking pictures (fast) */
-    if (!names && cands.length > TOPN) cands = cands.sort((a, b) => a.d - b.d).slice(0, TOPN);
+    if (lab) {
+      for (const c of cands) c.text = textScore(lab, c.label);
+      /* the closer look for the names the quick look liked best, and the closest pictures */
+      if (ctx.px) {
+        const quick = cands.slice().sort((a, b) => b.text - a.text).slice(0, 24);
+        const near = cands.slice().sort((a, b) => a.d - b.d).slice(0, 12);
+        const fine = new Set([...quick, ...near]);
+        const lo = Math.min(...[...fine].map(c => c.text));
+        ctx.fine = ctx.fine || new Map();
+        /* a quick pass (one size, a pixel each way), then the full one for the best 8 */
+        const look = (c, q) => { const k = c.label + (q ? "|q" : ""); if (!ctx.fine.has(k)) ctx.fine.set(k, fineText(ctx, c.label, q)); return ctx.fine.get(k); };
+        for (const c of fine) c.text = look(c, true);
+        for (const c of [...fine].sort((a, b) => b.text - a.text).slice(0, 8)) c.text = Math.max(c.text, look(c, false));
+        for (const c of cands) if (!fine.has(c)) c.text = Math.min(c.text, lo) - 0.3;  /* not looked at closely: below every name that was */
+      }
+      const byText = cands.slice().sort((a, b) => b.text - a.text);
+      const t1 = byText[0];
+      /* a label that reads well counts a bit more than the picture (the game often zooms the
+         picture in); one that doesn't read well only helps a little */
+      if (t1) { tBest = t1.text; wText = t1.text >= 0.55 ? 0.6 : t1.text >= 0.3 ? 0.45 : 0.25; }
+      if (!names && cands.length > TOPN) {
+        const keep = new Set(byText.slice(0, 12));
+        cands = cands.sort((a, b) => a.d - b.d).filter((c, i) => i < TOPN || keep.has(c));
+      }
+    } else if (!names && cands.length > TOPN) cands = cands.sort((a, b) => a.d - b.d).slice(0, TOPN);
     for (const c of cands) c.score = score(c);
     cands.sort((a, b) => b.score - a.score);
     cands = cands.slice(0, 8);
@@ -857,7 +1000,7 @@
       if (!t.full && t.vis < 0.55) { r.skip = "cut"; continue; }
       const P = iconPrep(px, W, H, t);
       const lab = t.full || t.cutTop ? readLabel(px, W, H, t) : null;
-      const ctx = { r, P, lab, icon: iconCoarse(P) };
+      const ctx = { r, P, lab, icon: iconCoarse(P), px, W, H };
       await ensure(ctx);
       const cands = rank(ctx);
       if (!cands.length) { r.skip = "unknown"; continue; }
