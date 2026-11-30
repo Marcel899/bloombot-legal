@@ -6907,3 +6907,149 @@ body:not(.col-on-inv) .col-bar{display:none}
 .ban-theme strong{font-size:.92rem}
 .ban-theme small{color:var(--muted);font-weight:700;font-size:.78rem}
 :root[data-bt] .ban-theme{border-color:rgba(var(--btr),.5);box-shadow:0 0 12px -4px rgba(var(--btr),.7)}
+
+/* ── Rarity glow (value cards, unit page): --rc is the rarity's colour as r,g,b.
+   The tags keep Marcel's colours; exclusive glows a lighter purple so it shows. ── */
+:is(.vcard,.u-card){--rc:120,132,156}
+:is(.vcard,.u-card)[data-r=godly]{--rc:214,106,207}
+:is(.vcard,.u-card)[data-r=exclusive]{--rc:146,88,226}
+:is(.vcard,.u-card)[data-r=leaderboard]{--rc:232,64,64}
+:is(.vcard,.u-card)[data-r=legendary]{--rc:255,84,60}
+:is(.vcard,.u-card)[data-r=item]{--rc:110,140,190}
+:is(.vcard,.u-card)[data-r=lowrarityvaluable]{--rc:31,190,160}
+.tone-info{--nc:20,174,234}.tone-tip{--nc:51,196,106}.tone-warn{--nc:245,160,40}.tone-hot{--nc:239,75,79}
+
+/* ── Value cards v2 ── */
+.vcard{--vp:14px;overflow:hidden;isolation:isolate;transition:transform .2s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .2s}
+.vcard::before{content:"";position:absolute;inset:0 0 auto 0;height:110px;z-index:-1;pointer-events:none;
+  background:radial-gradient(130% 100% at 0 0,rgba(var(--rc),.17),transparent 72%)}
+.vcard:hover{border-color:rgba(var(--rc),.6);box-shadow:0 16px 30px -18px rgba(var(--rc),.85),inset 0 2px 0 rgba(255,255,255,.05)}
+.vpic{position:relative;flex:none;display:grid;place-items:center;width:58px;height:58px;border-radius:15px;
+  background:radial-gradient(circle at 50% 62%,rgba(var(--rc),.45),rgba(var(--rc),.1) 66%,transparent 72%),rgba(255,255,255,.03);
+  box-shadow:inset 0 0 0 1px rgba(var(--rc),.35),inset 0 -8px 14px -10px rgba(0,0,0,.6)}
+.vpic .vimg{width:50px;height:50px;padding:0;background:none;border-radius:0;filter:drop-shadow(0 3px 4px rgba(0,0,0,.45));transition:transform .3s cubic-bezier(.3,1.5,.5,1)}
+.vcard:hover .vpic .vimg{transform:scale(1.1) rotate(-4deg)}
+.vgrid:not(.list) .vtop{min-height:62px}
+.vrank{top:10px;right:10px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.06);font-size:.74rem;line-height:1.5}
+.vrank.top1,.u-rank.top1{background:linear-gradient(180deg,#ffe27a,#e0a810);color:#3a2a00;box-shadow:0 2px 8px -2px rgba(245,197,66,.7)}
+.vrank.top2,.u-rank.top2{background:linear-gradient(180deg,#f2f5fa,#aeb8c8);color:#27303d;box-shadow:0 2px 8px -2px rgba(200,210,225,.6)}
+.vrank.top3,.u-rank.top3{background:linear-gradient(180deg,#f3b47c,#b8682c);color:#3a1d00;box-shadow:0 2px 8px -2px rgba(224,154,90,.6)}
+.vval .vnum{font-size:1.55rem;letter-spacing:-.01em;line-height:1.1}
+.vst.st-swing{background:rgba(169,79,255,.16);color:#c9a2ff}
+.vst.st-stable{background:rgba(255,255,255,.08);color:var(--soft)}
+.spark{opacity:.92;transition:opacity .2s}.vcard:hover .spark{opacity:1}
+/* the staff note, one line at the bottom of the card */
+.vnote{display:flex;align-items:center;gap:7px;margin:2px calc(-1 * var(--vp)) calc(-1 * var(--vp));padding:7px var(--vp);
+  font-size:.8rem;font-weight:700;color:var(--soft);background:rgba(var(--nc),.13);border-top:1px solid rgba(var(--nc),.35)}
+.vnote img{width:16px;height:16px;flex:none}
+.vnote span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vgrid.list .vpic{width:44px;height:44px;border-radius:12px}
+.vgrid.list .vpic .vimg{width:38px;height:38px}
+.vgrid.list .vcard::before{height:100%;background:radial-gradient(60% 140% at 0 50%,rgba(var(--rc),.14),transparent 70%)}
+.vgrid.list .vnote{grid-column:1/-1;margin:0;padding:4px 10px;border-radius:8px;border:1px solid rgba(var(--nc),.3)}
+@media (max-width:600px){
+  .vcard{--vp:10px}
+  .vpic{width:46px;height:46px;border-radius:12px}
+  .vpic .vimg{width:40px;height:40px}
+  .vval .vnum{font-size:1.25rem}
+}
+/* quick view: the note in full */
+.vm-note{display:flex;align-items:flex-start;gap:10px;margin:12px 0 0;padding:10px 14px;border-radius:12px;font-weight:700;font-size:.92rem;line-height:1.45;
+  color:var(--text);background:rgba(var(--nc),.13);border:1px solid rgba(var(--nc),.38)}
+.vm-note img{width:20px;height:20px;flex:none;margin-top:1px}
+[data-theme=light] .vpic{background:radial-gradient(circle at 50% 62%,rgba(var(--rc),.32),rgba(var(--rc),.08) 66%,transparent 72%),#f6f8fb}
+[data-theme=light] .vcard::before{background:radial-gradient(130% 100% at 0 0,rgba(var(--rc),.12),transparent 72%)}
+[data-theme=light] .vnote{color:var(--text);background:rgba(var(--nc),.1)}
+[data-theme=light] .vst.st-swing{background:#f1e6ff;color:#6a2fc0}
+[data-theme=light] .vrank{background:#eef1f5}
+@media (prefers-reduced-motion:reduce){.vcard:hover .vpic .vimg{transform:none}}
+
+/* ── Unit page v2 ── */
+.u-card{overflow:hidden}
+.u-card::after{content:"";position:absolute;inset:0 0 auto;height:260px;z-index:-1;pointer-events:none;border-radius:11px 11px 0 0;
+  background:radial-gradient(55% 120% at 0 0,rgba(var(--rc),.22),transparent 72%),radial-gradient(40% 90% at 100% 0,rgba(var(--rc),.08),transparent 70%)}
+.u-pic{position:relative;flex:none;display:grid;place-items:center;width:112px;height:112px;border-radius:22px;border:3px solid #0c0e12;
+  background:radial-gradient(circle at 50% 60%,rgba(var(--rc),.55),rgba(var(--rc),.12) 64%,transparent 72%),var(--card-2);
+  box-shadow:0 10px 26px -12px rgba(var(--rc),.9),inset 0 0 0 1px rgba(var(--rc),.4),inset 0 -12px 20px -14px rgba(0,0,0,.7)}
+.u-pic .u-img{width:90px;height:90px;border:0;border-radius:0;background:none;padding:0;filter:drop-shadow(0 6px 8px rgba(0,0,0,.5));transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
+.u-pic:hover .u-img{transform:scale(1.08) rotate(-4deg)}
+.u-stat.big{background:linear-gradient(135deg,rgba(var(--rc),.16),rgba(var(--rc),.03)),var(--card-2);border-color:rgba(var(--rc),.35)}
+.u-stat.big .u-val{font-size:2rem;line-height:1.05;letter-spacing:-.01em}
+.u-note-slot:empty{display:none}
+/* staff note callout */
+.u-note{display:flex;align-items:flex-start;gap:14px;padding:14px 16px;border-radius:14px;
+  background:linear-gradient(90deg,rgba(var(--nc),.17),rgba(var(--nc),.04));border:1px solid rgba(var(--nc),.42);box-shadow:inset 4px 0 0 rgb(var(--nc))}
+.u-note-i{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:rgba(var(--nc),.2)}
+.u-note-i img{width:24px;height:24px}
+.u-note-b{flex:1;min-width:0}
+.u-note-top{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin-bottom:3px}
+.u-note-top strong{color:rgb(var(--nc));font-size:.8rem;font-weight:900;text-transform:uppercase;letter-spacing:.07em;filter:brightness(1.25)}
+.u-note-by{color:var(--muted);font-size:.78rem;font-weight:700}
+.u-note-t{color:var(--text);font-size:1rem;line-height:1.5;overflow-wrap:anywhere}
+.u-note-t p{margin:0}.u-note-t p+p{margin-top:6px}
+.u-note-ed{flex:none;align-self:center;padding:5px 12px;border-radius:9px;border:1px solid rgba(var(--nc),.45);background:rgba(var(--nc),.12);color:var(--text);font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}
+.u-note-ed:hover{background:rgba(var(--nc),.22)}
+.u-note-add{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;width:100%;padding:10px 14px;border-radius:12px;border:2px dashed rgba(255,255,255,.14);
+  background:none;color:var(--soft);font:inherit;font-weight:800;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.u-note-add:hover{border-color:rgba(20,174,234,.6);background:rgba(20,174,234,.06);color:var(--text)}
+.u-note-add img{width:20px;height:20px}
+.u-note-add small{margin-left:auto;color:var(--muted);font-weight:700;font-size:.78rem}
+.u-note-form{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;border:1px solid rgba(var(--nc),.45);background:rgba(var(--nc),.07)}
+.u-note-tones{display:flex;flex-wrap:wrap;gap:6px;background:none;padding:0;border:0}
+.u-note-tones button{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card-2);color:var(--soft);font:inherit;font-size:.84rem;font-weight:800;cursor:pointer}
+.u-note-tones button img{width:16px;height:16px}
+.u-note-tones button.on{color:#fff;border-color:rgba(var(--nc),.8);background:rgba(var(--nc),.3);box-shadow:none}
+.u-note-in{width:100%;box-sizing:border-box;min-height:84px;height:auto;flex:none;resize:vertical;padding:10px 12px;font:inherit;line-height:1.45}
+.u-note-acts{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.u-note-n{margin-right:auto;color:var(--muted);font-size:.78rem;font-weight:800;font-variant-numeric:tabular-nums}
+/* right column: quick read over the trade ads */
+.u-side{display:flex;flex-direction:column;gap:18px;min-width:0}
+.u-side>.panel{margin:0}
+.u-readp{padding:20px 22px}
+.u-read{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.u-read li{display:flex;align-items:flex-start;gap:11px;padding:10px 12px;border-radius:12px;background:var(--card-2);border:1px solid var(--border);border-left-width:3px}
+.u-read li.good{border-left-color:#33c46a}.u-read li.warn{border-left-color:#f5a028}
+.u-read li img{width:22px;height:22px;flex:none;margin-top:1px}
+.u-read-t{color:var(--soft);font-size:.9rem;line-height:1.45}
+.u-read-t p{margin:0}.u-read-t strong{color:var(--text)}
+.u-read-f{margin:10px 0 0;color:var(--muted);font-size:.76rem;font-weight:700}
+/* price range next to "Price history" */
+.u-chh{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;margin-bottom:12px}
+.panel .u-chh h2.u-h{margin:0}
+.u-range{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.8rem;font-weight:800;font-variant-numeric:tabular-nums}
+.u-rbar{position:relative;width:120px;height:6px;border-radius:6px;background:rgba(255,255,255,.1)}
+.u-rbar i{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #0c0e12;transform:translate(-50%,-50%);box-shadow:0 0 0 3px rgba(255,255,255,.12)}
+.u-rhi{color:var(--soft)}
+@media (max-width:600px){
+  .u-pic{width:84px;height:84px;border-radius:18px}
+  .u-pic .u-img{width:68px;height:68px}
+  .u-stat.big .u-val{font-size:1.6rem}
+  .u-note{padding:12px;gap:10px}
+  .u-note-i{width:34px;height:34px}
+  .u-note-add small{margin-left:0;flex-basis:100%}
+  .u-readp{padding:16px}
+}
+[data-theme=light] .u-pic{border-color:var(--line-2);background:radial-gradient(circle at 50% 60%,rgba(var(--rc),.38),rgba(var(--rc),.08) 64%,transparent 72%),#fff}
+[data-theme=light] .u-card::after{background:radial-gradient(55% 120% at 0 0,rgba(var(--rc),.14),transparent 72%)}
+[data-theme=light] .u-read li{background:#fff;border-color:var(--line)}
+[data-theme=light] .u-read li.good{border-left-color:#3aa52c}[data-theme=light] .u-read li.warn{border-left-color:#d98a10}
+[data-theme=light] .u-note-top strong{filter:brightness(.7)}
+[data-theme=light] .u-note-add{border-color:rgba(20,32,52,.18)}
+[data-theme=light] .u-note-tones button{background:#fff}
+[data-theme=light] .u-note-tones button.on{color:var(--text)}
+[data-theme=light] .u-rbar{background:rgba(20,32,52,.12)}
+[data-theme=light] .u-rbar i{border-color:#5b6b8a}
+.u-chart{height:auto;min-height:0}
+.u-read li{margin:0}
+
+/* ── Match my banner: more of the site follows your colours ── */
+:root[data-bt] :is(.tile,.hcard):hover{border-color:rgba(var(--btr),.6);box-shadow:0 16px 30px -18px rgba(var(--btr),.85),inset 0 2px 0 rgba(255,255,255,.05)}
+:root[data-bt] :is(select,.search,textarea):focus{border-color:rgba(var(--btr),.85);box-shadow:0 0 0 3px rgba(var(--btr),.25)}
+:root[data-bt] .totop{background:var(--bt-fill);border-color:rgba(0,0,0,.55);color:#fff;box-shadow:0 6px 18px -6px rgba(var(--btr),.85)}
+:root[data-bt] .brick.more-btn{--gl:var(--btr)}
+:root[data-bt] .brick.more-btn:hover{border-color:rgba(var(--btr),.8)}
+:root[data-bt] .ban-theme{background:linear-gradient(90deg,rgba(var(--btr),.16),transparent 75%),var(--card-2);box-shadow:inset 4px 0 0 var(--bt1),0 0 14px -6px rgba(var(--btr),.7)}
+:root[data-bt=rainbow] .ban-theme{box-shadow:inset 4px 0 0 #a94fff,0 0 14px -6px rgba(var(--btr),.7)}
+.me-bt.on .me-bt-sw{box-shadow:0 0 0 2px var(--bt1,#28a828),0 0 10px rgba(var(--btr,40,168,40),.6)}
+/* the fade between colours (js/app.js starts it) */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.42s;animation-timing-function:cubic-bezier(.3,.6,.3,1)}

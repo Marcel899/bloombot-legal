@@ -16,8 +16,21 @@
 
   const statusKind = st => {
     const s = String(st || "").toLowerCase();
-    return /ris|up|incr/.test(s) ? "up" : /drop|fall|down|decr/.test(s) ? "down" : /over/.test(s) ? "over" : /under/.test(s) ? "under" : /stab/.test(s) ? "stable" : "other";
+    return /ris|up|incr/.test(s) ? "up" : /drop|fall|down|decr/.test(s) ? "down" : /over|infl/.test(s) ? "over" : /under/.test(s) ? "under"
+      : /^stab/.test(s) ? "stable" : /unstab|fluct|volat/.test(s) ? "swing" : "other";
   };
+  /* "N/A" and "Outdated" say nothing on a card */
+  const showStatus = st => !!st && !/^(n\/?a|none|-|outdated)$/i.test(String(st).trim());
+  const rarKey = r => String(r || "").toLowerCase().replace(/\W/g, "");
+  let notes = {};
+  function noteLine(n, cls) {
+    const t = BB.NOTE_TONES[n.tone] || BB.NOTE_TONES.info;
+    const box = el("div", cls + " tone-" + (BB.NOTE_TONES[n.tone] ? n.tone : "info"));
+    const i = el("img"); i.src = t.icon; i.alt = "";
+    box.append(i, el("span", null, n.note.replace(/[*_`~>#]/g, "").replace(/\s+/g, " ")));
+    box.title = t.label + ": " + n.note;
+    return box;
+  }
   function demandBar(d) {
     const n = demandNum(d), box = el("span", "vdem");
     box.append(el("span", "vdem-l", "Demand"));
@@ -33,13 +46,20 @@
   function card(it, rank) {
     const c = el("button", "vcard");
     c.type = "button";
+    c.dataset.r = rarKey(it.rarity) || "none";
     c.onclick = () => open(it);
-    if (rank) c.append(el("span", "vrank" + (rank <= 3 ? " top" + rank : ""), "#" + rank));
+    if (rank) {
+      const rk = el("span", "vrank" + (rank <= 3 ? " top" + rank : ""), "#" + rank);
+      rk.title = "#" + rank + " by value";
+      c.append(rk);
+    }
     const top = el("div", "vtop");
-    top.append(BB.itemImg(it, "vimg"));
+    const pic = el("span", "vpic");
+    pic.append(BB.itemImg(it, "vimg"));
+    top.append(pic);
     const t = el("div", "vtitle");
     t.append(el("strong", null, it.name));
-    if (it.rarity) t.append(el("span", "rar r-" + it.rarity.toLowerCase().replace(/\W/g, ""), cap(it.rarity)));
+    if (it.rarity) t.append(el("span", "rar r-" + rarKey(it.rarity), cap(it.rarity)));
     top.append(t);
     if (favs.has(it.name)) { const st = el("span", "vstar", "★"); st.title = "On your wishlist"; top.append(st); }
     const val = el("div", "vval");
@@ -47,7 +67,7 @@
     if (it.oc) { const oc = el("span", "oc", "O/C"); oc.title = "Owner's choice: no fixed value"; val.append(oc); }
     const badge = changeBadge(it.change_30d);
     if (badge) val.append(badge);
-    if (it.status) val.append(el("span", "vst st-" + statusKind(it.status), it.status));
+    if (showStatus(it.status)) val.append(el("span", "vst st-" + statusKind(it.status), it.status));
     const meta = el("div", "vmeta");
     meta.append(demandBar(it.demand));
     const spark = el("div", "spark");
@@ -55,6 +75,8 @@
     if (it._spark === undefined) it._spark = BB.chart(it.history, 200, 40);
     spark.innerHTML = it._spark;
     c.append(top, val, meta, spark);
+    const n = notes[it.name];
+    if (n) { c.classList.add("has-note"); c.append(noteLine(n, "vnote")); }
     return c;
   }
 
@@ -111,8 +133,9 @@
     const stat = (k, v) => { const s = el("div", "vm-stat"); s.append(el("span", null, k), el("strong", null, v)); return s; };
     stats.append(stat("Value", it.value_text || BB.fmt(it.est)), stat("Demand", it.demand || "?"), stat("Status", it.status || "?"),
       stat("30 days", it.change_30d == null ? "–" : (it.change_30d > 0 ? "+" : "") + it.change_30d + "%"));
+    const sn = notes[it.name];
+    const noteBox = sn ? noteLine(sn, "vm-note") : null;
     const ch = el("div", "vm-chart");
-    BB.interactiveChart(ch, it.history);
     const changes = el("div", "vm-changes");
     const hist = (it.history || []).filter(p => p[1] > 0);
     if (hist.length > 1) {
@@ -157,8 +180,11 @@
     acts.append(full, add, star);
     if (BB.alertButton) acts.append(BB.alertButton(it));
     acts.append(share);
-    body.append(head, stats, ch, changes, acts);
+    body.append(head, stats);
+    if (noteBox) body.append(noteBox);
+    body.append(ch, changes, acts);
     m.hidden = false;
+    BB.interactiveChart(ch, it.history);   /* once it's on screen, so it's drawn at its real width */
     document.body.classList.add("noscroll");
     $("vmclose").focus();
   }
@@ -214,5 +240,8 @@
     if (newest) $("vupdated").textContent = "Synced " + BB.ago(newest);
     render();
     fromHash();
+    /* staff notes arrive after the values; draw again only if there are any */
+    notes = await BB.unitNotes();
+    if (Object.keys(notes).length) render();
   });
 })();

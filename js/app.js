@@ -415,7 +415,9 @@
     const pts = (points || []).map(p => p && [new Date(p[0]).getTime(), Number(p[1])]).filter(p => p && isFinite(p[0]) && isFinite(p[1]) && p[1] > 0);
     box.replaceChildren();
     if (!pts.length) { box.append(BB.el("p", "empty", "No price history yet.")); return; }
-    const W = 600, H = 220, PL = 8, PR = 52, PT = 14, PB = 26;
+    /* drawn at the box's own width (600 when it isn't on the page yet), so a phone gets
+       readable labels and a full-height chart instead of a shrunken copy */
+    const W = Math.round(Math.min(600, Math.max(280, (box.clientWidth || 612) - 12))), H = 220, PL = 8, PR = 52, PT = 14, PB = 26;
     const now = Date.now();
     const x0 = pts[0][0], x1 = Math.max(now, x0 + 864e5);
     let lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1]));
@@ -470,6 +472,30 @@
   /* Several scripts on one page ask for the list at once (search, popup, the
      page itself): they share one download, and each still gets its own copy. */
   let vMem = null, vLoading = null;
+  /* Staff notes on units (sql/unit-notes.sql): { "Grim Gardener": {note, tone, author_name, updated_at} }.
+     Empty until the SQL has run; read once per page. */
+  let notesP = null;
+  BB.unitNotes = fresh => {
+    if (!notesP || fresh) notesP = (async () => {
+      try {
+        const { data, error } = await BB.sb.from("unit_notes").select("name,note,tone,author_name,updated_at").limit(2000);
+        return error ? {} : Object.fromEntries((data || []).map(r => [r.name, r]));
+      } catch (e) { return {}; }
+    })();
+    return notesP;
+  };
+  BB.NOTE_TONES = {
+    info: { label: "Note", icon: "img/news_chat.png" },
+    tip: { label: "Tip", icon: "img/lightning.png" },
+    warn: { label: "Careful", icon: "img/warning.png" },
+    hot: { label: "Hot right now", icon: "img/rise.png" },
+  };
+  BB.setUnitNote = async (name, note, tone, author) => {
+    const { data, error } = await BB.sb.rpc("unit_note_set", { p_name: name, p_note: note, p_tone: tone, p_author: author || null });
+    if (error) throw error;
+    BB.unitNotes(true);
+    return data;
+  };
   BB.loadValues = async () => {
     if (vMem && Date.now() - vMem.t < 6e5) return prep(JSON.parse(vMem.s));
     try {
@@ -1666,6 +1692,20 @@
     root.dataset.bt = k;
     try { localStorage.setItem("bb_bantheme_k", k); } catch (e) { /* this page only */ }
   };
+  /* The phone's browser bar takes a dark (or light) tint of the banner too */
+  const tintBar = () => {
+    const root = document.documentElement, m = document.querySelector('meta[name="theme-color"]');
+    if (!m) return;
+    const light = root.getAttribute("data-theme") === "light", base = light ? "#eef3f8" : "#13151b";
+    const a = root.dataset.bt ? getComputedStyle(root).getPropertyValue("--bta").trim() : "";
+    if (!/^#[0-9a-f]{6}$/i.test(a)) { m.setAttribute("content", base); return; }
+    const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), x = hex(base), y = hex(a), k = light ? 0.18 : 0.28;
+    m.setAttribute("content", "#" + x.map((v, i) => Math.round(v * (1 - k) + y[i] * k).toString(16).padStart(2, "0")).join(""));
+  };
+  try {
+    new MutationObserver(tintBar).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bt", "data-theme"] });
+    tintBar();
+  } catch (e) { /* old browser: the bar keeps the site colour */ }
   /* Switches and swatches that show the setting (account menu, profile); a watcher returns false to stop */
   const btWatch = new Set();
   BB.onBannerTheme = fn => { btWatch.add(fn); };

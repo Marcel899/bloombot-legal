@@ -1280,8 +1280,11 @@ unit_body = f"""<main class="wrap unitp" id="main">
 <nav class="u-crumbs" aria-label="Breadcrumb"><a href="values.html">Values</a><span aria-hidden="true">›</span><span id="ucrumb">Unit</span></nav>
 <article class="panel u-card" id="ucard"><div class="u-seed" id="useed"><h1 id="uname">Garden Tower Defense unit value</h1><p id="uline">Loading the latest value…</p></div></article>
 <section class="u-grid" id="usec">
-<div class="panel u-chartp"><h2 class="u-h">Price history</h2><div class="vm-chart u-chart" id="uchart"></div><div id="uchanges"></div></div>
+<div class="panel u-chartp"><div class="u-chh"><h2 class="u-h">Price history</h2><div class="u-range" id="urange"></div></div><div class="vm-chart u-chart" id="uchart"></div><div id="uchanges"></div></div>
+<div class="u-side">
+<div class="panel u-readp" id="uread-sec" hidden><h2 class="u-h">Quick read</h2><ul class="u-read" id="uread"></ul><p class="u-read-f">From the value list's own numbers, updated live.</p></div>
 <div class="panel u-adsp"><div class="upop-sh"><h2 class="u-h">Live trade ads with <span id="uadsn"></span></h2><a href="trades.html" id="uadsall">All trade ads &rarr;</a></div><div class="u-ads" id="uads"><p class="hint">Loading…</p></div></div>
+</div>
 </section>
 <section class="panel u-simp" id="usim-sec"><h2 class="u-h">Worth about the same</h2><div class="u-sim" id="usim"></div></section>
 <section class="panel guide" id="uabout"></section>
