@@ -10,6 +10,11 @@
     sb: null, session: null, ready: false,
     onAuth(fn) { listeners.push(fn); if (BB.ready) fn(BB.session); },
   };
+  /* Match my banner: the last colours, straight away, so the page doesn't flash the default first */
+  try {
+    const k = localStorage.getItem("bb_bantheme") === "1" && localStorage.getItem("bb_bantheme_k");
+    if (k && /^[a-z]+$/.test(k)) document.documentElement.dataset.bt = k;
+  } catch (e) { /* storage blocked: no theme */ }
 
   /* ── helpers ─────────────────────────────────────────────── */
   BB.el = (tag, cls, text) => {
@@ -1015,9 +1020,28 @@
     });
     const extra = [];
     if (!u.hasDiscord) extra.push(act("plus", "Connect Discord", () => connectDialog(true)), sep());
+    /* Match my banner: a switch with a swatch of your banner; the menu stays open */
+    const bt = BB.el("button", "me-item me-bt");
+    bt.type = "button";
+    bt.setAttribute("role", "menuitemcheckbox");
+    const sw = BB.el("span", "me-bt-sw pban");
+    bt.append(sw, BB.el("span", null, "Match my banner"), BB.el("span", "me-tog"));
+    const btSync = () => {
+      if (bt.dataset.live && !bt.isConnected) return false;   /* the menu was rebuilt */
+      const on = BB.bannerThemeOn();
+      bt.classList.toggle("on", on);
+      bt.setAttribute("aria-checked", String(on));
+      BB.getBanner(u.id).then(k => BB.paintBanner(sw, k, u.id));
+    };
+    btSync();
+    bt.dataset.live = "1";
+    BB.onBannerTheme(btSync);
+    bt.title = "Colour the website like your profile banner";
+    bt.onclick = e => { e.stopPropagation(); BB.setBannerTheme(!BB.bannerThemeOn()); btSync(); };
     menu.append(head, sep(), ...extra,
       dmLink,
       link("profile.html#edit", "gear", "Edit profile"),
+      bt,
       link("trades.html?mine=1", "trading", "My trade ads"),
       tiles,
       sep(),
@@ -1629,9 +1653,43 @@
   BB.setBanner = async key => {
     const ev = BB.EVENT_BANNERS.some(b => b[0] === BB.bannerParts(key).color);
     const { error } = await BB.sb.rpc(ev ? "adv_set_banner" : "set_my_banner", { b: key });
-    if (!error) bannerCache[BB.user(BB.session).id] = key;
+    if (!error) { bannerCache[BB.user(BB.session).id] = key; BB.applyBannerTheme().then(btTell); }
     return error;
   };
+  /* ── Match my banner: the whole site in the colours of your profile banner ── */
+  BB.bannerThemeOn = () => { try { return localStorage.getItem("bb_bantheme") === "1"; } catch (e) { return false; } };
+  BB.applyBannerTheme = async () => {
+    const root = document.documentElement, u = BB.session && BB.user(BB.session);
+    if (!BB.bannerThemeOn() || !u || !u.id) { delete root.dataset.bt; return; }
+    const k = BB.paintBanner({ dataset: {} }, await BB.getBanner(u.id), u.id);
+    if (!BB.bannerThemeOn()) return;
+    root.dataset.bt = k;
+    try { localStorage.setItem("bb_bantheme_k", k); } catch (e) { /* this page only */ }
+  };
+  /* Switches and swatches that show the setting (account menu, profile); a watcher returns false to stop */
+  const btWatch = new Set();
+  BB.onBannerTheme = fn => { btWatch.add(fn); };
+  const btTell = () => btWatch.forEach(fn => { try { if (fn() === false) btWatch.delete(fn); } catch (e) { btWatch.delete(fn); } });
+  /* Cross-fade the whole page into the new colours (gradients can't be transitioned in CSS) */
+  const btSwap = async fn => {
+    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return fn();
+    try { await document.startViewTransition(fn).updateCallbackDone; } catch (e) { /* skipped: the change still happened */ }
+  };
+  BB.setBannerTheme = async on => {
+    try { localStorage.setItem("bb_bantheme", on ? "1" : "0"); } catch (e) { /* this page only */ }
+    const u = BB.session && BB.user(BB.session);
+    if (on && u) await BB.getBanner(u.id);       /* fetch first, so the fade doesn't wait on the network */
+    await btSwap(() => { if (!on) delete document.documentElement.dataset.bt; return BB.applyBannerTheme(); });
+    btTell();
+  };
+  /* Live preview while picking a banner (the profile page), before it is saved */
+  BB.previewBannerTheme = key => {
+    const u = BB.session && BB.user(BB.session), root = document.documentElement;
+    if (!BB.bannerThemeOn() || !u) return;
+    const k = BB.paintBanner({ dataset: {} }, key, u.id);
+    if (root.dataset.bt !== k) btSwap(() => { root.dataset.bt = k; });
+  };
+  BB.onAuth(() => { BB.applyBannerTheme(); });
 
   /* ── "Message on Bloombot" card for a trader's profile (page and popup) ──
      Starts with a plain Message button, then asks dm_can_message whether a

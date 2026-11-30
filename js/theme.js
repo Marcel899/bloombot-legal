@@ -23,6 +23,11 @@
   f.href = "/fonts/fonts.css?v=1";
   document.head.appendChild(f);
   apply(saved() === "light" ? "light" : "dark");
+  /* "Match my banner": the last banner colours, before the first paint (js/app.js checks them after sign-in) */
+  try {
+    var bt = localStorage.getItem("bb_bantheme") === "1" && localStorage.getItem("bb_bantheme_k");
+    if (bt && /^[a-z]+$/.test(bt)) root.setAttribute("data-bt", bt);
+  } catch (e) {}
   document.addEventListener("DOMContentLoaded", function () {
     apply(root.getAttribute("data-theme"));
     var b = document.getElementById("themebtn");

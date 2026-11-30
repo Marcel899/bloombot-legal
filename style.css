@@ -6774,3 +6774,136 @@ body:not(.col-on-inv) .col-bar{display:none}
 .dm-safe-lock{flex:none;width:28px;font-size:1.35rem;line-height:1;text-align:center}
 .dm-safes{margin:6px auto 10px;width:100%;max-width:420px}
 .dm-safes .dm-safe{margin:0;width:100%;max-width:none;box-sizing:border-box}
+
+/* ── Match my banner: the site takes the colours of your profile banner ──
+   (account menu → Match my banner; js/app.js sets <html data-bt=…>).
+   --bt1/--bt2/--bt3 are the banner's colours, --btr its glow (r,g,b),
+   --bt-line the strip used for the top bar, footer and loading bar. */
+:root[data-bt]{--bt-line:linear-gradient(90deg,var(--bt1),var(--bt2),var(--bt3),var(--bt1))}
+:root[data-bt=green]{--bt1:#3cc43c;--bt2:#9be86f;--bt3:#1d7a1d;--btr:60,196,60}
+:root[data-bt=blue]{--bt1:#5865f2;--bt2:#14aeea;--bt3:#7d8cff;--btr:70,140,240}
+:root[data-bt=purple]{--bt1:#a94fff;--bt2:#d6a6ff;--bt3:#6a35d0;--btr:169,79,255}
+:root[data-bt=red]{--bt1:#ff5a4a;--bt2:#ffa26a;--bt3:#c22828;--btr:255,90,74}
+:root[data-bt=orange]{--bt1:#ffb020;--bt2:#e0502a;--bt3:#c0408a;--btr:240,120,40}
+:root[data-bt=yellow]{--bt1:#ffe27a;--bt2:#e0a810;--bt3:#fff2b0;--btr:245,200,60}
+:root[data-bt=ocean]{--bt1:#14aeea;--bt2:#12d0b0;--bt3:#0f7fc0;--btr:20,180,200}
+:root[data-bt=candy]{--bt1:#ff7ac8;--bt2:#c08bff;--bt3:#ffb3de;--btr:255,122,200}
+:root[data-bt=night]{--bt1:#7d8cff;--bt2:#b8c4ff;--bt3:#3a4a8a;--btr:110,130,230}
+:root[data-bt=rainbow]{--bt1:#dc3232;--bt2:#28a828;--bt3:#a94fff;--btr:169,79,255;--bt-line:linear-gradient(90deg,#dc3232,#f5a623,#f5c83c,#28a828,#14aeea,#a94fff,#dc3232)}
+:root[data-bt=aurora]{--bt1:#50ffb4;--bt2:#8c5aff;--bt3:#3ad0ff;--btr:80,230,190}
+:root[data-bt=lava]{--bt1:#ffcf3a;--bt2:#ff6a1a;--bt3:#d0200e;--btr:255,106,26}
+:root[data-bt=galaxy]{--bt1:#a94fff;--bt2:#5b6bff;--bt3:#ff7ac8;--btr:150,90,255}
+:root[data-bt=royal]{--bt1:#ffd76a;--bt2:#b56bff;--bt3:#7a2fd0;--btr:205,120,255;--bt-line:linear-gradient(90deg,#7a2fd0,#b56bff,#ffd76a,#fff1b8,#ffd76a,#b56bff,#7a2fd0)}
+:root[data-bt=ancient]{--bt1:#ffd76a;--bt2:#fff1b8;--bt3:#e0a010;--btr:255,190,40;--bt-line:linear-gradient(90deg,#8a5200,#e0a010,#ffd76a,#fff1b8,#ffc23a,#b87400,#8a5200)}
+:root[data-bt=xmas]{--bt1:#e23a48;--bt2:#f3efe6;--bt3:#2aa35c;--btr:226,58,72;--bt-line:repeating-linear-gradient(135deg,#d62f3d 0 9px,#f3efe6 9px 13px,#1f8a4c 13px 22px,#f3efe6 22px 26px)}
+:root[data-bt=xmasgold]{--bt1:#fff1a8;--bt2:#f0b928;--bt3:#c0800c;--btr:240,185,40;--bt-line:linear-gradient(90deg,#c0800c,#f0b928,#fff1a8,#f0b928,#c0800c)}
+
+/* --bta/--bta2: deeper versions for filled buttons (white text stays readable);
+   --bt-fill: the fill of an active chip or tab; --bt-wash: the tint over the hero picture */
+:root[data-bt]{--bt-fill:linear-gradient(135deg,var(--bta),var(--bta2));
+  --bt-wash:linear-gradient(115deg,color-mix(in srgb,var(--bt1) 62%,transparent),color-mix(in srgb,var(--bt2) 52%,transparent) 50%,color-mix(in srgb,var(--bt3) 62%,transparent))}
+:root[data-bt=green]{--bta:#2fae2f;--bta2:#17701c}
+:root[data-bt=blue]{--bta:#5865f2;--bta2:#1294d0}
+:root[data-bt=purple]{--bta:#9a45f0;--bta2:#5e2fc0}
+:root[data-bt=red]{--bta:#e8473a;--bta2:#b52424}
+:root[data-bt=orange]{--bta:#f08a1a;--bta2:#cf4524}
+:root[data-bt=yellow]{--bta:#e0a810;--bta2:#b07a00}
+:root[data-bt=ocean]{--bta:#1499d6;--bta2:#0f9c8a}
+:root[data-bt=candy]{--bta:#f05cb0;--bta2:#9a62f0}
+:root[data-bt=night]{--bta:#5b6bff;--bta2:#33407e}
+:root[data-bt=rainbow]{--bta:#d83a3a;--bta2:#8a46e0;--bt-fill:linear-gradient(90deg,#d83a3a,#e0861a,#2a9e3a,#1a8fd0,#8a46e0);
+  --bt-wash:linear-gradient(100deg,rgba(220,50,50,.6),rgba(245,166,35,.55) 22%,rgba(245,200,60,.5) 38%,rgba(40,168,40,.55) 55%,rgba(20,174,234,.58) 74%,rgba(169,79,255,.62))}
+:root[data-bt=aurora]{--bta:#16b48c;--bta2:#7146f0}
+:root[data-bt=lava]{--bta:#f2641c;--bta2:#c21d0d;--bt-fill:linear-gradient(135deg,#f0a020,#f2641c 45%,#c21d0d)}
+:root[data-bt=galaxy]{--bta:#8a46ff;--bta2:#4a56e8;--bt-fill:linear-gradient(135deg,#c050d0,#8a46ff 45%,#4a56e8)}
+:root[data-bt=royal]{--bta:#7a2fd0;--bta2:#b8861c;--bt-fill:linear-gradient(135deg,#6a28c0,#9a50e8 55%,#c8962a);
+  --bt-wash:linear-gradient(115deg,rgba(122,47,208,.62),rgba(181,107,255,.5) 50%,rgba(255,196,60,.6))}
+:root[data-bt=ancient]{--bta:#d09412;--bta2:#8a5200;--bt-fill:linear-gradient(135deg,#e6ac20,#b87400 60%,#8a5200)}
+:root[data-bt=xmas]{--bta:#d62f3d;--bta2:#1f8a4c;--bt-fill:linear-gradient(135deg,#d62f3d,#b8222f 50%,#1f8a4c)}
+:root[data-bt=xmasgold]{--bta:#e0a820;--bta2:#a86e08}
+
+/* the hero picture is tinted in your colours */
+:root[data-bt] .hero::before{background:var(--bt-wash),url(img/garden-blur.jpg) center 35%/cover;background-blend-mode:color,normal}
+:root[data-bt][data-theme=light] .hero::before{background:var(--bt-wash),url(img/garden-light.jpg) center 38%/cover;background-blend-mode:color,normal}
+
+/* every "selected" state: filter chips, tabs, the open page in the top bar */
+:root[data-bt] .chip.on:not(.star-chip),:root[data-bt] .tagb.on,:root[data-bt] .seg button.on{
+  background:var(--bt-fill);border-color:transparent;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.35);
+  box-shadow:0 2px 10px -2px rgba(var(--btr),.75),inset 0 1px 0 rgba(255,255,255,.22)}
+:root[data-bt] .chip.on:not(.star-chip) svg{fill:#fff}
+:root[data-bt] .nl.on{--gl:var(--btr);background:rgba(var(--btr),.16)}
+:root[data-bt] .nl.on::after{background:var(--bt-fill)}
+:root[data-bt] .nl-ind{--gl:var(--btr)}
+:root[data-bt] .nl-ind::before{background:var(--bt-fill);filter:none;opacity:.3}
+
+/* the page glows in your colours (replaces the default glow at the top) */
+:root[data-bt]:not([data-theme=light]) body{background:
+  radial-gradient(900px 520px at 12% -120px,rgba(var(--btr),.20),transparent 70%),
+  radial-gradient(800px 480px at 92% -80px,color-mix(in srgb,var(--bt2) 16%,transparent),transparent 70%),
+  linear-gradient(rgba(19,21,27,.82),rgba(19,21,27,.82)),
+  url(img/studs-bg.png) 0 0/128px 128px,var(--bg)}
+:root[data-bt][data-theme=light] body{background:
+  radial-gradient(900px 500px at 12% 0,rgba(var(--btr),.16),transparent 70%),
+  radial-gradient(900px 500px at 88% 10%,color-mix(in srgb,var(--bt2) 14%,transparent),transparent 70%),
+  linear-gradient(rgba(244,241,230,.955),rgba(244,241,230,.955)),
+  url(img/studs-bg.png) 0 0/128px 128px,var(--bg)}
+/* galaxy: a few stars in the sky */
+:root[data-bt=galaxy]:not([data-theme=light]) body{background:
+  radial-gradient(1.4px 1.4px at 12% 18%,#fff,transparent),radial-gradient(1.2px 1.2px at 32% 8%,#fff,transparent),
+  radial-gradient(1.6px 1.6px at 58% 14%,#fff,transparent),radial-gradient(1.2px 1.2px at 78% 26%,#fff,transparent),
+  radial-gradient(1.4px 1.4px at 90% 6%,#fff,transparent),radial-gradient(1px 1px at 44% 30%,#fff,transparent),
+  radial-gradient(900px 520px at 12% -120px,rgba(169,79,255,.26),transparent 70%),
+  radial-gradient(800px 480px at 92% -80px,rgba(91,107,255,.20),transparent 70%),
+  linear-gradient(rgba(16,14,32,.84),rgba(16,14,32,.84)),
+  url(img/studs-bg.png) 0 0/128px 128px,var(--bg)}
+/* snow for the advent banner */
+:root[data-bt=xmas]:not([data-theme=light]) body{background:
+  radial-gradient(circle,rgba(255,255,255,.35) 0 1.4px,transparent 2px) 0 0/90px 90px,
+  radial-gradient(circle,rgba(255,255,255,.22) 0 1px,transparent 1.6px) 45px 30px/120px 120px,
+  radial-gradient(900px 520px at 12% -120px,rgba(226,58,72,.20),transparent 70%),
+  radial-gradient(800px 480px at 92% -80px,rgba(42,163,92,.18),transparent 70%),
+  linear-gradient(rgba(19,21,27,.84),rgba(19,21,27,.84)),
+  url(img/studs-bg.png) 0 0/128px 128px,var(--bg)}
+
+/* the strips: top bar, footer, loading bar */
+:root[data-bt] .bar::after{left:10px;right:10px;height:2px;background:var(--bt-line);background-size:200% 100%;opacity:.95;
+  -webkit-mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+  box-shadow:0 0 12px rgba(var(--btr),.55)}
+:root[data-bt] footer::before{background:var(--bt-line);background-size:200% 100%;opacity:.95}
+:root[data-bt] .progress{background:var(--bt-line);background-size:200% 100%}
+/* colourful banners keep their strips moving */
+:root:is([data-bt=rainbow],[data-bt=aurora],[data-bt=galaxy],[data-bt=candy]) .bar::after,
+:root:is([data-bt=rainbow],[data-bt=aurora],[data-bt=galaxy],[data-bt=candy]) footer::before{animation:btFlow 6s linear infinite}
+@keyframes btFlow{from{background-position:0 0}to{background-position:200% 0}}
+/* gold banners: a shine runs along the strip */
+:root:is([data-bt=royal],[data-bt=ancient],[data-bt=xmasgold]) .bar::after{background:linear-gradient(90deg,transparent 40%,rgba(255,255,255,.95) 50%,transparent 60%) -100% 0/50% 100% no-repeat,var(--bt-line);animation:btShine 4s ease-in-out infinite}
+@keyframes btShine{0%,30%{background-position:-60% 0,0 0}70%,100%{background-position:160% 0,0 0}}
+/* lava: the glow breathes */
+:root[data-bt=lava] .bar::after{animation:btEmber 3.5s ease-in-out infinite}
+@keyframes btEmber{0%,100%{box-shadow:0 0 8px rgba(255,106,26,.45)}50%{box-shadow:0 0 18px rgba(255,170,40,.8)}}
+
+/* accents */
+:root[data-bt] .me-av{box-shadow:0 0 0 2px var(--bt1),0 0 10px rgba(var(--btr),.6)}
+:root[data-bt=rainbow] .me-av,:root[data-bt=aurora] .me-av,:root[data-bt=galaxy] .me-av{box-shadow:0 0 0 2px transparent,0 0 10px rgba(var(--btr),.6);background:var(--bt-line) border-box;border:2px solid transparent}
+:root[data-bt] ::selection{background:rgba(var(--btr),.4)}
+:root[data-bt]{scrollbar-color:rgba(var(--btr),.55) transparent}
+:root[data-bt] :focus-visible{outline-color:rgba(var(--btr),.9)}
+:root[data-bt] .panel{box-shadow:inset 0 1px 0 rgba(var(--btr),.18)}
+:root[data-bt] .sec-head h2::after{content:"";display:block;width:36px;height:3px;margin-top:6px;border-radius:3px;background:var(--bt-line);background-size:200% 100%}
+
+/* account menu: the switch, with a swatch of your banner */
+.me-bt{justify-content:flex-start}
+.me-bt .me-bt-sw{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid #0c0e12;background-size:auto}
+.me-bt .me-tog{flex:none;margin-left:auto;width:34px;height:20px;border-radius:999px;background:rgba(255,255,255,.14);position:relative;transition:background .2s}
+.me-bt .me-tog::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.me-bt.on .me-tog{background:var(--bt-line,#28a828);background-size:200% 100%}
+.me-bt.on .me-tog::after{transform:translateX(14px)}
+[data-theme=light] .me-bt .me-tog{background:rgba(20,32,52,.18)}
+
+@media (prefers-reduced-motion:reduce){:root[data-bt] .bar::after,:root[data-bt] footer::before{animation:none}}
+
+.ban-theme,.pedit label.ban-theme{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--card-2);border:1px solid var(--border);cursor:pointer}
+.ban-theme>span:first-child{display:flex;flex-direction:column;flex:1;min-width:0}
+.ban-theme strong{font-size:.92rem}
+.ban-theme small{color:var(--muted);font-weight:700;font-size:.78rem}
+:root[data-bt] .ban-theme{border-color:rgba(var(--btr),.5);box-shadow:0 0 12px -4px rgba(var(--btr),.7)}

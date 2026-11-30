@@ -413,6 +413,7 @@
       });
       const pb = document.querySelector(".p-ban");
       if (pb) BB.paintBanner(pb, BB.bannerKey(pick.color, pick.tex), me);
+      if (BB.previewBannerTheme) BB.previewBannerTheme(BB.bannerKey(pick.color, pick.tex));
     }
     /* The server ignores a second change within 2s, so wait out the gap and send only the latest pick. */
     let lastSave = 0, timer = null;
@@ -442,9 +443,31 @@
     tex.setAttribute("role", "radiogroup");
     tex.setAttribute("aria-label", "Banner texture");
     tex.append(el("span", null, "Texture"), ...texBtns);
+    /* Match my banner: the website in these colours (same switch as in the account menu) */
+    const th = el("label", "ban-theme");
+    const tsw = el("span", "ktog"), tin = el("input");
+    tin.type = "checkbox"; tin.checked = BB.bannerThemeOn();
+    tsw.append(tin, el("i"));
+    const tt = el("span");
+    tt.append(el("strong", null, "Use as my website theme"), el("small", null, "The whole site takes your banner's colours, on this device."));
+    th.append(tt, tsw);
+    tin.onchange = async () => {
+      const on = tin.checked;
+      await BB.setBannerTheme(on);
+      if (on) BB.previewBannerTheme(BB.bannerKey(pick.color, pick.tex));
+      BB.toast(on ? "The site now matches your banner. Pick another banner to see it change." : "Back to the normal colours.", "ok",
+        { title: on ? "Banner theme on" : "Banner theme off" });
+    };
+    /* the account menu has the same switch */
+    BB.onBannerTheme(() => {
+      if (!th.isConnected) return false;
+      tin.checked = BB.bannerThemeOn();
+    });
     g.replaceChildren(...btns);
     g.before(tex);
+    tex.before(th);
     document.querySelectorAll(".ban-texs").forEach(x => { if (x !== tex) x.remove(); });
+    document.querySelectorAll(".ban-theme").forEach(x => { if (x !== th) x.remove(); });
     paint();
     /* Advent banners: shown once unlocked, or locked while the event is on */
     let doors = 0;
