@@ -6763,3 +6763,6 @@ body:not(.col-on-inv) .col-bar{display:none}
 .dm-pinb{position:relative;flex-wrap:wrap;padding-right:34px}
 .dm-pinb>span{flex:1 1 100%}
 .dm-pinx{position:absolute;top:6px;right:6px}
+/* PIN boxes: the site's .search sizing (flex-basis 320px) turned into height in this column */
+.dm-pind .dm-pinl .search{flex:none;height:auto;min-height:0;padding:12px 14px;font-size:1.15rem;text-align:center;letter-spacing:.3em}
+.dm-pind .dm-pinl .search:placeholder-shown{letter-spacing:normal;font-size:.95rem}
