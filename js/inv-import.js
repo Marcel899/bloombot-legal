@@ -507,7 +507,7 @@
           full: !!t.full, cutTop: !!t.cutTop, small, cands: t.cands, thumb: crop(pic.c, t),
         };
         tiles.push(tile);
-        seq.push({ name: t.name, gold: !!t.gold, sure: !!t.full && t.conf >= 0.8 && !t.byOrder });
+        seq.push({ name: t.name, gold: !!t.gold, sure: !!t.full && t.conf >= 0.8 && !t.byOrder && !t.offOrder });
       }
       return { tiles, seq, sorted: !!res.sorted, small, none: !res.tiles.length };
     }

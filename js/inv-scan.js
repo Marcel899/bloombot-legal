@@ -1139,6 +1139,10 @@
       await ensure(ctx);
       const cands = rank(ctx);
       if (!cands.length) { r.skip = "unknown"; continue; }
+      /* a gift tile that looks like no gift picture and whose label doesn't read as one
+         either (a gift the reader doesn't know yet, or something gold that isn't a gift): don't
+         guess the nearest one (it used to come out as Golem Gift) */
+      if (P.gold && cands[0].d > 40 && !(cands[0].text >= 0.5)) { r.skip = "unknown"; continue; }
       settle(r, cands);
       r.gold = P.gold;
       r.equipped = P.equipped;
@@ -1184,6 +1188,12 @@
         await ensure(c, names);
         const cands = rank(c, names);
         if (!cands.length) continue;
+        /* The game doesn't always keep A-Z (a renamed unit like Coffinroot can sit among
+           the W's). When the tile's own read was clear (picture and label agree) and nothing in
+           the A-Z range looks or reads anywhere near as well, keep its own read. */
+        const own = c.r.cands && c.r.cands[0];
+        if (own && c.r.conf >= 0.8 && own.d <= 30 && own.text != null && own.text >= 0.45
+            && cands[0].d > own.d + 25 && cands[0].text < own.text - 0.12) { c.r.offOrder = true; continue; }
         settle(c.r, cands, names.length <= 12 ? 0.25 : 0.12);
         c.r.byOrder = true;
       }
