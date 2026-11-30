@@ -29,7 +29,7 @@ THEMES = {
     "lava": ("ember", ["#ffe08a", "#ff7a2a", "#ffcf3a", "#ff5a1a"], ["#ff9a40", "#ffcf3a"]),
     "galaxy": ("star", ["#ffffff", "#d9c2ff", "#c8d4ff"], ["#ffffff", "#e6d8ff"]),
     "cosmic": ("star", ["#ffffff", "#ffb8ee", "#9ae8ff", "#d9c2ff"], ["#ffffff", "#ffd6f5", "#cfeeff"]),
-    "royal": ("sparkle", ["#fff3c4", "#ffd76a", "#e6c8ff"], ["#ffe9a8", "#ffffff"]),
+    "royal": ("sparkle", ["#fff3c4", "#ffd76a", "#ffc2a8"], ["#ffe9a8", "#ffffff"]),
     "ancient": ("sparkle", ["#fff6d0", "#ffcf4a", "#ffffff"], ["#ffe08a", "#fff6d0"]),
     "xmas": ("flake", ["#ffffff"], ["#ffffff"]),
     "xmasgold": ("flake", ["#fff6c8", "#ffd76a", "#ffffff"], ["#ffffff", "#ffe9a8"]),
@@ -132,6 +132,36 @@ def star_tile(name, w, h, count, cols, sparkles, seed, rmin=.35, rmax=1.25):
     write(name, w, h, parts)
 
 
+def shooting_stars(name, w=800, h=140):
+    """Shooting stars for the Cosmic banner: a bright head with a soft glow and a tapered,
+    tinted tail. Each has its own angle and timing, so they rarely cross at once (SVG animation)."""
+    stars = [  # x, y, angle, tail length, travel, cycle (s), start..end of the cycle, begin (s), tint
+        (-60, 6, 13, 140, 980, 9, .30, .45, .5, "#ffd6f5"),
+        (260, -16, 24, 95, 560, 13, .55, .67, 3, "#bfeaff"),
+        (-90, 44, 8, 170, 1020, 17, .10, .25, 7, "#e2ccff"),
+    ]
+    defs, groups = [], []
+    for i, (x, y, ang, tail, travel, dur, a, b, begin, tint) in enumerate(stars):
+        defs.append(f'<linearGradient id="t{i}" gradientUnits="userSpaceOnUse" x1="-{tail}" y1="0" x2="0" y2="0">'
+                    f'<stop offset="0" stop-color="{tint}" stop-opacity="0"/><stop offset=".65" stop-color="{tint}" stop-opacity=".45"/>'
+                    f'<stop offset="1" stop-color="#fff" stop-opacity="1"/></linearGradient>')
+        fade_in, fade_out = a + (b - a) * .15, b - (b - a) * .25
+        groups.append(
+            f'<g transform="translate({x} {y}) rotate({ang})"><g opacity="0">'
+            f'<animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{a:.3f};{fade_in:.3f};{fade_out:.3f};{b:.3f};1" '
+            f'dur="{dur}s" begin="{begin}s" repeatCount="indefinite"/>'
+            f'<animateTransform attributeName="transform" type="translate" values="0 0;0 0;{travel} 0;{travel} 0" keyTimes="0;{a:.3f};{b:.3f};1" '
+            f'dur="{dur}s" begin="{begin}s" repeatCount="indefinite"/>'
+            f'<line x1="-{tail}" y1="0" x2="0" y2="0" stroke="url(#t{i})" stroke-width="5" stroke-linecap="round" opacity=".35" filter="url(#b)"/>'
+            f'<line x1="-{tail}" y1="0" x2="0" y2="0" stroke="url(#t{i})" stroke-width="1.7" stroke-linecap="round"/>'
+            f'<circle r="3.4" fill="{tint}" opacity=".55" filter="url(#b)"/><circle r="1.5" fill="#fff"/></g></g>')
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" preserveAspectRatio="xMidYMid slice">'
+           '<defs><filter id="b" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="1.6"/></filter>'
+           + "".join(defs) + "</defs>" + "".join(groups) + "</svg>")
+    with open(os.path.join(OUT, name), "w") as f:
+        f.write(svg)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for i, (theme, (kind, near, far)) in enumerate(THEMES.items()):
@@ -144,7 +174,8 @@ def main():
     star_tile("ban-cosmic-b.svg", 280, 200, 46, ["#ffffff", "#e6d8ff", "#bfe8ff"], 0, seed=32, rmin=.3, rmax=.8)
     star_tile("ban-galaxy-a.svg", 340, 220, 22, ["#ffffff", "#e6d8ff", "#ffffff"], 3, seed=41)
     star_tile("ban-galaxy-b.svg", 260, 200, 36, ["#ffffff", "#d9c2ff"], 0, seed=42, rmin=.3, rmax=.8)
-    print("wrote", len(THEMES) * 2 + 4, "tiles to", os.path.normpath(OUT))
+    shooting_stars("ban-cosmic-shoot.svg")
+    print("wrote", len(THEMES) * 2 + 5, "files to", os.path.normpath(OUT))
 
 
 if __name__ == "__main__":
