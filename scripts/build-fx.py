@@ -100,7 +100,12 @@ def tile(name, kind, cols, size, count, rmin, rmax, omin, omax, seed):
     parts = []
     for x, y in scatter(rnd, size, size, count):
         r = rnd.uniform(rmin, rmax)
-        wrap(parts, shape(kind, x, y, r, rnd.choice(cols), rnd.uniform(omin, omax), rnd), x, y, size, size)
+        k = kind
+        if kind in ("sparkle", "star"):  # mostly soft glowing dots; only a few 4-point sparkles
+            k = "sparkle" if rnd.random() < .17 else "mote"
+            if k == "mote":
+                r *= rnd.uniform(.45, .85)
+        wrap(parts, shape(k, x, y, r, rnd.choice(cols), rnd.uniform(omin, omax), rnd), x, y, size, size)
     write(name, size, size, parts)
 
 
@@ -136,9 +141,9 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     for i, (theme, (kind, near, far)) in enumerate(THEMES.items()):
         big = {"flake": (2.2, 3.6), "bubble": (2.2, 3.6), "sprinkle": (1.6, 2.4), "sparkle": (1.6, 2.6), "star": (1.2, 2.4)}.get(kind, (1.4, 2.4))
-        tile(f"{theme}-a.svg", kind, near, A, 34, *big, .6, .95, seed=1000 + i)
+        tile(f"{theme}-a.svg", kind, near, A, 28 if kind in ("star", "sparkle") else 18, *big, .6, 1, seed=1000 + i)
         small = {"flake": (1.1, 1.9), "bubble": (1.2, 2), "sprinkle": (1, 1.5), "sparkle": (.9, 1.5)}.get(kind, (.6, 1.2))
-        tile(f"{theme}-b.svg", "mote" if kind in ("sparkle", "star", "ember") else kind, far, B, 30, *small, .3, .65, seed=2000 + i)
+        tile(f"{theme}-b.svg", "mote" if kind in ("sparkle", "star", "ember") else kind, far, B, 20, *small, .25, .6, seed=2000 + i)
     # banner stars (style.css .pban[data-banner=cosmic|galaxy]): a near and a far layer each
     # Cosmic: static tiles; the page twinkles and moves them as separate layers (no SVG animation, no repaints)
     star_tile("ban-cosmic-a.svg", 360, 240, 18, ["#ffffff", "#ffd6f5", "#cfeeff", "#ffffff"], 3, seed=31, twinkle=False)

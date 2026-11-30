@@ -1779,7 +1779,9 @@
       if (on && !fx) {
         fx = BB.el("div", "bt-fx");
         fx.setAttribute("aria-hidden", "true");
-        fx.append(BB.el("i", "a"), BB.el("i", "b"), BB.el("i", "c"));
+        const sh = BB.el("i", "shoot");
+        sh.append(BB.el("b"));
+        fx.append(BB.el("i", "a"), BB.el("i", "b"), BB.el("i", "c"), sh);
         h.prepend(fx);
       } else if (!on && fx) fx.remove();
     });
