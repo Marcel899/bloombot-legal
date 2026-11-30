@@ -7123,3 +7123,27 @@ a.me-head:hover .me-view{background:rgba(10,12,16,.75)}
 .me-head .me-rbx.ok::after{content:none;display:none}
 .me-head .me-xp-bar{display:block}
 .pedit label.pe-look-row .pe-look-t{font-weight:400}
+
+/* ── Account menu v5: the header runs flush across the top of the menu, no empty band ── */
+.me-menu{--mbg:#191c24}
+[data-theme=light] .me-menu{--mbg:#fffdf7}
+.me-head{margin:-6px -6px 4px;padding:0 14px 12px;gap:0 12px;border-radius:15px 15px 0 0;background:none;box-shadow:none;border-bottom:1px solid var(--border)}
+a.me-head:hover,a.me-head:focus-visible{background:rgba(255,255,255,.035)}
+[data-theme=light] .me-head{background:none;box-shadow:none;border-bottom-color:var(--line)}
+[data-theme=light] a.me-head:hover,[data-theme=light] a.me-head:focus-visible{background:rgba(20,32,52,.03)}
+.me-ban{height:62px;margin:0 -14px;border-radius:15px 15px 0 0}
+.me-ban::after{background:linear-gradient(180deg,rgba(12,14,18,0) 45%,rgba(12,14,18,.3))}
+.me-head .me-hav{width:58px;height:58px;margin-top:-29px;box-shadow:0 0 0 3px var(--mbg),0 6px 14px -6px rgba(0,0,0,.7)}
+:root[data-bt] .me-head .me-hav{box-shadow:0 0 0 3px var(--mbg),0 0 0 5px rgba(var(--btr),.85)}
+[data-theme=light] .me-head .me-hav{box-shadow:0 0 0 3px var(--mbg),0 6px 14px -6px rgba(20,32,52,.35)}
+:root[data-bt][data-theme=light] .me-head .me-hav{box-shadow:0 0 0 3px var(--mbg),0 0 0 5px rgba(var(--btr),.85)}
+.me-who{align-self:start;padding:7px 0 0;gap:1px}
+.me-who strong{font-size:1.06rem;line-height:1.25}
+.me-head .me-meta{min-height:0;line-height:1.3}
+.me-view{top:9px;right:9px;padding:3px 10px;font-size:.7rem;background:rgba(10,12,16,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.me-head .me-xp{margin-top:11px}
+.me-head .me-xp-top{margin-bottom:6px;gap:6px}
+.me-xp-bar{height:5px}
+[data-theme=light] .me-xp-top strong{color:color-mix(in srgb,var(--rk,#5b6b8a) 55%,#1a1f2b)}
+[data-theme=light] .me-xp-bar i{background:linear-gradient(90deg,color-mix(in srgb,var(--rk,#33c46a) 80%,#1a1f2b),color-mix(in srgb,var(--rk,#33c46a) 60%,#1a1f2b))}
+:root[data-bt][data-theme=light] .me-xp-bar i{background:var(--bt-fill)}
