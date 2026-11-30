@@ -1067,6 +1067,12 @@ profile_body = f"""<main class="wrap prof" id="main">
 <div class="pe-ta"><textarea id="fd" rows="4" maxlength="300" placeholder="How you play, what you collect, when you're online…"></textarea><div class="pe-prev" id="fdprev" hidden></div></div>
 <div class="pe-foot"><span><b>**bold**</b> <i>*italic*</i> and emojis work</span><span class="count" id="fdc">0/300</span></div></div>
 </section>
+<section class="pe-sec" id="plook-sec" aria-labelledby="ps-site"><h3 class="pe-st" id="ps-site">Website look</h3>
+<div class="pe-look">
+<div class="pe-look-row"><span class="pe-look-t"><strong>Mode</strong><span>Dark or light, on this device.</span></span><div class="pe-mode" id="fmode" role="radiogroup" aria-label="Mode"><button type="button" role="radio" data-mode="dark"><img src="img/moon.png" alt="">Dark</button><button type="button" role="radio" data-mode="light"><img src="img/sun.png" alt="">Light</button></div></div>
+<label class="pe-look-row pe-bt" id="fbt-row"><span class="pe-bt-sw pban" id="fbt-sw" aria-hidden="true"></span><span class="pe-look-t"><strong>Match my banner</strong><span>The whole site takes your profile banner's colours, on this device. Pick a banner above to see it change.</span></span><span class="ktog"><input type="checkbox" id="fbt"><i></i></span></label>
+</div>
+</section>
 <section class="pe-sec" id="fab-sec" aria-labelledby="ps-ads" hidden><h3 class="pe-st" id="ps-ads">Trade ads</h3>
 <label class="ktog-line pe-tog"><span class="ktog"><input type="checkbox" id="fab" aria-describedby="fab-m"><i></i></span><span><strong>Auto-bump my trade ads</strong><span id="fab-m"></span></span></label>
 </section>

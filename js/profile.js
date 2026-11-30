@@ -328,6 +328,9 @@
     preview(false);
     $("fb-f").hidden = !mine;
     if (mine) banners();
+    /* Match my banner needs a banner, so a brand-new account only gets dark/light */
+    $("fbt-row").hidden = !mine;
+    look();
     const vf = !!(mine && mine.roblox_name && mine.roblox_verified);
     $("fv-row").classList.toggle("ok", vf);
     $("fv-s").textContent = vf ? "Verified. Type a new name above or press Change account to switch." : mine && mine.roblox_name ? "Not verified yet. Verify it to get the verified tag." : "Verify it with Roblox login or a code in your About.";
@@ -366,6 +369,31 @@
   document.addEventListener("bb:accounts", () => { if (!$("pedit").hidden) accounts(); });
 
   /* banner picker: saves straight away, separate from the Save button */
+  /* ── Website look: dark/light and Match my banner (both saved on this device) ── */
+  let lookSwatch = null, lookWired = false;
+  function look() {
+    const modes = [...document.querySelectorAll("#fmode [data-mode]")], bt = $("fbt");
+    const sync = () => {
+      const cur = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+      modes.forEach(b => { const on = b.dataset.mode === cur; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
+      bt.checked = BB.bannerThemeOn();
+      $("fbt-row").classList.toggle("on", bt.checked);
+    };
+    sync();
+    if (lookWired) return;
+    lookWired = true;
+    modes.forEach(b => { b.onclick = () => { if (window.bbSetTheme) window.bbSetTheme(b.dataset.mode); sync(); }; });
+    document.addEventListener("bb:theme", sync);
+    bt.onchange = async () => {
+      const on = bt.checked;
+      $("fbt-row").classList.toggle("on", on);
+      await BB.setBannerTheme(on);
+      BB.toast(on ? "The site now matches your banner. Pick another banner to see it change." : "Back to the normal colours.", "ok",
+        { title: on ? "Banner theme on" : "Banner theme off" });
+    };
+    BB.onBannerTheme(sync);
+  }
+
   async function banners() {
     const g = $("fban");
     let cur = BB.bannerParts(await BB.getBanner(me));
@@ -414,6 +442,7 @@
       const pb = document.querySelector(".p-ban");
       if (pb) BB.paintBanner(pb, BB.bannerKey(pick.color, pick.tex), me);
       if (BB.previewBannerTheme) BB.previewBannerTheme(BB.bannerKey(pick.color, pick.tex));
+      if (lookSwatch) lookSwatch();
     }
     /* The server ignores a second change within 2s, so wait out the gap and send only the latest pick. */
     let lastSave = 0, timer = null;
@@ -443,32 +472,12 @@
     tex.setAttribute("role", "radiogroup");
     tex.setAttribute("aria-label", "Banner texture");
     tex.append(el("span", null, "Texture"), ...texBtns);
-    /* Match my banner: the website in these colours (same switch as in the account menu) */
-    const th = el("label", "ban-theme");
-    const tsw = el("span", "ktog"), tin = el("input");
-    tin.type = "checkbox"; tin.checked = BB.bannerThemeOn();
-    tsw.append(tin, el("i"));
-    const tt = el("span");
-    tt.append(el("strong", null, "Use as my website theme"), el("small", null, "The whole site takes your banner's colours, on this device."));
-    th.append(tt, tsw);
-    tin.onchange = async () => {
-      const on = tin.checked;
-      await BB.setBannerTheme(on);
-      if (on) BB.previewBannerTheme(BB.bannerKey(pick.color, pick.tex));
-      BB.toast(on ? "The site now matches your banner. Pick another banner to see it change." : "Back to the normal colours.", "ok",
-        { title: on ? "Banner theme on" : "Banner theme off" });
-    };
-    /* the account menu has the same switch */
-    BB.onBannerTheme(() => {
-      if (!th.isConnected) return false;
-      tin.checked = BB.bannerThemeOn();
-    });
     g.replaceChildren(...btns);
     g.before(tex);
-    tex.before(th);
     document.querySelectorAll(".ban-texs").forEach(x => { if (x !== tex) x.remove(); });
-    document.querySelectorAll(".ban-theme").forEach(x => { if (x !== th) x.remove(); });
     paint();
+    lookSwatch = () => BB.paintBanner($("fbt-sw"), BB.bannerKey(pick.color, pick.tex), me);
+    lookSwatch();
     /* Advent banners: shown once unlocked, or locked while the event is on */
     let doors = 0;
     try {

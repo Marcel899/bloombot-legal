@@ -962,10 +962,14 @@
     menu.id = "me-menu";
     btn.setAttribute("aria-controls", "me-menu");
 
-    /* Header: who you are, with Roblox name + level once the profile row loads. */
+    /* Header: your banner, avatar, name, Roblox name, and your rank with XP to the next level. */
     const head = BB.el("a", "me-head");
     head.href = "profile.html";
     head.setAttribute("role", "menuitem");
+    const ban = BB.el("span", "me-ban pban");
+    ban.setAttribute("aria-hidden", "true");
+    const paintBan = () => BB.getBanner(u.id).then(k => BB.paintBanner(ban, k, u.id));
+    paintBan();
     const hav = BB.el("img", "me-hav");
     hav.alt = "";
     hav.src = u.avatar;
@@ -973,7 +977,12 @@
     const who = BB.el("div", "me-who");
     const meta = BB.el("span", "me-meta", "Logged in with " + u.via);
     who.append(BB.el("strong", null, u.name), meta);
-    head.append(hav, who, BB.el("span", "me-view", "View"));
+    const xp = BB.el("div", "me-xp");
+    xp.hidden = true;
+    head.append(ban, hav, who, BB.el("span", "me-view", "View profile"), xp);
+    /* a new banner shows here straight away */
+    BB.onBannerTheme(() => { if (!head.isConnected && head.dataset.live) return false; paintBan(); });
+    head.dataset.live = "1";
     let loaded = false;
     const loadMeta = async () => {
       if (!u.id) { meta.replaceChildren(BB.el("span", "me-setup", "Connect Discord to finish")); return; }
@@ -983,14 +992,32 @@
         const { data: p } = await BB.sb.from("profiles").select("*").eq("discord_id", u.id).maybeSingle();
         meta.replaceChildren();
         if (!p) { meta.append(BB.el("span", "me-setup", "Finish setting up your account")); return; }
-        if (p.level) {
-          const lv = BB.el("span", "me-lvl", "Lv " + p.level);
-          lv.title = BB.rankFor(p.level).name + " rank";
-          meta.append(lv);
-        }
         const rb = BB.el("span", "me-rbx", p.roblox_name || "No Roblox linked");
-        if (p.roblox_name && p.roblox_verified) { rb.classList.add("ok"); rb.title = "Verified Roblox account"; }
+        if (p.roblox_name && p.roblox_verified) {
+          rb.classList.add("ok"); rb.title = "Verified Roblox account";
+          const v = BB.el("img", "me-ver"); v.src = "img/verified_stud.png"; v.alt = "Verified";
+          rb.append(v);
+        }
         meta.append(rb);
+        const L = p.xp != null ? BB.levelFromXp(p.xp) : null, lvl = (L && L.level) || p.level;
+        if (lvl) {
+          const r = BB.rankFor(lvl);
+          xp.style.setProperty("--rk", r.color);
+          const top = BB.el("div", "me-xp-top");
+          const ri = BB.el("img"); ri.src = r.icon; ri.alt = "";
+          ri.onerror = () => { ri.src = "img/shield.png"; };
+          top.append(ri, BB.el("strong", null, r.name), BB.el("span", "me-lvl", "Lv " + lvl));
+          if (L) top.append(BB.el("em", null, BB.fmt(L.need - L.into) + " XP to Lv " + (lvl + 1)));
+          const bar = BB.el("span", "me-xp-bar");
+          const fill = BB.el("i");
+          fill.style.width = (L ? Math.max(3, Math.min(100, L.into / L.need * 100)) : 0).toFixed(1) + "%";
+          bar.append(fill);
+          bar.setAttribute("role", "progressbar");
+          bar.setAttribute("aria-label", "XP to the next level");
+          if (L) { bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", String(L.need)); bar.setAttribute("aria-valuenow", String(L.into)); }
+          xp.replaceChildren(top, bar);
+          xp.hidden = false;
+        }
       } catch (e) { loaded = false; }
     };
 
@@ -1046,29 +1073,11 @@
     });
     const extra = [];
     if (!u.hasDiscord) extra.push(act("plus", "Connect Discord", () => connectDialog(true)), sep());
-    /* Match my banner: a switch with a swatch of your banner; the menu stays open */
-    const bt = BB.el("button", "me-item me-bt");
-    bt.type = "button";
-    bt.setAttribute("role", "menuitemcheckbox");
-    const sw = BB.el("span", "me-bt-sw pban");
-    bt.append(sw, BB.el("span", null, "Match my banner"), BB.el("span", "me-tog"));
-    const btSync = () => {
-      if (bt.dataset.live && !bt.isConnected) return false;   /* the menu was rebuilt */
-      const on = BB.bannerThemeOn();
-      bt.classList.toggle("on", on);
-      bt.setAttribute("aria-checked", String(on));
-      BB.getBanner(u.id).then(k => BB.paintBanner(sw, k, u.id));
-    };
-    btSync();
-    bt.dataset.live = "1";
-    BB.onBannerTheme(btSync);
-    bt.title = "Colour the website like your profile banner";
-    bt.onclick = e => { e.stopPropagation(); BB.setBannerTheme(!BB.bannerThemeOn()); btSync(); };
-    menu.append(head, sep(), ...extra,
-      dmLink,
-      link("profile.html#edit", "gear", "Edit profile"),
-      bt,
-      link("trades.html?mine=1", "trading", "My trade ads"),
+    const settings = link("profile.html#edit", "gear", "Settings");
+    settings.title = "Profile, banner, website look and connected accounts";
+    const group = (...xs) => { const g = BB.el("div", "me-grp"); g.append(...xs); return g; };
+    menu.append(head, ...extra,
+      group(dmLink, link("trades.html?mine=1", "trading", "My trade ads"), settings),
       tiles,
       sep(),
       link("dashboard.html", "shield", "Server dashboard"),

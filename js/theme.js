@@ -28,16 +28,21 @@
     var bt = localStorage.getItem("bb_bantheme") === "1" && localStorage.getItem("bb_bantheme_k");
     if (bt && /^[a-z]+$/.test(bt)) root.setAttribute("data-bt", bt);
   } catch (e) {}
+  /* switch and remember (the top-bar button and Profile settings → Website look) */
+  function set(t) {
+    root.classList.add("theme-anim");
+    apply(t);
+    try { localStorage.setItem(KEY, t); } catch (e) {}
+    setTimeout(function () { root.classList.remove("theme-anim"); }, 400);
+    try { document.dispatchEvent(new CustomEvent("bb:theme", { detail: t })); } catch (e) {}
+  }
+  window.bbSetTheme = function (t) { set(t === "light" ? "light" : "dark"); };
   document.addEventListener("DOMContentLoaded", function () {
     apply(root.getAttribute("data-theme"));
     var b = document.getElementById("themebtn");
     if (!b) return;
     b.addEventListener("click", function () {
-      var t = root.getAttribute("data-theme") === "light" ? "dark" : "light";
-      root.classList.add("theme-anim");
-      apply(t);
-      try { localStorage.setItem(KEY, t); } catch (e) {}
-      setTimeout(function () { root.classList.remove("theme-anim"); }, 400);
+      set(root.getAttribute("data-theme") === "light" ? "dark" : "light");
     });
   });
 })();
