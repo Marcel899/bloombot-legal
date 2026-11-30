@@ -547,7 +547,7 @@ WEB_FEATURES = [
     ("calculator", "Three calculators", "Check if a trade is fair, see your real odds per crate with luck and pity, and work out Seeds and Fertilizer per hour.", [], ("calculator.html", "Calculators")),
     ("collection", "Collection tracker", "Add the units you own, or import them from game screenshots. See a graph of your value, climb value and collector ranks that give XP, and the collection leaderboard.", [], ("collection.html", "My collection")),
     ("bell", "Price alerts", "Pick a unit and a price. Get a Discord DM or an email when its value goes past it.", [], ("alerts.html", "Alerts")),
-    ("bullseye", "Strategies", "Community guides for every map. Upvote the best ones, sort by most upvoted and post your own.", [], ("strategies.html", "Strategies")),
+    ("bullseye", "Strategies", "Community guides for every map. Like the best ones, sort by most liked and post your own.", [], ("strategies.html", "Strategies")),
     ("gift", "Advent calendar", "One door a day from 1 to 24 December: XP, two profile banners, 12 hidden units and an Infectia draw.", [], ("advent.html", "Calendar")),
     ("news", "News", "Bloombot updates and Garden Tower Defense news with codes and events. Open it from your account menu or the footer. A dot shows what's new.", [], ("news.html", "News")),
     ("medal_gold", "Levels and weekly quests", "Your level, every rank perk, one-time XP tasks and new quests every week. XP is shared with the bot.", [], ("levels.html", "Levels")),
@@ -693,7 +693,7 @@ trades_body = hero("trading", "Trade ads", "Every live Bloombot trade ad, from e
 <input class="search" id="adq" type="search" placeholder="Search units or traders…" aria-label="Search trade ads">
 <select id="adsort" aria-label="Sort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="ending">Ending soon</option></select>
 <label class="mine"><input type="checkbox" id="mine"> Only my ads</label>
-<label class="mine wants" id="wants-l" title="Ads offering a unit on your wishlist"><input type="checkbox" id="wants"> ★ Wishlist matches</label>
+<label class="mine wants" id="wants-l" title="Ads offering a unit on your wishlist"><input type="checkbox" id="wants"> <img class="ico-star" src="img/wish_star.png" alt="">Wishlist matches</label>
 <div class="quick"><span>Quick search:</span><button class="chip" type="button" data-q="LF">LF</button><button class="chip" type="button" data-q="offers">Offers</button><button class="chip" type="button" data-q="gold">Gold</button><button class="chip" type="button" data-q="rainbow">Rainbow</button><button class="chip" type="button" data-q="">Clear</button></div>
 </div>
 <div class="trows" id="tlist"></div>
@@ -712,7 +712,7 @@ open("trades.html", "w").write(page("Bloombot Trade Ads · Garden Tower Defense"
 values_body = hero("dollar", "Values", "Every Garden Tower Defense unit and gamepass, with demand and 30-day trends.", "t_values") + f"""<main class="wrap vals" id="main">
 <section class="panel filters">
 <input class="search" id="vq" type="search" placeholder="Search a unit…" aria-label="Search units">
-<div class="chips"><button class="chip on" type="button" data-cat="all">All</button><button class="chip" type="button" data-cat="units">Units</button><button class="chip" type="button" data-cat="gamepasses">Gamepasses</button><button class="chip star-chip" type="button" data-cat="fav">★ Wishlist</button></div>
+<div class="chips"><button class="chip on" type="button" data-cat="all">All</button><button class="chip" type="button" data-cat="units">Units</button><button class="chip" type="button" data-cat="gamepasses">Gamepasses</button><button class="chip star-chip" type="button" data-cat="fav"><img class="ico-star" src="img/wish_star.png" alt="">Wishlist</button></div>
 <select id="vrar" aria-label="Rarity" data-pills="1"><option value="">All rarities</option></select>
 <select id="vsort" aria-label="Sort"><option value="value">Highest value</option><option value="low">Lowest value</option><option value="demand">Most demand</option><option value="up">Rising most</option><option value="down">Falling most</option><option value="name">A to Z</option></select>
 <div class="chips vview" role="group" aria-label="Layout"><button class="chip on" type="button" data-view="grid" aria-label="Cards" title="Cards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span class="vv-t">Cards</span></button><button class="chip" type="button" data-view="list" aria-label="List" title="List"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zM4 10.5h16v3H4zM4 16h16v3H4z"/></svg><span class="vv-t">List</span></button></div>
@@ -988,7 +988,7 @@ strat_body = hero("bullseye", "Strategies", "Community strategies for Garden Tow
 <input class="search" id="sq" type="search" placeholder="Search strategies…" aria-label="Search strategies">
 <div class="chips"><button class="chip on" type="button" data-scat="all">All<i></i></button><button class="chip" type="button" data-scat="meta-units">Meta units<i></i></button><button class="chip" type="button" data-scat="map-specific">Map-specific<i></i></button><button class="chip" type="button" data-scat="general">General<i></i></button><button class="chip" type="button" data-scat="mine" hidden>Mine<i></i></button></div>
 <select id="smap" aria-label="Map" hidden><option value="">All maps</option></select>
-<select id="ssort" aria-label="Sort strategies"><option value="top">Most upvoted</option><option value="new">Newest</option><option value="old">Oldest</option><option value="az">A to Z</option><option value="long">Most detailed</option></select>
+<select id="ssort" aria-label="Sort strategies"><option value="top">Most liked</option><option value="new">Newest</option><option value="old">Oldest</option><option value="az">A to Z</option><option value="long">Most detailed</option></select>
 <span class="count-pill" id="scount"></span>
 </div>
 <div class="skel-grid sk-strats" id="sloading" aria-busy="true" aria-label="Loading"><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div></div>

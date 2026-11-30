@@ -7276,7 +7276,7 @@ a.me-head:hover,a.me-head:focus-visible{background:rgba(255,255,255,.035)}
 #vmbody .vm-num{font-size:1.65rem}
 #vmbody .vm-none{color:var(--muted);font-size:.95rem}
 @media (max-width:600px){#vmbody .vm-num{font-size:1.4rem}}
-.pban[data-banner=cosmic]:not([data-tex=weld]){--st:url(img/studs-soft.png) 0 0/96px 96px repeat}
+
 
 /* ── Match my banner v3: each theme's own particles drift through the hero (snow, embers,
    bubbles, sprinkles, stars, gold sparkles…). js/app.js adds <div class="bt-fx"><i class="a"><i class="b"></div>
@@ -7349,7 +7349,7 @@ a.me-head:hover,a.me-head:focus-visible{background:rgba(255,255,255,.035)}
     linear-gradient(135deg,#b3122a,#7d0a1d 55%,#4a0512);
   animation:bnRoyal3 7s ease-in-out infinite}
 @keyframes bnRoyal3{0%,40%{background-position:0 0,-50% 0,0 0,0 0,0 0,0 0,0 0,0 0,0 0,0 0}80%,100%{background-position:0 0,150% 0,0 0,0 0,0 0,0 0,0 0,0 0,0 0,0 0}}
-.pban[data-banner=royal]:not([data-tex=weld]){--st:url(img/studs-soft.png) 0 0/96px 96px repeat}
+
 /* Galaxy v2: deep indigo space with a violet-blue nebula, so it reads as space, not purple */
 .pban[data-banner=galaxy]{background:var(--st),url(img/fx/ban-galaxy-a.svg) 0 0/340px 220px,url(img/fx/ban-galaxy-b.svg) 0 0/260px 200px,
     radial-gradient(60% 80% at 60% 40%,rgba(120,90,255,.6),transparent 70%) 0 0/150% 150% no-repeat,
@@ -7371,3 +7371,82 @@ a.me-head:hover,a.me-head:focus-visible{background:rgba(255,255,255,.035)}
 .ban-sw.pban[data-banner=cosmic]::before{left:74%;width:190px;height:190px;margin:-95px 0 0 -95px}
 .me-ban.pban[data-banner=cosmic]::before{width:440px;height:440px;margin:-220px 0 0 -220px}
 @media (prefers-reduced-motion:reduce){.pban[data-banner=cosmic]::before{animation:none}}
+
+
+/* ── Banner studs at half the strength, so the colours and effects come through ── */
+.pban:not([data-tex=weld]){--st:url(img/studs-faint.png) 0 0/96px 96px repeat}
+.ban-sw.pban:not([data-tex=weld]){--st:url(img/studs-faint.png) 0 0/48px 48px repeat}
+
+/* ── New icons: the wishlist star and the strategy like heart ── */
+.ico-star{width:16px;height:16px;vertical-align:-3px;margin-right:4px;object-fit:contain}
+.vgrid:not(.list) .vstar img,.vgrid.list .vstar img{width:15px;height:15px;object-fit:contain;display:block}
+.vgrid.list .vstar{display:inline-grid;place-items:center}
+.tr-star img{width:16px;height:16px;vertical-align:-3px;object-fit:contain}
+.svote img{width:17px;height:17px;object-fit:contain;transition:transform .2s cubic-bezier(.3,1.6,.5,1)}
+.svote:hover:not(:disabled) img{transform:scale(1.15)}
+.svote.on img{animation:likePop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes likePop{0%{transform:scale(.7)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+.svote:hover:not(:disabled){border-color:#ef4b4f}
+.svote.on{background:rgba(239,75,79,.16);border-color:#ef4b4f;color:#ff8a8d}
+[data-theme=light] .svote.on{background:#fde4e4;border-color:#e05555;color:#b42323}
+.rank-tag.owner img{width:20px;height:20px}
+
+/* ── Cosmic v4: every moving part is its own GPU layer (js/app.js adds .cos-fx in paintBanner).
+   The banner's own background stays still: deep space, far stars and the studs. ── */
+.pban[data-banner=cosmic]{animation:none;
+  background:var(--st),url(img/fx/ban-cosmic-b.svg) 0 0/280px 200px,linear-gradient(120deg,#08041e,#1d0e4a 45%,#081a42)}
+.pban[data-banner=cosmic]::before{content:none}
+.cos-fx{position:absolute;inset:0;z-index:0;overflow:hidden;border-radius:inherit;pointer-events:none;contain:strict}
+.pban>.cos-fx{position:absolute;z-index:0}
+.cos-fx i{position:absolute;display:block;will-change:transform,opacity;backface-visibility:hidden}
+.cos-fx .neb{inset:-30%;
+  background:radial-gradient(22% 40% at 28% 45%,rgba(255,60,190,.72),transparent 70%),
+    radial-gradient(24% 44% at 68% 62%,rgba(30,210,255,.55),transparent 70%),
+    radial-gradient(34% 52% at 50% 32%,rgba(130,70,255,.75),transparent 72%);
+  animation:cosNeb 22s ease-in-out infinite alternate}
+@keyframes cosNeb{0%{transform:translate3d(-6%,-3%,0) scale(1)}50%{transform:translate3d(3%,4%,0) scale(1.06)}100%{transform:translate3d(6%,-2%,0) scale(1.02)}}
+.cos-fx .gal{left:80%;top:52%;width:580px;height:580px;margin:-290px 0 0 -290px;border-radius:50%;
+  background:radial-gradient(circle,#fff 0 2.2%,rgba(255,220,247,.95) 4.5%,rgba(255,140,225,.6) 10%,rgba(150,110,255,.28) 20%,transparent 36%),
+    conic-gradient(from 0deg,transparent 0deg,rgba(255,130,225,.9) 30deg,rgba(255,130,225,.25) 75deg,transparent 110deg,transparent 180deg,rgba(120,210,255,.85) 210deg,rgba(120,210,255,.22) 255deg,transparent 290deg,transparent 360deg),
+    conic-gradient(from 70deg,transparent 0deg,rgba(200,150,255,.55) 25deg,transparent 70deg,transparent 180deg,rgba(255,180,245,.5) 205deg,transparent 250deg);
+  -webkit-mask:radial-gradient(circle,#000 14%,rgba(0,0,0,.75) 34%,transparent 64%);mask:radial-gradient(circle,#000 14%,rgba(0,0,0,.75) 34%,transparent 64%);
+  filter:blur(1.2px);transform:rotate(-16deg) scaleY(.4);animation:cosSpin 48s linear infinite}
+.ban-sw .cos-fx .gal{left:74%;width:190px;height:190px;margin:-95px 0 0 -95px}
+.me-ban .cos-fx .gal{width:440px;height:440px;margin:-220px 0 0 -220px}
+/* three star sets: each wanders slowly on its own path and twinkles on its own beat */
+.cos-fx .s1{inset:-30px;background:url(img/fx/ban-cosmic-a.svg) 0 0/360px 240px;animation:cosW1 19s ease-in-out infinite alternate,cosTw 3.8s ease-in-out infinite alternate}
+.cos-fx .s2{inset:-30px;background:url(img/fx/ban-cosmic-c.svg) 120px 60px/320px 220px;animation:cosW2 23s ease-in-out infinite alternate,cosTw 5.1s ease-in-out -2s infinite alternate}
+.cos-fx .s3{inset:-30px;background:url(img/fx/ban-cosmic-a.svg) 190px 130px/360px 240px;opacity:.7;animation:cosW3 27s ease-in-out infinite alternate,cosTw 4.4s ease-in-out -1s infinite alternate}
+@keyframes cosW1{0%{transform:translate3d(0,0,0)}33%{transform:translate3d(9px,-6px,0)}66%{transform:translate3d(-7px,5px,0)}100%{transform:translate3d(5px,8px,0)}}
+@keyframes cosW2{0%{transform:translate3d(0,0,0)}40%{transform:translate3d(-10px,4px,0)}75%{transform:translate3d(6px,-7px,0)}100%{transform:translate3d(-4px,-3px,0)}}
+@keyframes cosW3{0%{transform:translate3d(0,0,0)}30%{transform:translate3d(6px,7px,0)}70%{transform:translate3d(-9px,-4px,0)}100%{transform:translate3d(8px,-6px,0)}}
+@keyframes cosTw{from{opacity:1}to{opacity:.35}}
+/* shooting stars: one streak that crosses three times per loop, each time on a different line */
+.cos-fx .shoot{inset:0;opacity:0;animation:cosShoot4 19s linear infinite}
+.cos-fx .shoot b{position:absolute;left:0;top:0;width:150px;height:2px;margin-left:-150px;border-radius:2px;transform:rotate(5deg);transform-origin:100% 50%;
+  background:linear-gradient(90deg,transparent,rgba(255,214,245,.5) 60%,#fff);filter:drop-shadow(0 0 3px rgba(200,230,255,.9))}
+.cos-fx .shoot b::after{content:"";position:absolute;right:-3px;top:-3px;width:8px;height:8px;border-radius:50%;
+  background:radial-gradient(circle,#fff 0 30%,rgba(255,214,245,.7) 50%,transparent 72%)}
+.ban-sw .cos-fx .shoot b{width:50px;margin-left:-50px}
+@keyframes cosShoot4{
+  0%{transform:translate3d(-10%,10%,0);opacity:0}1%{opacity:1}7%{opacity:1}
+  8%{transform:translate3d(115%,35%,0);opacity:0}
+  8.1%,38%{transform:translate3d(-10%,-5%,0);opacity:0}39%{opacity:1}45%{opacity:1}
+  46%{transform:translate3d(115%,25%,0);opacity:0}
+  46.1%,72%{transform:translate3d(-10%,40%,0);opacity:0}73%{opacity:1}79%{opacity:1}
+  80%{transform:translate3d(115%,70%,0);opacity:0}
+  80.1%,100%{transform:translate3d(-10%,10%,0);opacity:0}}
+@media (prefers-reduced-motion:reduce){.cos-fx i{animation:none!important}.cos-fx .shoot{display:none}}
+
+/* ── Theme particles, star themes: the stars no longer slide one way. Three layers each wander slowly
+   on their own path and twinkle on their own beat, so neighbouring stars move differently. ── */
+.bt-fx i.c{display:none}
+:is(:root[data-bt=yellow],:root[data-bt=night],:root[data-bt=aurora],:root[data-bt=galaxy],:root[data-bt=cosmic],:root[data-bt=royal]) .bt-fx i{inset:-60px;right:-60px}
+:is(:root[data-bt=yellow],:root[data-bt=night],:root[data-bt=aurora],:root[data-bt=galaxy],:root[data-bt=cosmic],:root[data-bt=royal]) .bt-fx i.a{animation:fxW1 26s ease-in-out infinite alternate,fxTw 4.6s ease-in-out infinite alternate}
+:is(:root[data-bt=yellow],:root[data-bt=night],:root[data-bt=aurora],:root[data-bt=galaxy],:root[data-bt=cosmic],:root[data-bt=royal]) .bt-fx i.b{animation:fxW2 31s ease-in-out infinite alternate,fxTw 6.3s ease-in-out -3s infinite alternate}
+:is(:root[data-bt=yellow],:root[data-bt=night],:root[data-bt=aurora],:root[data-bt=galaxy],:root[data-bt=cosmic],:root[data-bt=royal]) .bt-fx i.c{display:block;background:var(--fx1) 430px 290px/900px 900px;opacity:.8;animation:fxW3 35s ease-in-out infinite alternate,fxTw 3.9s ease-in-out -1.5s infinite alternate}
+@keyframes fxW1{0%{transform:translate3d(0,0,0)}30%{transform:translate3d(22px,-14px,0)}65%{transform:translate3d(-16px,12px,0)}100%{transform:translate3d(14px,20px,0)}}
+@keyframes fxW2{0%{transform:translate3d(0,0,0)}35%{transform:translate3d(-24px,10px,0)}70%{transform:translate3d(12px,-18px,0)}100%{transform:translate3d(-10px,-8px,0)}}
+@keyframes fxW3{0%{transform:translate3d(0,0,0)}25%{transform:translate3d(14px,18px,0)}60%{transform:translate3d(-20px,-10px,0)}100%{transform:translate3d(18px,-14px,0)}}
+@keyframes fxTw{from{opacity:1}to{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.bt-fx i{animation:none!important}}

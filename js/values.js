@@ -61,7 +61,7 @@
     t.append(el("strong", null, it.name));
     if (it.rarity) t.append(el("span", "rar r-" + rarKey(it.rarity), cap(it.rarity)));
     top.append(t);
-    if (favs.has(it.name)) { const st = el("span", "vstar", "★"); st.title = "On your wishlist"; top.append(st); }
+    if (favs.has(it.name)) { const st = el("span", "vstar"); const si = el("img"); si.src = "img/wish_star.png"; si.alt = "On your wishlist"; st.append(si); st.title = "On your wishlist"; top.append(st); }
     const val = el("div", "vval");
     val.append(el("span", "vnum", it.est > 0 ? BB.fmt(it.est) : (it.value_text || "N/A")));
     if (it.oc) { const oc = el("span", "oc", "O/C"); oc.title = "Owner's choice: no fixed value"; val.append(oc); }

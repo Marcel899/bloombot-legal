@@ -121,7 +121,7 @@
     who.append(av, names);
     const side = el("div", "tr-side");
     if (own) side.append(el("span", "tag", "Yours"));
-    if (hit.length) { const m = el("span", "tr-star", "★"); m.title = "Has " + hit.join(", ") + " from your wishlist"; side.append(m); }
+    if (hit.length) { const m = el("span", "tr-star"); const mi = el("img"); mi.src = "img/wish_star.png"; mi.alt = "Wishlist"; m.append(mi); m.title = "Has " + hit.join(", ") + " from your wishlist"; side.append(m); }
     if (verified.get(String(a.discord_id))) {
       const v = el("img", "tr-vf"); v.src = "img/shield.png"; v.alt = "Verified"; v.title = "Verified Roblox account"; v.width = v.height = 24;
       side.append(v);
@@ -228,7 +228,7 @@
 
     /* ad text, picture, who */
     const more = el("div", "tv-more");
-    if (hit.length) more.append(el("p", "tc-match", "★ Has " + hit.slice(0, 2).join(", ") + (hit.length > 2 ? " +" + (hit.length - 2) : "") + " from your wishlist"));
+    if (hit.length) more.append(el("p", "tc-match", "Has " + hit.slice(0, 2).join(", ") + (hit.length > 2 ? " +" + (hit.length - 2) : "") + " from your wishlist"));
     const txt = el("div", "tv-text");
     txt.append(el("h3", null, give.length || get.length ? "Ad text" : name + "’s ad"), adText(a.content));
     more.append(txt);

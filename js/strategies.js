@@ -4,7 +4,7 @@
   const { el } = BB;
   const CATS = { "meta-units": "Meta units", "map-specific": "Map-specific", "general": "General" };
   let list = [], cat = "all", sort = "top", me = null, map = "";
-  /* upvotes (st_votes / st_vote, sql/strategy-votes.sql) */
+  /* likes (st_votes / st_vote, sql/strategy-votes.sql) */
   let votes = {}, myVotes = new Set();
   /* Map tags come from the "Map:" line authors fill in when sharing. */
   const mapOf = s => { const m = String(s.description || "").match(/\*\*Map:\*\*\s*`([^`]{1,40})`/i); return m ? m[1].replace(/\s+/g, " ").trim() : ""; };
@@ -154,7 +154,7 @@
       a.append(av, el("span", null, s.author_name || "Bloombot player"));
       by.append(a);
     } else by.append(av, el("span", null, s.author_name || "Bloombot player"));
-    by.append(voteBtn(s));   // upvote sits at the end of the author line
+    by.append(voteBtn(s));   // the like button sits at the end of the author line
     c.append(by);
     return c;
   }
@@ -164,9 +164,9 @@
     const b = el("button", "svote" + (on ? " on" : ""));
     b.type = "button";
     b.setAttribute("aria-pressed", String(on));
-    b.setAttribute("aria-label", (on ? "Remove your upvote" : "Upvote") + " (" + n + ")");
-    b.title = own ? "Your own strategy" : on ? "You upvoted this" : "Upvote this strategy";
-    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 4 13h5v7h6v-7h5z" fill="currentColor"/></svg>';
+    b.setAttribute("aria-label", (on ? "Unlike" : "Like") + " (" + n + (n === 1 ? " like)" : " likes)"));
+    b.title = own ? "Your own strategy" : on ? "You liked this" : "Like this strategy";
+    const hi = el("img"); hi.src = "img/heart.png"; hi.alt = ""; b.append(hi);
     b.append(el("span", null, String(n)));
     if (own) b.disabled = true;
     b.onclick = async () => {
@@ -182,7 +182,7 @@
         if (want) myVotes.delete(s.id); else myVotes.add(s.id);
         votes[s.id] = Math.max(0, (votes[s.id] || 0) + (want ? -1 : 1));
         const m = error.message || "";
-        BB.toast(/st:profile/.test(m) ? "Create your Bloombot account to upvote." : /st:slow/.test(m) ? "Slow down a little." : /st:own/.test(m) ? "You can't upvote your own strategy." : "Couldn't save your upvote.", "bad");
+        BB.toast(/st:profile/.test(m) ? "Create your Bloombot account to like strategies." : /st:slow/.test(m) ? "Slow down a little." : /st:own/.test(m) ? "You can't like your own strategy." : "Couldn't save your like.", "bad");
       } else votes[s.id] = data;
       const cur = document.querySelector("#s-" + s.id + " .svote");
       if (cur) cur.replaceWith(voteBtn(s));

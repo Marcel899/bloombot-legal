@@ -1657,7 +1657,7 @@
     })();
     return ownersP;
   };
-  BB.OWNER_RANK = { level: 0, name: "Owner", color: "#b98bff", icon: "img/crown.svg", owner: true };
+  BB.OWNER_RANK = { level: 0, name: "Owner", color: "#b98bff", icon: "img/crown.png", owner: true };
   BB.rankOf = (lv, id) => (BB.isOwnerId(id) ? BB.OWNER_RANK : BB.rankFor(lv || 1));
   BB.rankTag = (lv, id) => {
     const r = BB.rankOf(lv, id);
@@ -1713,6 +1713,19 @@
     let k = parts.color;
     if (k === "auto") k = AUTO[[...String(id || "0")].reduce((a, c) => a + c.charCodeAt(0), 0) % AUTO.length];
     node.dataset.banner = k;
+    /* Cosmic moves on its own layers (nebula, galaxy, three star sets, a shooting star), each turned,
+       slid or faded by the GPU, so the banner itself is never repainted while it animates */
+    if (node instanceof Element) {
+      const fx = node.querySelector(":scope > .cos-fx");
+      if (k === "cosmic" && !fx) {
+        const box = BB.el("span", "cos-fx");
+        box.setAttribute("aria-hidden", "true");
+        const sh = BB.el("i", "shoot");
+        sh.append(BB.el("b"));
+        box.append(BB.el("i", "neb"), BB.el("i", "gal"), BB.el("i", "s1"), BB.el("i", "s2"), BB.el("i", "s3"), sh);
+        node.prepend(box);
+      } else if (k !== "cosmic" && fx) fx.remove();
+    }
     return k;
   };
   const bannerCache = {};
@@ -1760,7 +1773,7 @@
       if (on && !fx) {
         fx = BB.el("div", "bt-fx");
         fx.setAttribute("aria-hidden", "true");
-        fx.append(BB.el("i", "a"), BB.el("i", "b"));
+        fx.append(BB.el("i", "a"), BB.el("i", "b"), BB.el("i", "c"));
         h.prepend(fx);
       } else if (!on && fx) fx.remove();
     });
