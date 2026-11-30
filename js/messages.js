@@ -547,12 +547,27 @@
     return w;
   }
   function safety() {
+    const wrap = el("div", "dm-safes");
+    /* encryption first, so it's clear whether this chat is end-to-end encrypted */
+    if (BB.dmCrypto && BB.dmCrypto.state === "ok") {
+      const k = el("div", "dm-safe dm-safe-e2e" + (sealedChat ? " on" : ""));
+      k.append(el("span", "dm-safe-lock", sealedChat ? "🔒" : "🔓"));
+      const kt = el("div");
+      kt.append(
+        el("strong", null, sealedChat ? "End-to-end encrypted" : "Not end-to-end encrypted yet"),
+        el("span", null, sealedChat
+          ? "Only you and " + nameOf(curInfo) + " can read these messages, not even Bloombot. " + (BB.dmCrypto.hasBackup() ? "Your PIN lets you read them on other devices." : "Set a PIN to read them on other devices too.")
+          : nameOf(curInfo) + " hasn't opened Messages since encryption arrived. Once they do, new messages here are encrypted."));
+      k.append(kt);
+      wrap.append(k);
+    }
     const s = el("div", "dm-safe");
     s.append(emojiImg(bbSrc("shield"), "shield", "dm-safe-i"));
     const t = el("div");
-    t.append(el("strong", null, "Trade safe"), el("span", null, (sealedChat ? "Messages here are end-to-end encrypted: only you two can read them. " : "") + "Bloombot never asks for your password. Only trade inside the game, and report anything off."));
+    t.append(el("strong", null, "Trade safe"), el("span", null, "Bloombot never asks for your password. Only trade inside the game, and report anything off."));
     s.append(t);
-    return s;
+    wrap.append(s);
+    return wrap;
   }
   function renderMsgs(toBottom) {
     const box = $("dmsgs");

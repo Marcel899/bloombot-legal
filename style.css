@@ -6766,3 +6766,11 @@ body:not(.col-on-inv) .col-bar{display:none}
 /* PIN boxes: the site's .search sizing (flex-basis 320px) turned into height in this column */
 .dm-pind .dm-pinl .search{flex:none;height:auto;min-height:0;padding:12px 14px;font-size:1.15rem;text-align:center;letter-spacing:.3em}
 .dm-pind .dm-pinl .search:placeholder-shown{letter-spacing:normal;font-size:.95rem}
+
+/* encryption status above Trade safe */
+.dm-safes{display:flex;flex-direction:column;gap:8px;align-self:stretch}
+.dm-safe-e2e{border-color:rgba(255,255,255,.1);background:rgba(255,255,255,.04)}
+.dm-safe-e2e.on{border-color:rgba(51,196,106,.4);background:rgba(51,196,106,.08)}
+.dm-safe-lock{flex:none;width:28px;font-size:1.35rem;line-height:1;text-align:center}
+.dm-safes{margin:6px auto 10px;width:100%;max-width:420px}
+.dm-safes .dm-safe{margin:0;width:100%;max-width:none;box-sizing:border-box}
