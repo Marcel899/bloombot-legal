@@ -318,7 +318,7 @@
    "Rose Royale",
    "Rosebeam",
    "Rotten Tomato",
-   "Saw O\u2019Lantern",
+   "Saw O’Lantern",
    "Scopeleaf",
    "Sentry Stem",
    "Shiny Lump of Coal"
@@ -352,6 +352,58 @@
    "Silver Jinx Plant",
    "Silver Lawnmower",
    "Silver Lucky Latchroot"
+  ]
+ ],
+ "pc-23-coffinroot.webp": [
+  [
+   "Sandbox Mode",
+   "x2 Seeds Gift",
+   "x3 Game Speed Gift",
+   "x2 Presents",
+   "x2 Candy Corn",
+   "1st Bloomday Cake",
+   "Aethervine",
+   "Astraflora"
+  ],
+  [
+   "Coffinroot",
+   "Auranji",
+   "Axolotl Hideout",
+   "Banana Peel",
+   "Beaconbud",
+   "Bee Stinger",
+   "Bird Fountain",
+   "Black Clover"
+  ],
+  [
+   "Blazewood",
+   "Blinkbloom",
+   "Bloominator",
+   "Bloomnova",
+   "Blossom Barrage",
+   "Boomberries",
+   "Bouncebloom",
+   "Bouncebloom"
+  ],
+  [
+   "Bronze Ballistic Banana",
+   "Bronze Boomberries",
+   "Bronze Budstrike",
+   "Bronze Chicken Coop",
+   "Bronze Chilly Pepper",
+   "Bronze Double Sunflower",
+   "Bronze Echosonic Bloom",
+   "Bronze Fisherman"
+  ],
+  [
+   "Bronze Fortunaflora",
+   "Bronze Galactic Shroom",
+   "Bronze Gnomeblitz",
+   "Bronze Infectia",
+   "Bronze Jinx Plant",
+   "Bronze Lawnmower",
+   "Bronze Lucky Latchroot",
+   "Bronze RNG Flytrap"
   ]
  ]
 }
