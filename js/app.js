@@ -1729,14 +1729,16 @@
     return k;
   };
   const bannerCache = {};
-  BB.getBanner = async id => {
-    if (!id || !BB.sb || !BB.session) return "auto";
+  /* strict: null instead of "auto" when the banner couldn't be read (so callers can keep what they show) */
+  BB.getBanner = async (id, strict) => {
+    const fail = strict ? null : "auto";
+    if (!id || !BB.sb || !BB.session) return fail;
     if (bannerCache[id]) return bannerCache[id];
     try {
       const { data, error } = await BB.sb.from("profile_banners").select("banner").eq("discord_id", id).maybeSingle();
-      if (error) return "auto";
+      if (error) return fail;
       return (bannerCache[id] = (data && data.banner) || "auto");
-    } catch (e) { return "auto"; }
+    } catch (e) { return fail; }
   };
   BB.setBanner = async key => {
     const c = BB.bannerParts(key).color;
@@ -1750,7 +1752,11 @@
   BB.applyBannerTheme = async () => {
     const root = document.documentElement, u = BB.session && BB.user(BB.session);
     if (!BB.bannerThemeOn() || !u || !u.id) { delete root.dataset.bt; return; }
-    const k = BB.paintBanner({ dataset: {} }, await BB.getBanner(u.id), u.id);
+    const key = await BB.getBanner(u.id, true);
+    /* couldn't read it (still logging in, network blip): keep the colours from last time
+       instead of flashing "Surprise me", and try again in a moment */
+    if (key == null) { clearTimeout(BB._btRetry); BB._btRetry = setTimeout(BB.applyBannerTheme, 1500); return; }
+    const k = BB.paintBanner({ dataset: {} }, key, u.id);
     if (!BB.bannerThemeOn()) return;
     root.dataset.bt = k;
     try { localStorage.setItem("bb_bantheme_k", k); } catch (e) { /* this page only */ }
