@@ -1240,6 +1240,12 @@
       s.has_email ? "When a message waits 2 minutes. One email per chat every 30 minutes." : "Your login has no email address, so there's nowhere to send them.",
       !!s.has_email && s.email_notify !== false, v => rpc("dm_set_email", { p_on: v }), v => v ? "Email alerts on" : "Email alerts off");
     if (!s.has_email) { m.inp.disabled = true; m.r.classList.add("off"); }
+    /* sql/dm-discord-alerts.sql; until it's run the row stays hidden */
+    let dOn = null;
+    try { dOn = await rpc("dm_get_discord"); } catch (e) { dOn = null; }
+    const dm = dOn == null ? null : row("envelope", "Discord DM about new messages",
+      "Bloombot DMs you on Discord when a message waits a minute. One per chat every 15 minutes.",
+      dOn !== false, val => rpc("dm_set_discord", { p_on: val }), val => val ? "Discord alerts on" : "Discord alerts off");
     const v = row("verified", "Verified traders only", "Only traders with a verified Roblox account can start a new chat with you.",
       !!s.verified_only, val => rpc("dm_set_verified", { p_on: val }), val => val ? "Only verified traders can start a chat" : "Any trader can start a chat");
     /* With new messages off, nobody new can write anyway. */
@@ -1247,6 +1253,7 @@
     a.inp.addEventListener("change", sync);
     sync();
     card.append(a.r, el("div", "dms-sep"), v.r, el("div", "dms-sep"), m.r);
+    if (dm) card.append(el("div", "dms-sep"), dm.r);
     priv.append(card);
 
     const rules = section("Chat rules");
