@@ -216,11 +216,15 @@ declare
   talked boolean;
   they_replied boolean;
   why text;
+  sealed boolean;
   r public.dm_messages;
 begin
   if p_to is null or p_to !~ '^[0-9]{15,22}$' then raise exception 'dm:bad_user'; end if;
   if p_to = me then raise exception 'dm:self'; end if;
-  if char_length(b) > 2000 then raise exception 'dm:too_long'; end if;
+  -- An end-to-end encrypted body ("e1:<iv>.<ciphertext>", sql/dm-e2ee.sql) is longer than its text,
+  -- and the sender's browser filtered it before encrypting.
+  sealed := b ~ '^e1:[A-Za-z0-9+/=]+\.[A-Za-z0-9+/=]+$';
+  if char_length(b) > (case when sealed then 12000 else 2000 end) then raise exception 'dm:too_long'; end if;
   if char_length(b) = 0 and img is null then raise exception 'dm:empty'; end if;
   if img is not null then
     if img !~ ('^' || me || '/[0-9a-f-]{36}\.(webp|jpg)$') then raise exception 'dm:bad_image'; end if;
@@ -243,7 +247,7 @@ begin
 
   -- Content rules. Logged rather than raised, so the owner can see what was tried.
   -- A pasted login secret is never stored, not even in the log.
-  if char_length(b) > 0 then
+  if char_length(b) > 0 and not sealed then
     why := case when public.dm_has_secret(b) then 'secret'
                 when public.dm_has_link(b) then 'link'
                 when public.dm_bad_text(b) then 'bad_word' end;

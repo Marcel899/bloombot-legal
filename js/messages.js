@@ -53,7 +53,7 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } },
   };
 
-  let me = null, started = false, wired = false;
+  let me = null, started = false, wired = false, sealedChat = false;
   let inbox = [], inboxLoaded = false, cur = null, curInfo = null, canSend = "ok";
   let msgs = [], oldest = null, newest = 0, noMore = false, loadingOld = false;
   let firstUnread = null, missed = 0;
@@ -302,6 +302,7 @@
   async function loadInbox() {
     try { inbox = (await rpc("dm_inbox")) || []; }
     catch (e) { if (!inboxLoaded) { $("dlist").replaceChildren(); BB.toast(errText(e), "bad", { title: "Couldn't load chats" }); } return; }
+    if (BB.dmCrypto) await Promise.all(inbox.map(c => BB.dmCrypto.openPreview(c).catch(() => {})));
     inboxLoaded = true;
     renderInbox();
     setUnread(totalUnread());
@@ -353,6 +354,7 @@
     document.querySelectorAll(".dm-c").forEach(b => b.classList.toggle("on", b.dataset.id === id));
     if (!same) {
       msgs = []; oldest = null; newest = 0; noMore = false; firstUnread = null; missed = 0;
+      sealedChat = false;
       $("djump").hidden = true;
       $("dmsgs").replaceChildren(el("div", "dm-load", "Loading…"));
       clearPending();
@@ -371,6 +373,13 @@
     ]);
     if (cur !== id) return;
     rows.reverse();
+    if (BB.dmCrypto) {
+      await BB.dmCrypto.peerKey(id, true).catch(() => null);
+      await BB.dmCrypto.openRows(rows, id);
+      sealedChat = await BB.dmCrypto.on(id).catch(() => false);
+    } else sealedChat = false;
+    if (cur !== id) return;
+    head();
     msgs = rows;
     oldest = rows.length ? rows[0].id : null;
     newest = rows.length ? rows[rows.length - 1].id : 0;
@@ -400,6 +409,11 @@
       sub.append(r);
     } else sub.append(el("span", null, "No Roblox linked"));
     if (c.level) sub.append(el("span", "dm-lv", "Lv " + c.level));
+    if (BB.dmCrypto && BB.dmCrypto.state === "ok") {
+      const k = el("span", "dm-e2e" + (sealedChat ? " on" : ""), sealedChat ? "🔒 Encrypted" : "Not encrypted");
+      k.title = sealedChat ? "End-to-end encrypted: only you two can read these messages." : nameOf(c) + " hasn't set up encryption yet, so new messages aren't end-to-end encrypted.";
+      sub.append(k);
+    }
     $("dwho").href = "profile.html?id=" + encodeURIComponent(c.other || cur);
     $("dwho").title = "See " + nameOf(c) + "'s profile";
   }
@@ -489,6 +503,8 @@
           onChange: () => loadInbox(),
           onCounter: (om, give, get) => makeOffer(give, get, om.id),
         }));
+      } else if (m.locked) {
+        b.append(el("div", "dm-t dm-gone dm-lockd", "🔒 Encrypted with an older key, so it can't be read here."));
       } else if (m.body) {
         const t = richText(m.body);
         b.append(t);
@@ -534,7 +550,7 @@
     const s = el("div", "dm-safe");
     s.append(emojiImg(bbSrc("shield"), "shield", "dm-safe-i"));
     const t = el("div");
-    t.append(el("strong", null, "Trade safe"), el("span", null, "Bloombot never asks for your password. Only trade inside the game, and report anything off."));
+    t.append(el("strong", null, "Trade safe"), el("span", null, (sealedChat ? "Messages here are end-to-end encrypted: only you two can read them. " : "") + "Bloombot never asks for your password. Only trade inside the game, and report anything off."));
     s.append(t);
     return s;
   }
@@ -594,6 +610,7 @@
       const rows = await rpc("dm_thread", { p_other: id, p_before: oldest, p_limit: 50 });
       if (cur !== id) return;
       rows.reverse();
+      if (BB.dmCrypto) await BB.dmCrypto.openRows(rows, id);
       await signedUrls(rows.map(r => r.image_path));
       msgs = rows.concat(msgs);
       if (rows.length) oldest = rows[0].id;
@@ -624,6 +641,7 @@
     let changed = false;
     const fresh = (r.msgs || []).filter(m => !msgs.some(x => x.id === m.id));
     if (fresh.length) {
+      if (BB.dmCrypto) await BB.dmCrypto.openRows(fresh, id);
       await signedUrls(fresh.map(m => m.image_path));
       if (cur !== id) return;
       msgs = msgs.concat(fresh);
@@ -706,15 +724,21 @@
   }
   async function deliver(temp) {
     const id = cur, att = temp._att;
-    let path = null;
+    let path = null, sealed = null;
     try {
+      /* end-to-end encrypted chat: filter here (the server can't read it), then encrypt */
+      if (BB.dmCrypto && temp._body.trim() && await BB.dmCrypto.on(id)) {
+        if (await BB.dmCrypto.badText(temp._body).catch(() => false)) throw new Error("dm:bad_word");
+        sealed = await BB.dmCrypto.seal(id, temp._body);
+      }
       if (att) {
         path = me + "/" + crypto.randomUUID() + "." + att.ext;
         const { error } = await BB.sb.storage.from(BUCKET).upload(path, att.blob, { contentType: att.type, upsert: false, cacheControl: "3600" });
         if (error) throw new Error(/row-level|policy|403/i.test(error.message || "") ? "dm:slow" : "dm:bad_image");
       }
-      const row = await rpc("dm_send", { p_to: id, p_body: temp._body, p_image: path });
+      const row = await rpc("dm_send", { p_to: id, p_body: sealed || temp._body, p_image: path });
       if (row && row.error) throw new Error("dm:" + row.error);
+      if (sealed) { row.body = temp._body.trim(); row.e2e = true; }
       if (att) signed.set(row.image_path, { url: att.url, exp: Infinity });
       const i = msgs.indexOf(temp);
       if (i >= 0) msgs[i] = row;
@@ -1127,7 +1151,12 @@
       if (r === "Something else" && !note.value.trim()) { note.focus(); BB.toast("Add a few words about what happened.", "info"); return; }
       yes.disabled = true;
       try {
-        await rpc("dm_report", { p_id: m.id, p_reason: r, p_note: note.value.trim() || null });
+        /* an encrypted message: send what this browser reads, so a moderator can see it */
+        const args = { p_id: m.id, p_reason: r, p_note: note.value.trim() || null };
+        if (m.e2e) {
+          try { await rpc("dm_report_e2e", Object.assign({ p_text: m.body || null }, args)); }
+          catch (err) { if (/function|schema/i.test(String(err.message || err))) await rpc("dm_report", args); else throw err; }
+        } else await rpc("dm_report", args);
         reported.add(m.id);
         close();
         if (bi.checked && !bcard.hidden) await block(true, true);
@@ -1376,6 +1405,94 @@
     me = null;
   }
 
+  /* ── end-to-end encryption: keys and the PIN (js/dm-crypto.js) ── */
+  async function keysUp() {
+    if (!BB.dmCrypto) return;
+    let st = "off";
+    try { st = await BB.dmCrypto.init(me); } catch (e) { st = "off"; }
+    if (st === "locked" || st === "nokey") keyDialog(st);
+    else if (st === "ok" && !BB.dmCrypto.hasBackup()) pinBanner();
+  }
+  function pinBanner() {
+    if (document.getElementById("dpin")) return;
+    const b = el("div", "dm-pinb");
+    b.id = "dpin";
+    const t = el("span");
+    t.append(el("b", null, "🔒 Your messages are end-to-end encrypted."), " Set a PIN so you can read them on other devices too.");
+    const go = el("button", "brick green sm", "Set a PIN"); go.type = "button";
+    const x = el("button", "dm-pinx", "×"); x.type = "button"; x.setAttribute("aria-label", "Not now");
+    go.onclick = () => pinDialog();
+    x.onclick = () => b.remove();
+    b.append(t, go, x);
+    const list = $("dlist");
+    list.parentNode.insertBefore(b, list);
+  }
+  function pinInput(label) {
+    const l = el("label", "dm-pinl");
+    l.append(el("span", null, label));
+    const i = el("input", "search");
+    i.type = "password"; i.inputMode = "numeric"; i.autocomplete = "off"; i.minLength = 6; i.maxLength = 32;
+    i.placeholder = "6 or more digits or letters";
+    l.append(i);
+    return { l, i };
+  }
+  /* set (or change) the PIN that locks the key backup */
+  function pinDialog() {
+    const back = el("div", "wm-back"), box = el("form", "wm panel cf dm-pind");
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
+    const h = el("h2", null, "Set a PIN for your messages");
+    const p1 = pinInput("PIN"), p2 = pinInput("Same PIN again");
+    const ok = el("button", "brick green", "Save PIN"); ok.type = "submit";
+    const no = el("button", "brick dark sm", "Cancel"); no.type = "button";
+    const acts = el("div", "post-actions"); acts.append(no, ok);
+    box.append(h, el("p", "hint", "Your PIN locks a backup of your message key. Enter it on a new phone or browser to read your messages there. Bloombot can't see your PIN and can't reset it for you: if you forget it, old messages can't be read on new devices."), p1.l, p2.l, acts);
+    back.append(box); document.body.append(back);
+    const close = () => back.remove();
+    no.onclick = close;
+    setTimeout(() => p1.i.focus(), 50);
+    box.onsubmit = async e => {
+      e.preventDefault();
+      if (p1.i.value.length < 6) { BB.toast("Use at least 6 digits or letters.", "info"); p1.i.focus(); return; }
+      if (p1.i.value !== p2.i.value) { BB.toast("The PINs don't match.", "info"); p2.i.focus(); return; }
+      ok.disabled = true; ok.textContent = "Saving…";
+      try { await BB.dmCrypto.setPin(p1.i.value); close(); const b = $("dpin"); if (b) b.remove(); BB.toast("You can read your messages on any device with it.", "ok", { title: "PIN saved" }); }
+      catch (err) { ok.disabled = false; ok.textContent = "Save PIN"; BB.toast("Couldn't save the PIN. Try again.", "bad"); }
+    };
+  }
+  /* a new device: unlock the key with the PIN, or start a new key */
+  function keyDialog(st) {
+    const back = el("div", "wm-back"), box = el("form", "wm panel cf dm-pind");
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
+    const h = el("h2", null, st === "locked" ? "Unlock your messages" : "New device");
+    const pin = pinInput("Your messages PIN");
+    const ok = el("button", "brick green", "Unlock"); ok.type = "submit";
+    const fresh = el("button", "brick dark sm", "Start fresh"); fresh.type = "button";
+    const acts = el("div", "post-actions");
+    if (st === "locked") {
+      box.append(h, el("p", "hint", "Your messages are end-to-end encrypted. Enter the PIN you set to read them on this device."), pin.l);
+      acts.append(fresh, ok);
+    } else {
+      box.append(h, el("p", "hint", "Your messages are end-to-end encrypted with a key from another device, and you didn't set a PIN to back it up. Start fresh to send encrypted messages here: older encrypted messages can't be read on this device."));
+      acts.append(fresh);
+    }
+    box.append(acts);
+    back.append(box); document.body.append(back);
+    const done = () => { back.remove(); loadInbox(); if (cur) open(cur, { keepUrl: true, noFocus: true }); };
+    setTimeout(() => (st === "locked" ? pin.i : fresh).focus(), 50);
+    box.onsubmit = async e => {
+      e.preventDefault();
+      if (st !== "locked") return;
+      ok.disabled = true; ok.textContent = "Unlocking…";
+      try { await BB.dmCrypto.restore(pin.i.value); done(); BB.toast("Your messages are unlocked on this device.", "ok", { title: "Unlocked" }); }
+      catch (err) { ok.disabled = false; ok.textContent = "Unlock"; pin.i.select(); BB.toast("That PIN isn't right.", "bad"); }
+    };
+    fresh.onclick = async () => {
+      if (!(await BB.confirm({ title: "Start with a new key?", text: "Older encrypted messages can't be read with the new key, on any device. New messages will be encrypted again.", ok: "Start fresh" }))) return;
+      try { await BB.dmCrypto.reset(null); done(); pinBanner(); }
+      catch (err) { BB.toast("Couldn't make a new key. Try again.", "bad"); }
+    };
+  }
+
   BB.onAuth(async s => {
     const u = s ? BB.user(s) : null;
     $("dlogin").hidden = !!(u && u.id);
@@ -1392,6 +1509,7 @@
     loadUnits().then(() => { if (units.size && inboxLoaded) { renderInbox(); if (cur && msgs.some(m => /<a?:\w+:\d+>/.test(m.body || ""))) renderMsgs(nearBottom()); } });
     /* Offers get their verdict once the value list is in. */
     loadVals().then(() => { if (nameRe && cur && msgs.some(m => offerNote(m))) renderMsgs(nearBottom()); });
+    await keysUp();
     await loadInbox();
     const to = new URLSearchParams(location.search).get("to");
     if (BB.isId(to) && to !== me) open(to, { keepUrl: true });

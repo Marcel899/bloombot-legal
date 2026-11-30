@@ -1086,6 +1086,19 @@ open("profile.html", "w").write(page("Bloombot Profile", "A Bloombot trader's pr
 
 # ── Messages ─────────────────────────────────────────────────────────────
 JSVER["messages"] = hashlib.md5(open("js/messages.js", "rb").read()).hexdigest()[:8]
+JSVER["dmcrypto"] = hashlib.md5(open("js/dm-crypto.js", "rb").read()).hexdigest()[:8]
+# The message filter's patterns for the browser (js/dm-crypto.js filters before encrypting).
+def _dm_filter_json():
+    import json as _json
+    import re as _re
+    src = open("sql/dm-filter.sql", encoding="utf-8").read()
+    rows = _re.findall(r"\((\d+), '(text|collapsed)', \$f\$(.*?)\$f\$\)", src, _re.S)
+    out = [[k, p] for _i, k, p in rows]
+    data = _json.dumps(out, separators=(",", ":"))
+    path = "data/dm-filter.json"
+    if not os.path.exists(path) or open(path, encoding="utf-8").read() != data:
+        open(path, "w", encoding="utf-8").write(data)
+_dm_filter_json()
 SEND_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>'
 CLIP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 16.5V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7.5M4 16.5 8.5 12l3.5 3.5 2.5-2.5L20 18.5M4 16.5V20h3.5"/><circle cx="15.5" cy="8.5" r="1.6" fill="currentColor"/></svg>'
 BACK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m15 5-7 7 7 7"/></svg>'
@@ -1133,6 +1146,7 @@ messages_body = f"""<main class="wrap dmw" id="main">
 </div>
 </main>
 <script defer src="js/offer.js?v={hashlib.md5(open("js/offer.js", "rb").read()).hexdigest()[:8]}"></script>
+<script defer src="js/dm-crypto.js?v={JSVER['dmcrypto']}"></script>
 <script defer src="js/messages.js?v={JSVER['messages']}"></script>
 """
 open("messages.html", "w").write(page("Bloombot Messages", "Private messages between Bloombot traders.", messages_body, "", "messages.html", index=False))
