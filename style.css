@@ -7147,3 +7147,134 @@ a.me-head:hover,a.me-head:focus-visible{background:rgba(255,255,255,.035)}
 [data-theme=light] .me-xp-top strong{color:color-mix(in srgb,var(--rk,#5b6b8a) 55%,#1a1f2b)}
 [data-theme=light] .me-xp-bar i{background:linear-gradient(90deg,color-mix(in srgb,var(--rk,#33c46a) 80%,#1a1f2b),color-mix(in srgb,var(--rk,#33c46a) 60%,#1a1f2b))}
 :root[data-bt][data-theme=light] .me-xp-bar i{background:var(--bt-fill)}
+
+/* ── Values quick view v2: rarity glow, clean stats, two even rows of buttons ── */
+.modal-box[data-r]{--rc:120,132,156}
+.modal-box[data-r=godly]{--rc:214,106,207}.modal-box[data-r=exclusive]{--rc:146,88,226}.modal-box[data-r=leaderboard]{--rc:232,64,64}
+.modal-box[data-r=legendary]{--rc:255,84,60}.modal-box[data-r=item]{--rc:110,140,190}.modal-box[data-r=lowrarityvaluable]{--rc:31,190,160}
+.modal-box[data-r]::after{content:"";position:absolute;inset:0 0 auto;height:220px;z-index:-1;pointer-events:none;border-radius:11px 11px 0 0;
+  background:radial-gradient(60% 120% at 0 0,rgba(var(--rc),.22),transparent 72%)}
+#vmbody .vm-head{gap:16px;padding-right:44px}
+.vm-pic{flex:none;display:grid;place-items:center;width:84px;height:84px;border-radius:18px;border:3px solid #0c0e12;
+  background:radial-gradient(circle at 50% 60%,rgba(var(--rc),.55),rgba(var(--rc),.12) 64%,transparent 72%),var(--card-2);
+  box-shadow:0 8px 20px -10px rgba(var(--rc),.9),inset 0 0 0 1px rgba(var(--rc),.4)}
+.vm-pic .vm-img{width:68px;height:68px;padding:0;background:none;border-radius:0;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
+.vm-ttl{min-width:0}
+.vm-ttl h2{margin:0 0 8px;font-size:1.55rem;line-height:1.15;overflow-wrap:anywhere}
+.vm-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#vmbody .vm-stats{grid-template-columns:1.5fr 1fr 1fr 1fr;gap:8px;margin:18px 0 14px}
+#vmbody .vm-stat{gap:6px;padding:11px 13px;border-radius:12px;border:1px solid var(--border);min-width:0;justify-content:flex-start}
+.vm-k{color:var(--muted);font-size:.7rem;font-weight:900;text-transform:uppercase;letter-spacing:.06em}
+.vm-stat.big{background:linear-gradient(135deg,rgba(var(--rc),.18),rgba(var(--rc),.03)),var(--card-2);border-color:rgba(var(--rc),.38)}
+.vm-v{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px}
+.vm-num{font-size:1.6rem;font-weight:900;line-height:1.05;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.vm-raw{color:var(--muted);font-size:.74rem;font-weight:700;overflow-wrap:anywhere}
+.vm-dem{display:flex;flex-direction:column;gap:5px}
+.vm-dem strong{font-size:1.05rem}
+.vm-dem .pips i{width:6px}
+#vmbody .vm-stat .vst,#vmbody .vm-stat .chg{align-self:flex-start;font-size:.88rem;padding:2px 10px}
+.vm-none{color:var(--muted);font-size:.92rem}
+#vmbody .vm-note{margin:0 0 12px}
+#vmbody .vm-chart{margin:0}
+#vmbody .vm-changes h3{margin:14px 0 4px;font-size:.92rem;color:var(--soft)}
+#vmbody .vm-changes li{padding:7px 2px;font-size:.88rem}
+#vmbody .vm-changes li:last-child{border-bottom:0}
+#vmbody .vm-acts{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.vm-main,.vm-more{display:grid;gap:8px}
+.vm-main{grid-template-columns:repeat(3,minmax(0,1fr))}
+.vm-more{grid-template-columns:repeat(2,minmax(0,1fr))}
+#vmbody .vm-acts .brick{width:100%;justify-content:center;gap:7px;margin:0;white-space:nowrap}
+#vmbody .vm-acts .brick img{width:20px;height:20px}
+#vmbody .vm-acts .brick svg{width:17px;height:17px;flex:none}
+[data-theme=light] .vm-pic{border-color:var(--line-2);background:radial-gradient(circle at 50% 60%,rgba(var(--rc),.38),rgba(var(--rc),.08) 64%,transparent 72%),#fff}
+[data-theme=light] .modal-box[data-r]::after{background:radial-gradient(60% 120% at 0 0,rgba(var(--rc),.14),transparent 72%)}
+[data-theme=light] #vmbody .vm-stat{border-color:var(--line)}
+@media (max-width:600px){
+  #vmbody .vm-stats{grid-template-columns:1fr 1fr}
+  .vm-pic{width:68px;height:68px;border-radius:15px}.vm-pic .vm-img{width:54px;height:54px}
+  .vm-ttl h2{font-size:1.3rem}
+  .vm-main{grid-template-columns:1fr 1fr}.vm-main>:first-child{grid-column:1/-1}
+}
+
+/* ── Banners v3: depth and a soft sheen on every banner, slow motion on the special ones ── */
+.pban{position:relative;box-shadow:inset 0 1px 0 rgba(255,255,255,.24),inset 0 -26px 40px -26px rgba(0,0,0,.5)}
+.upop-ban.pban,.p-ban.pban{box-shadow:inset 0 -3px 0 rgba(255,255,255,.18),inset 0 -34px 44px -24px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.22)}
+.pban:not([data-banner=cosmic])::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(120% 95% at 0 0,rgba(255,255,255,.2),transparent 55%),linear-gradient(180deg,transparent 55%,rgba(0,0,0,.12))}
+.pban>*{position:relative;z-index:1}
+.pban>.ban-lv{position:absolute}
+.pban[data-banner=rainbow]{background:var(--st),linear-gradient(105deg,transparent 42%,rgba(255,255,255,.38) 50%,transparent 58%) -50% 0/300% 100% no-repeat,linear-gradient(120deg,#dc3232,#f5a623,#f5c83c,#28a828,#14aeea,#a94fff);animation:bnShine 6s ease-in-out infinite}
+.pban[data-banner=aurora]{background:var(--st),radial-gradient(80% 120% at 20% 0%,rgba(80,255,180,.6),transparent 60%) 0 0/160% 160% no-repeat,radial-gradient(80% 120% at 90% 10%,rgba(140,90,255,.6),transparent 60%) 100% 0/160% 160% no-repeat,linear-gradient(135deg,#0f2a3a,#123d4a);animation:bnAurora 11s ease-in-out infinite alternate}
+.pban[data-banner=lava]{background:var(--st),radial-gradient(60% 90% at 70% 100%,#ffcf3a,transparent 60%) 0 0/150% 150% no-repeat,linear-gradient(135deg,#ff6a1a,#b3160e 55%,#3a0705);animation:bnLava 7s ease-in-out infinite alternate}
+.pban[data-banner=galaxy]{background:var(--st),radial-gradient(circle,#fff 0 1px,transparent 1.6px) 0 0/53px 43px,radial-gradient(circle,rgba(255,255,255,.75) 0 .8px,transparent 1.4px) 21px 9px/31px 67px,radial-gradient(60% 80% at 60% 40%,rgba(169,79,255,.7),transparent 70%) 0 0/150% 150% no-repeat,linear-gradient(135deg,#140b3a,#3a1170 55%,#0a0820);animation:bnGalaxy 30s linear infinite}
+@keyframes bnShine{0%,35%{background-position:0 0,-50% 0,0 0}75%,100%{background-position:0 0,150% 0,0 0}}
+@keyframes bnAurora{to{background-position:0 0,60% 40%,30% 60%,0 0}}
+@keyframes bnLava{to{background-position:0 0,80% 100%,0 0}}
+@keyframes bnGalaxy{0%{background-position:0 0,0 0,21px 9px,0% 0%,0 0}50%{background-position:0 0,-53px 0,-10px 9px,100% 60%,0 0}100%{background-position:0 0,-106px 0,-41px 9px,0% 0%,0 0}}
+
+/* ── Cosmic: the owner's banner. A drifting nebula, three layers of stars at different speeds, a shooting star ── */
+.pban[data-banner=cosmic]{overflow:hidden;isolation:isolate;
+  background:var(--st),
+    radial-gradient(circle,#fff 0 1.1px,rgba(255,255,255,.35) 1.7px,transparent 3.4px) 0 0/97px 61px,
+    radial-gradient(circle,#fff 0 .8px,transparent 1.4px) 0 0/47px 41px,
+    radial-gradient(circle,rgba(200,232,255,.95) 0 1px,transparent 1.8px) 13px 21px/83px 67px,
+    radial-gradient(circle,rgba(255,206,248,.9) 0 .7px,transparent 1.3px) 31px 7px/29px 59px,
+    radial-gradient(34% 75% at 50% 50%,rgba(255,60,190,.78),transparent 70%) 0% 30%/170% 170% no-repeat,
+    radial-gradient(38% 80% at 50% 50%,rgba(30,210,255,.62),transparent 70%) 100% 70%/170% 170% no-repeat,
+    radial-gradient(55% 95% at 50% 50%,rgba(130,70,255,.78),transparent 72%) 50% 0%/160% 160% no-repeat,
+    linear-gradient(120deg,#0a0524,#21104f 45%,#0a1d48);
+  animation:cosDrift 34s linear infinite}
+.pban[data-banner=cosmic]::before{content:"";position:absolute;z-index:0;top:16%;left:-30%;width:110px;height:2px;border-radius:2px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.95));filter:drop-shadow(0 0 4px rgba(190,230,255,.95));
+  transform:rotate(9deg);opacity:0;animation:cosShoot 7.5s cubic-bezier(.4,0,.6,1) 1.5s infinite}
+@keyframes cosDrift{
+  0%{background-position:0 0,0 0,0 0,13px 21px,31px 7px,0% 30%,100% 70%,50% 0%,0 0}
+  50%{background-position:0 0,-48.5px 0,-47px 0,-28.5px 21px,1.5px 7px,40% 70%,55% 25%,20% 60%,0 0}
+  100%{background-position:0 0,-97px 0,-94px 0,-70px 21px,-27px 7px,0% 30%,100% 70%,50% 0%,0 0}}
+@keyframes cosShoot{0%,58%{left:-30%;top:12%;opacity:0}62%{opacity:1}78%{opacity:.9}86%,100%{left:115%;top:48%;opacity:0}}
+.ban-lv.own{background:linear-gradient(90deg,#e040c0,#7c48ff,#1f8fd8);color:#fff}
+.ban-opt.own[aria-checked=true]{border-color:#b98bff;background:rgba(124,72,255,.16);box-shadow:0 0 14px -4px rgba(150,90,255,.9)}
+
+/* banner picker */
+.ban-sw{height:44px;border-radius:9px;box-shadow:inset 0 1px 0 rgba(255,255,255,.24),inset 0 -14px 20px -14px rgba(0,0,0,.5),0 0 0 1px rgba(0,0,0,.35)}
+.ban-opt{transition:border-color .15s,background .15s,transform .2s cubic-bezier(.3,1.5,.5,1),box-shadow .2s}
+.ban-opt:hover{transform:translateY(-2px)}
+.ban-opt[aria-checked=true]{box-shadow:0 0 0 1px rgba(20,174,234,.4),0 8px 18px -10px rgba(20,174,234,.9)}
+.ban-opt{position:relative}
+.ban-opt[aria-checked=true]::after{content:"✓";position:absolute;top:9px;left:10px;z-index:3;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;
+  background:#14aeea;color:#fff;font-size:.72rem;font-weight:900;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+.ban-opt.own[aria-checked=true]::after{background:#7c48ff}
+@media (prefers-reduced-motion:reduce){.pban[data-banner]{animation:none!important}.pban[data-banner=cosmic]::before{display:none}}
+
+/* ── Owner rank: cosmic name and tag ── */
+.rank-tag.owner{background:linear-gradient(90deg,rgba(255,64,200,.18),rgba(124,72,255,.22),rgba(40,200,255,.18))!important;box-shadow:inset 0 0 0 1px rgba(185,139,255,.45)}
+.rank-tag.owner span,.owner-name,.me-xp.owner .me-xp-top strong{background:linear-gradient(90deg,#ff7ad9,#c79bff,#5fd8ff,#c79bff,#ff7ad9);background-size:200% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:ownFlow 5s linear infinite;font-weight:900}
+.owner-name .vbadge,.owner-name img{-webkit-text-fill-color:initial}
+@keyframes ownFlow{to{background-position:-200% 0}}
+.rk-owner .upop-av,.rk-owner .p-av{animation:ownRing 4s ease-in-out infinite}
+@keyframes ownRing{0%,100%{box-shadow:0 0 0 4px #191c24,0 0 0 7px #ff5ad6,0 0 22px 4px rgba(255,90,214,.5)}50%{box-shadow:0 0 0 4px #191c24,0 0 0 7px #29d3ff,0 0 26px 6px rgba(41,211,255,.55)}}
+.me-xp.owner .me-xp-bar i{background:linear-gradient(90deg,#ff5ad6,#7c48ff,#29d3ff)}
+[data-theme=light] .rank-tag.owner{filter:none}
+[data-theme=light] .rank-tag.owner span,[data-theme=light] .owner-name,[data-theme=light] .me-xp.owner .me-xp-top strong{background-image:linear-gradient(90deg,#c0209a,#6a2fd0,#0f7fc0,#6a2fd0,#c0209a)}
+@media (prefers-reduced-motion:reduce){.rank-tag.owner span,.owner-name,.me-xp.owner .me-xp-top strong,.rk-owner .upop-av,.rk-owner .p-av{animation:none}}
+
+/* ── Match my banner: cosmic ── */
+:root[data-bt=cosmic]{--bt1:#ff5ad6;--bt2:#7c48ff;--bt3:#29d3ff;--btr:150,90,255;--bta:#8a46ff;--bta2:#1f8fd8;
+  --bt-line:linear-gradient(90deg,#ff5ad6,#7c48ff,#29d3ff,#7c48ff,#ff5ad6);
+  --bt-fill:linear-gradient(135deg,#d63cb8,#7c48ff 50%,#1f8fd8);
+  --bt-wash:linear-gradient(115deg,rgba(255,90,214,.6),rgba(124,72,255,.55) 50%,rgba(41,211,255,.6))}
+:root[data-bt=cosmic]:not([data-theme=light]) body{background:
+  radial-gradient(1.4px 1.4px at 12% 18%,#fff,transparent),radial-gradient(1.2px 1.2px at 32% 8%,#fff,transparent),
+  radial-gradient(1.6px 1.6px at 58% 14%,#cfe9ff,transparent),radial-gradient(1.2px 1.2px at 78% 26%,#fff,transparent),
+  radial-gradient(1.4px 1.4px at 90% 6%,#ffd6f5,transparent),radial-gradient(1px 1px at 44% 30%,#fff,transparent),
+  radial-gradient(900px 520px at 10% -120px,rgba(255,90,214,.22),transparent 70%),
+  radial-gradient(800px 480px at 50% -160px,rgba(124,72,255,.24),transparent 70%),
+  radial-gradient(800px 480px at 94% -80px,rgba(41,211,255,.18),transparent 70%),
+  linear-gradient(rgba(12,10,30,.84),rgba(12,10,30,.84)),
+  url(img/studs-bg.png) 0 0/128px 128px,var(--bg)}
+:root[data-bt=cosmic] .bar::after,:root[data-bt=cosmic] footer::before{animation:btFlow 6s linear infinite}
+#vmbody .vm-num{font-size:1.65rem}
+#vmbody .vm-none{color:var(--muted);font-size:.95rem}
+@media (max-width:600px){#vmbody .vm-num{font-size:1.4rem}}
+.pban[data-banner=cosmic]:not([data-tex=weld]){--st:url(img/studs-soft.png) 0 0/96px 96px repeat}

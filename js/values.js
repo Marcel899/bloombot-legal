@@ -123,16 +123,39 @@
     const m = $("vmodal");
     const body = $("vmbody");
     body.replaceChildren();
+    m.querySelector(".modal-box").dataset.r = rarKey(it.rarity) || "none";
+    /* header: picture on its rarity glow, name, rarity and rank */
     const head = el("div", "vm-head");
-    head.append(BB.itemImg(it, "vm-img"));
-    const t = el("div");
+    const pic = el("span", "vm-pic");
+    pic.append(BB.itemImg(it, "vm-img"));
+    const t = el("div", "vm-ttl");
     t.append(el("h2", null, it.name));
-    if (it.rarity) t.append(el("span", "rar r-" + it.rarity.toLowerCase().replace(/\W/g, ""), cap(it.rarity)));
-    head.append(t);
+    const tags = el("div", "vm-tags");
+    if (it.rarity) tags.append(el("span", "rar r-" + rarKey(it.rarity), cap(it.rarity)));
+    if (it.category === "gamepasses") tags.append(el("span", "u-cat", "Gamepass"));
+    const rank = items.filter(x => x.category === it.category && x.est > it.est).length + 1;
+    if (it.est > 0) tags.append(el("span", "u-rank" + (rank <= 3 ? " top" + rank : ""), "#" + rank + " by value"));
+    t.append(tags);
+    head.append(pic, t);
+    /* stats: the value big (the list's own wording under it), then demand, status, 30 days */
     const stats = el("div", "vm-stats");
-    const stat = (k, v) => { const s = el("div", "vm-stat"); s.append(el("span", null, k), el("strong", null, v)); return s; };
-    stats.append(stat("Value", it.value_text || BB.fmt(it.est)), stat("Demand", it.demand || "?"), stat("Status", it.status || "?"),
-      stat("30 days", it.change_30d == null ? "–" : (it.change_30d > 0 ? "+" : "") + it.change_30d + "%"));
+    const stat = (k, v, cls) => { const s = el("div", "vm-stat" + (cls ? " " + cls : "")); s.append(el("span", "vm-k", k), v); return s; };
+    const val = el("div", "vm-v");
+    val.append(el("strong", "vm-num", it.est > 0 ? BB.fmt(it.est) : (it.value_text || "N/A")));
+    if (it.oc) { const oc = el("span", "oc", "O/C"); oc.title = "Owner's choice: no fixed value"; val.append(oc); }
+    const vs = stat("Value", val, "big");
+    const raw = String(it.value_text || "").replace(/\s*\(o\/c\)\s*/i, "").replace(/\s*->\s*/g, " → ").trim();
+    if (raw && raw !== BB.fmt(it.est) && raw !== BB.fmt(it.est) + "+") vs.append(el("small", "vm-raw", "List: " + raw));
+    const n = demandNum(it.demand), dem = el("div", "vm-dem");
+    if (n >= 0 && n <= 10) {
+      const pips = el("span", "pips " + (n >= 7 ? "hi" : n >= 4 ? "mid" : "lo"));
+      for (let i = 1; i <= 10; i++) pips.append(el("i", i <= Math.round(n) ? "on" : null));
+      dem.append(el("strong", null, Math.round(n * 10) / 10 + "/10"), pips);
+    } else dem.append(el("strong", null, it.demand || "?"));
+    const ch30 = it.change_30d;
+    stats.append(vs, stat("Demand", dem),
+      stat("Status", showStatus(it.status) ? el("strong", "vst st-" + statusKind(it.status), it.status) : el("strong", "vm-none", "Not rated")),
+      stat("30 days", ch30 == null ? el("strong", "vm-none", "No change") : el("strong", "chg " + (ch30 > 0 ? "up" : ch30 < 0 ? "down" : "flat"), (ch30 > 0 ? "+" : "") + ch30 + "%")));
     const sn = notes[it.name];
     const noteBox = sn ? noteLine(sn, "vm-note") : null;
     const ch = el("div", "vm-chart");
@@ -141,8 +164,9 @@
     if (hist.length > 1) {
       changes.append(el("h3", null, "Recent price changes"));
       const ul = el("ul");
-      for (let i = hist.length - 1; i > 0 && ul.childElementCount < 6; i--) {
+      for (let i = hist.length - 1; i > 0 && ul.childElementCount < 4; i--) {
         const [d, v] = hist[i], prev = hist[i - 1][1];
+        if (v === prev) continue;
         const pct = Math.round((v - prev) / prev * 1000) / 10;
         const li = el("li");
         li.append(el("span", null, new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })),
@@ -151,14 +175,20 @@
       }
       changes.append(ul);
     }
-    const acts = el("div", "vm-acts");
-    const add = el("a", "brick green sm", "Add to trade calculator");
+    /* buttons: three main ones in a row, then two quieter ones */
+    const icon = (src, label) => { const i = el("img"); i.src = src; i.alt = ""; return [i, label]; };
+    const full = el("a", "brick blue sm");
+    full.append(...icon("img/chart_up.png", "Full page"));
+    full.href = BB.unitUrl(it.name);
+    full.title = "Price history, live trade ads and similar units";
+    const add = el("a", "brick green sm");
+    add.append(...icon("img/calculator.png", "Check a trade"));
     add.href = "calculator.html#give=" + encodeURIComponent(it.name);
+    add.title = "Put it in the trade calculator";
     const star = el("button", "brick yellow sm");
     star.type = "button";
     const label = () => {
-      const i = el("img"); i.src = "img/wish_star.png"; i.alt = "";
-      star.replaceChildren(i, favs.has(it.name) ? "On wishlist" : "Wishlist");
+      star.replaceChildren(...icon("img/wish_star.png", favs.has(it.name) ? "On wishlist" : "Wishlist"));
       star.classList.toggle("on", favs.has(it.name));
     };
     label();
@@ -171,15 +201,17 @@
         action: { label: "Undo", run: () => { BB.favs.toggle(it.name); favs = BB.favs.all(); label(); render(); } } });
       render();
     };
-    const share = el("button", "brick dark sm", "Copy link");
+    const share = el("button", "brick dark sm");
     share.type = "button";
+    share.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>';
+    share.append("Copy link");
     share.onclick = () => BB.share(location.origin + location.pathname + "#" + encodeURIComponent(it.name), it.name + " value · Bloombot");
-    const full = el("a", "brick blue sm", "Full page");
-    full.href = BB.unitUrl(it.name);
-    full.title = "Price history, live trade ads and similar units";
-    acts.append(full, add, star);
-    if (BB.alertButton) acts.append(BB.alertButton(it));
-    acts.append(share);
+    const acts = el("div", "vm-acts");
+    const main = el("div", "vm-main"), more = el("div", "vm-more");
+    main.append(full, add, star);
+    if (BB.alertButton) more.append(BB.alertButton(it));
+    more.append(share);
+    acts.append(main, more);
     body.append(head, stats);
     if (noteBox) body.append(noteBox);
     body.append(ch, changes, acts);

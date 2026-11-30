@@ -1001,8 +1001,9 @@
         meta.append(rb);
         const L = p.xp != null ? BB.levelFromXp(p.xp) : null, lvl = (L && L.level) || p.level;
         if (lvl) {
-          const r = BB.rankFor(lvl);
+          const r = BB.rankOf(lvl, u.id);
           xp.style.setProperty("--rk", r.color);
+          xp.classList.toggle("owner", !!r.owner);
           const top = BB.el("div", "me-xp-top");
           const ri = BB.el("img"); ri.src = r.icon; ri.alt = "";
           ri.onerror = () => { ri.src = "img/shield.png"; };
@@ -1622,17 +1623,24 @@
   };
   BB.xpAtLevel = lv => { let t = 0; for (let i = 1; i < lv; i++) t += BB.xpForNext(i); return t; };
   BB.rankFor = lv => BB.RANKS.reduce((r, x) => (lv >= x.level ? x : r), BB.RANKS[0]);
-  BB.rankTag = lv => {
-    const r = BB.rankFor(lv || 1);
+  /* The site owner (Marcel) shows an "Owner" rank instead of the level rank, everywhere a rank is shown.
+     Only a label: every owner-only action is checked by Supabase (is_site_owner). */
+  BB.OWNER_IDS = new Set(["1510660385517211820"]);
+  BB.isOwnerId = id => !!id && BB.OWNER_IDS.has(String(id));
+  BB.OWNER_RANK = { level: 0, name: "Owner", color: "#b98bff", icon: "img/crown.svg", owner: true };
+  BB.rankOf = (lv, id) => (BB.isOwnerId(id) ? BB.OWNER_RANK : BB.rankFor(lv || 1));
+  BB.rankTag = (lv, id) => {
+    const r = BB.rankOf(lv, id);
     const t = BB.el("a", "p-tag rank-tag");
     t.href = "levels.html";
     t.dataset.page = "";
     t.style.setProperty("--rk", r.color);
-    if (r.level >= 50) t.classList.add("ancient");
+    if (r.owner) t.classList.add("owner");
+    else if (r.level >= 50) t.classList.add("ancient");
     const i = BB.el("img"); i.alt = ""; i.src = r.icon;
     i.onerror = () => { if (i.src.indexOf("img/shield.png") < 0) i.src = "img/shield.png"; };
     t.append(i, BB.el("span", null, r.name));
-    t.title = r.name + " rank · Level " + (lv || 1);
+    t.title = r.owner ? "Owner of Bloombot" + (lv ? " · Level " + lv : "") : r.name + " rank · Level " + (lv || 1);
     return t;
   };
 
@@ -1658,13 +1666,15 @@
   /* event banners: [colour, name, doors needed]. Unlocked on the advent page and
      saved by adv_set_banner (sql/advent.sql), which checks the doors again. */
   BB.EVENT_BANNERS = [["xmas", "Advent", 12], ["xmasgold", "Golden Advent", 24]];
+  /* only for the site owner; saved by owner_set_banner (sql/owner-banner.sql), which checks is_site_owner */
+  BB.OWNER_BANNERS = [["cosmic", "Cosmic"]];
   /* banner colour -> level it unlocks at (checked again by set_my_banner) */
   BB.bannerLevel = color => ((BB.BANNERS.find(b => b[0] === color) || [])[2] || 0);
   const AUTO = ["blue", "green", "purple", "orange", "ocean", "candy"];
   /* key = colour, optionally + "-weld" (default texture is studs) */
   BB.bannerParts = key => {
     const m = String(key || "auto").match(/^(.*?)(?:-(studs|weld))?$/);
-    return { color: BB.BANNERS.concat(BB.EVENT_BANNERS).some(b => b[0] === m[1]) ? m[1] : "auto", tex: m[2] || "studs" };
+    return { color: BB.BANNERS.concat(BB.EVENT_BANNERS, BB.OWNER_BANNERS).some(b => b[0] === m[1]) ? m[1] : "auto", tex: m[2] || "studs" };
   };
   BB.bannerKey = (color, tex) => tex === "weld" ? color + "-weld" : color;
   BB.paintBanner = (node, key, id) => {
@@ -1686,8 +1696,9 @@
     } catch (e) { return "auto"; }
   };
   BB.setBanner = async key => {
-    const ev = BB.EVENT_BANNERS.some(b => b[0] === BB.bannerParts(key).color);
-    const { error } = await BB.sb.rpc(ev ? "adv_set_banner" : "set_my_banner", { b: key });
+    const c = BB.bannerParts(key).color;
+    const fn = BB.OWNER_BANNERS.some(b => b[0] === c) ? "owner_set_banner" : BB.EVENT_BANNERS.some(b => b[0] === c) ? "adv_set_banner" : "set_my_banner";
+    const { error } = await BB.sb.rpc(fn, { b: key });
     if (!error) { bannerCache[BB.user(BB.session).id] = key; BB.applyBannerTheme().then(btTell); }
     return error;
   };
@@ -1936,15 +1947,18 @@
     box.setAttribute("aria-label", nm + "'s profile");
     if (p && p.discord_avatar) avs.firstChild.src = BB.safeUrl(p.discord_avatar) || avs.firstChild.src;
     if (p && p.registered_at) tags.append(el("span", "p-tag", "Joined " + new Date(p.registered_at).toLocaleDateString(undefined, { month: "short", year: "numeric" })));
-    if (p && p.level) tags.append(BB.rankTag(p.level));
+    const owner = !!(p && BB.isOwnerId(p.discord_id));
+    if (p && (p.level || owner)) tags.append(BB.rankTag(p.level, p.discord_id));
     if (p && p.roblox_name) tags.append(BB.robloxTag(p));
     const boostTag = BB.boosterTag(p);
     if (boostTag) tags.append(boostTag);
     if (isMe) tags.append(el("span", "p-tag you", "You"));
-    if (p && p.level >= 50) name.classList.add("ancient-name");
+    if (owner) name.classList.add("owner-name");
+    else if (p && p.level >= 50) name.classList.add("ancient-name");
     if (p && p.roblox_name && p.roblox_verified) name.append(BB.verifiedBadge());
-    if (p && p.level >= 20) box.classList.add("rk-ring");
-    if (p && p.level) box.style.setProperty("--rk", BB.rankFor(p.level).color);
+    if (p && (p.level >= 20 || owner)) box.classList.add("rk-ring");
+    box.classList.toggle("rk-owner", owner);
+    if (p && (p.level || owner)) box.style.setProperty("--rk", BB.rankOf(p.level, p.discord_id).color);
 
     if (!p || (!p.roblox_name && !isMe)) body.append(el("p", "hint upop-note", "This player hasn't linked a Roblox account to Bloombot yet."));
     body.append(BB.statRow([

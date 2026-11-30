@@ -31,7 +31,8 @@
     if (p && p.roblox_name && p.roblox_verified) who.firstChild.append(BB.verifiedBadge());
     const tags = el("div", "p-tags");
     if (p && p.registered_at) tags.append(el("span", "p-tag", "Joined " + since(p.registered_at)));
-    if (p && p.level) tags.append(BB.rankTag(p.level));
+    const owner = !!(p && BB.isOwnerId(p.discord_id));
+    if (p && (p.level || owner)) tags.append(BB.rankTag(p.level, p.discord_id));
     if (p && p.roblox_name) tags.append(BB.robloxTag(p));
     const boostTag = BB.boosterTag(p);
     if (boostTag) tags.append(boostTag);
@@ -40,9 +41,11 @@
     const acts = el("div", "p-acts");
     top.append(avs, who, acts);
     c.append(top);
-    c.classList.toggle("rk-ring", !!(p && p.level >= 20));
-    if (p && p.level) c.style.setProperty("--rk", BB.rankFor(p.level).color);
-    who.firstChild.classList.toggle("ancient-name", !!(p && p.level >= 50));
+    c.classList.toggle("rk-ring", !!(p && (p.level >= 20 || owner)));
+    c.classList.toggle("rk-owner", owner);
+    if (p && (p.level || owner)) c.style.setProperty("--rk", BB.rankOf(p.level, p.discord_id).color);
+    who.firstChild.classList.toggle("owner-name", owner);
+    who.firstChild.classList.toggle("ancient-name", !owner && !!(p && p.level >= 50));
     if (p && p.xp != null) {
       /* small level bar; the full one is on levels.html */
       const L = BB.levelFromXp(p.xp);
@@ -478,6 +481,23 @@
     paint();
     lookSwatch = () => BB.paintBanner($("fbt-sw"), BB.bannerKey(pick.color, pick.tex), me);
     lookSwatch();
+    /* Owner banners: only the site owner sees them (owner_set_banner checks again on save) */
+    if (BB.isOwnerId(me)) {
+      BB.OWNER_BANNERS.forEach(([k, name]) => {
+        const b = el("button", "ban-opt own");
+        b.type = "button";
+        b.setAttribute("role", "radio");
+        b.dataset.k = k;
+        b.title = "Only you have this one";
+        const sw = el("span", "ban-sw pban");
+        sw.append(el("span", "ban-lv own", "Owner"));
+        b.append(sw, el("span", "ban-n", name));
+        b.onclick = () => { if (pick.color !== k) { pick.color = k; paint(); commit(); } };
+        btns.unshift(b);
+        g.prepend(b);
+      });
+      paint();
+    }
     /* Advent banners: shown once unlocked, or locked while the event is on */
     let doors = 0;
     try {
