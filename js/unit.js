@@ -226,7 +226,9 @@
       } catch (e) {
         [save, cancel].forEach(b => { b.disabled = false; });
         const msg = String((e && e.message) || e);
-        BB.toast(/function|schema|relation/i.test(msg) ? "Run sql/unit-notes.sql in Supabase first." : /forbidden/.test(msg) ? "Only site owners can write notes." : msg, "bad", { title: "Couldn't save the note" });
+        BB.toast(/notes:blocked/.test(msg) ? "It has a word or a link that isn't allowed. Notes are public, so keep them clean."
+          : /function|schema|relation/i.test(msg) ? "Run sql/unit-notes.sql in Supabase first."
+          : /forbidden/.test(msg) ? "Only site owners can write notes." : msg, "bad", { title: "Couldn't save the note" });
       }
     }
     f.onsubmit = e => { e.preventDefault(); if (ta.value.trim()) send(ta.value.trim()); else ta.focus(); };
@@ -236,27 +238,24 @@
     ta.focus();
   }
 
-  /* ── Quick read: what the numbers say, in plain words ── */
+  /* ── Quick read: only what the value list itself says, in plain words. No guesses, no advice. ── */
   function quickRead() {
     const ul = $("uread");
     const pts = [];
     const add = (icon, html, cls) => pts.push([icon, html, cls]);
     const n = demandNum(it.demand), rank = rankOf(it), kind = it.category === "gamepasses" ? "gamepass" : "unit";
-    const v = it.est > 0 ? BB.fmt(it.est) : it.value_text || "";
-    if (it.est > 0 && rank <= 10) add("img/trophy.png", "One of the 10 most valuable " + kind + "s: **#" + rank + "**.", "good");
-    else if (it.est > 0 && rank <= 30) add("img/trophy.png", "In the top 30 " + kind + "s by value: **#" + rank + "**.");
-    if (it.oc) add("img/scale.png", "**Owner's choice**: there's no fixed price, so the seller names it. Treat **" + v + "** as the starting point.");
-    const sk = statusKind(it.status), st = String(it.status || "").toLowerCase();
-    if (sk === "over") add("img/warning.png", "Marked **inflated**: it's priced above what most trades pay and can fall back. Don't overpay.", "warn");
-    else if (sk === "swing") add("img/warning.png", "Marked **" + st + "**: the price moves a lot. Check the latest trade ads before you trade.", "warn");
-    else if (sk === "up") add("img/rise.png", "Marked **" + st + "**" + (it.change_30d > 0 ? ": up **+" + it.change_30d + "%** in 30 days." : ": going up."), "good");
-    else if (sk === "down") add("img/fall.png", "Marked **" + st + "**: losing value. Wait before you buy, sell sooner rather than later.", "warn");
-    else if (sk === "stable") add("img/shield.png", "Marked **stable**: the value hardly moves, so it's a safe one to hold.");
-    if (n >= 8) add("img/lightning.png", "**High demand** (" + n + "/10): it sells fast, so you can usually ask for a small add.", "good");
-    else if (n >= 0 && n <= 3) add("img/clock.png", "**Low demand** (" + n + "/10): few traders want it, so finding a buyer can take a while.", "warn");
+    if (it.est > 0 && rank <= 30) add("img/trophy.png", "**#" + rank + "** most valuable " + kind + " on the value list.", rank <= 10 ? "good" : null);
+    if (it.oc) add("img/scale.png", "The list gives it no fixed value (**owner's choice**). It lists **" + (it.value_text || BB.fmt(it.est)) + "**.");
+    const sk = statusKind(it.status);
+    if (showStatus(it.status)) add(sk === "up" ? "img/rise.png" : sk === "down" ? "img/fall.png" : sk === "over" || sk === "swing" ? "img/warning.png" : "img/shield.png",
+      "The value list marks it as **" + String(it.status).toLowerCase() + "**.", sk === "up" ? "good" : sk === "stable" || sk === "other" ? null : "warn");
+    if (n >= 0) add(n >= 7 ? "img/lightning.png" : "img/clock.png", "Demand is **" + n + "/10** on the value list" + (n >= 7 ? " (high)." : n <= 3 ? " (low)." : "."),
+      n >= 7 ? "good" : n <= 3 ? "warn" : null);
+    if (it.change_30d != null && it.change_30d !== 0)
+      add(it.change_30d > 0 ? "img/rise.png" : "img/fall.png", (it.change_30d > 0 ? "Up **+" : "Down **") + it.change_30d + "%** in the last 30 days.", it.change_30d > 0 ? "good" : "warn");
     const mv = lastMove();
     if (mv && Math.abs(mv.pct) >= 20 && Date.now() - new Date(mv.date) < 21 * 864e5)
-      add(mv.pct > 0 ? "img/rise.png" : "img/fall.png", (mv.pct > 0 ? "Jumped **+" : "Dropped **") + mv.pct + "%** on " + day(mv.date) + " (" + BB.fmt(mv.from) + " → " + BB.fmt(mv.to) + ").", mv.pct > 0 ? "good" : "warn");
+      add(mv.pct > 0 ? "img/rise.png" : "img/fall.png", "Changed **" + (mv.pct > 0 ? "+" : "") + mv.pct + "%** on " + day(mv.date) + " (" + BB.fmt(mv.from) + " → " + BB.fmt(mv.to) + ").", mv.pct > 0 ? "good" : "warn");
     ul.replaceChildren(...pts.map(([icon, text, cls]) => {
       const li = el("li", cls || null);
       const i = el("img"); i.src = icon; i.alt = "";
