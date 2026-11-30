@@ -7206,31 +7206,29 @@ a.me-head:hover,a.me-head:focus-visible{background:rgba(255,255,255,.035)}
 .pban[data-banner=rainbow]{background:var(--st),linear-gradient(105deg,transparent 42%,rgba(255,255,255,.38) 50%,transparent 58%) -50% 0/300% 100% no-repeat,linear-gradient(120deg,#dc3232,#f5a623,#f5c83c,#28a828,#14aeea,#a94fff);animation:bnShine 6s ease-in-out infinite}
 .pban[data-banner=aurora]{background:var(--st),radial-gradient(80% 120% at 20% 0%,rgba(80,255,180,.6),transparent 60%) 0 0/160% 160% no-repeat,radial-gradient(80% 120% at 90% 10%,rgba(140,90,255,.6),transparent 60%) 100% 0/160% 160% no-repeat,linear-gradient(135deg,#0f2a3a,#123d4a);animation:bnAurora 11s ease-in-out infinite alternate}
 .pban[data-banner=lava]{background:var(--st),radial-gradient(60% 90% at 70% 100%,#ffcf3a,transparent 60%) 0 0/150% 150% no-repeat,linear-gradient(135deg,#ff6a1a,#b3160e 55%,#3a0705);animation:bnLava 7s ease-in-out infinite alternate}
-.pban[data-banner=galaxy]{background:var(--st),radial-gradient(circle,#fff 0 1px,transparent 1.6px) 0 0/53px 43px,radial-gradient(circle,rgba(255,255,255,.75) 0 .8px,transparent 1.4px) 21px 9px/31px 67px,radial-gradient(60% 80% at 60% 40%,rgba(169,79,255,.7),transparent 70%) 0 0/150% 150% no-repeat,linear-gradient(135deg,#140b3a,#3a1170 55%,#0a0820);animation:bnGalaxy 30s linear infinite}
+.pban[data-banner=galaxy]{background:var(--st),url(img/fx/ban-galaxy-a.svg) 0 0/340px 220px,url(img/fx/ban-galaxy-b.svg) 0 0/260px 200px,radial-gradient(60% 80% at 60% 40%,rgba(169,79,255,.7),transparent 70%) 0 0/150% 150% no-repeat,linear-gradient(135deg,#140b3a,#3a1170 55%,#0a0820);animation:bnGalaxy 50s linear infinite}
 @keyframes bnShine{0%,35%{background-position:0 0,-50% 0,0 0}75%,100%{background-position:0 0,150% 0,0 0}}
 @keyframes bnAurora{to{background-position:0 0,60% 40%,30% 60%,0 0}}
 @keyframes bnLava{to{background-position:0 0,80% 100%,0 0}}
-@keyframes bnGalaxy{0%{background-position:0 0,0 0,21px 9px,0% 0%,0 0}50%{background-position:0 0,-53px 0,-10px 9px,100% 60%,0 0}100%{background-position:0 0,-106px 0,-41px 9px,0% 0%,0 0}}
+@keyframes bnGalaxy{0%{background-position:0 0,0 0,0 0,0% 0%,0 0}50%{background-position:0 0,-170px 0,-130px 0,100% 60%,0 0}100%{background-position:0 0,-340px 0,-260px 0,0% 0%,0 0}}
 
 /* ── Cosmic: the owner's banner. A drifting nebula, three layers of stars at different speeds, a shooting star ── */
 .pban[data-banner=cosmic]{overflow:hidden;isolation:isolate;
   background:var(--st),
-    radial-gradient(circle,#fff 0 1.1px,rgba(255,255,255,.35) 1.7px,transparent 3.4px) 0 0/97px 61px,
-    radial-gradient(circle,#fff 0 .8px,transparent 1.4px) 0 0/47px 41px,
-    radial-gradient(circle,rgba(200,232,255,.95) 0 1px,transparent 1.8px) 13px 21px/83px 67px,
-    radial-gradient(circle,rgba(255,206,248,.9) 0 .7px,transparent 1.3px) 31px 7px/29px 59px,
-    radial-gradient(34% 75% at 50% 50%,rgba(255,60,190,.78),transparent 70%) 0% 30%/170% 170% no-repeat,
-    radial-gradient(38% 80% at 50% 50%,rgba(30,210,255,.62),transparent 70%) 100% 70%/170% 170% no-repeat,
-    radial-gradient(55% 95% at 50% 50%,rgba(130,70,255,.78),transparent 72%) 50% 0%/160% 160% no-repeat,
-    linear-gradient(120deg,#0a0524,#21104f 45%,#0a1d48);
-  animation:cosDrift 34s linear infinite}
+    url(img/fx/ban-cosmic-a.svg) 0 0/360px 240px,
+    url(img/fx/ban-cosmic-b.svg) 0 0/280px 200px,
+    radial-gradient(34% 75% at 50% 50%,rgba(255,60,190,.72),transparent 70%) 0% 30%/170% 170% no-repeat,
+    radial-gradient(38% 80% at 50% 50%,rgba(30,210,255,.55),transparent 70%) 100% 70%/170% 170% no-repeat,
+    radial-gradient(55% 95% at 50% 50%,rgba(130,70,255,.75),transparent 72%) 50% 0%/160% 160% no-repeat,
+    linear-gradient(120deg,#08041e,#1d0e4a 45%,#081a42);
+  animation:cosDrift 60s linear infinite}
 .pban[data-banner=cosmic]::before{content:"";position:absolute;z-index:0;top:16%;left:-30%;width:110px;height:2px;border-radius:2px;pointer-events:none;
   background:linear-gradient(90deg,transparent,rgba(255,255,255,.95));filter:drop-shadow(0 0 4px rgba(190,230,255,.95));
   transform:rotate(9deg);opacity:0;animation:cosShoot 7.5s cubic-bezier(.4,0,.6,1) 1.5s infinite}
 @keyframes cosDrift{
-  0%{background-position:0 0,0 0,0 0,13px 21px,31px 7px,0% 30%,100% 70%,50% 0%,0 0}
-  50%{background-position:0 0,-48.5px 0,-47px 0,-28.5px 21px,1.5px 7px,40% 70%,55% 25%,20% 60%,0 0}
-  100%{background-position:0 0,-97px 0,-94px 0,-70px 21px,-27px 7px,0% 30%,100% 70%,50% 0%,0 0}}
+  0%{background-position:0 0,0 0,0 0,0% 30%,100% 70%,50% 0%,0 0}
+  50%{background-position:0 0,-180px 0,-140px 0,40% 70%,55% 25%,20% 60%,0 0}
+  100%{background-position:0 0,-360px 0,-280px 0,0% 30%,100% 70%,50% 0%,0 0}}
 @keyframes cosShoot{0%,58%{left:-30%;top:12%;opacity:0}62%{opacity:1}78%{opacity:.9}86%,100%{left:115%;top:48%;opacity:0}}
 .ban-lv.own{background:linear-gradient(90deg,#e040c0,#7c48ff,#1f8fd8);color:#fff}
 .ban-opt.own[aria-checked=true]{border-color:#b98bff;background:rgba(124,72,255,.16);box-shadow:0 0 14px -4px rgba(150,90,255,.9)}
@@ -7281,39 +7279,43 @@ a.me-head:hover,a.me-head:focus-visible{background:rgba(255,255,255,.035)}
 
 /* ── Match my banner v3: each theme's own particles drift through the hero (snow, embers,
    bubbles, sprinkles, stars, gold sparkles…). js/app.js adds <div class="bt-fx"><i class="a"><i class="b"></div>
-   to each hero; the tiles come from scripts/build-fx.py (near layer 420px, far layer 260px).
+   to each hero; the tiles come from scripts/build-fx.py (near layer 900px, far layer 600px).
    The layers are moved with transforms, so the browser's compositor runs them smoothly. ── */
-:root[data-bt=green]{--fx1:url(img/fx/green-a.svg);--fx2:url(img/fx/green-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:48s}
-:root[data-bt=blue]{--fx1:url(img/fx/blue-a.svg);--fx2:url(img/fx/blue-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:48s}
-:root[data-bt=purple]{--fx1:url(img/fx/purple-a.svg);--fx2:url(img/fx/purple-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:48s}
-:root[data-bt=red]{--fx1:url(img/fx/red-a.svg);--fx2:url(img/fx/red-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:40s}
-:root[data-bt=orange]{--fx1:url(img/fx/orange-a.svg);--fx2:url(img/fx/orange-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:40s}
-:root[data-bt=yellow]{--fx1:url(img/fx/yellow-a.svg);--fx2:url(img/fx/yellow-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:64s}
-:root[data-bt=ocean]{--fx1:url(img/fx/ocean-a.svg);--fx2:url(img/fx/ocean-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:42s}
-:root[data-bt=candy]{--fx1:url(img/fx/candy-a.svg);--fx2:url(img/fx/candy-b.svg);--fxa:fx-fall-a;--fxb:fx-fall-b;--fxdur:50s}
-:root[data-bt=night]{--fx1:url(img/fx/night-a.svg);--fx2:url(img/fx/night-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:90s}
-:root[data-bt=rainbow]{--fx1:url(img/fx/rainbow-a.svg);--fx2:url(img/fx/rainbow-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:48s}
-:root[data-bt=aurora]{--fx1:url(img/fx/aurora-a.svg);--fx2:url(img/fx/aurora-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:70s}
-:root[data-bt=lava]{--fx1:url(img/fx/lava-a.svg);--fx2:url(img/fx/lava-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:34s}
-:root[data-bt=galaxy]{--fx1:url(img/fx/galaxy-a.svg);--fx2:url(img/fx/galaxy-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:80s}
-:root[data-bt=cosmic]{--fx1:url(img/fx/cosmic-a.svg);--fx2:url(img/fx/cosmic-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:70s}
-:root[data-bt=royal]{--fx1:url(img/fx/royal-a.svg);--fx2:url(img/fx/royal-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:64s}
-:root[data-bt=ancient]{--fx1:url(img/fx/ancient-a.svg);--fx2:url(img/fx/ancient-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:48s}
-:root[data-bt=xmas]{--fx1:url(img/fx/xmas-a.svg);--fx2:url(img/fx/xmas-b.svg);--fxa:fx-fall-a;--fxb:fx-fall-b;--fxdur:40s}
-:root[data-bt=xmasgold]{--fx1:url(img/fx/xmasgold-a.svg);--fx2:url(img/fx/xmasgold-b.svg);--fxa:fx-fall-a;--fxb:fx-fall-b;--fxdur:44s}
+:root[data-bt=green]{--fx1:url(img/fx/green-a.svg);--fx2:url(img/fx/green-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:103s}
+:root[data-bt=blue]{--fx1:url(img/fx/blue-a.svg);--fx2:url(img/fx/blue-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:103s}
+:root[data-bt=purple]{--fx1:url(img/fx/purple-a.svg);--fx2:url(img/fx/purple-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:103s}
+:root[data-bt=red]{--fx1:url(img/fx/red-a.svg);--fx2:url(img/fx/red-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:86s}
+:root[data-bt=orange]{--fx1:url(img/fx/orange-a.svg);--fx2:url(img/fx/orange-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:86s}
+:root[data-bt=yellow]{--fx1:url(img/fx/yellow-a.svg);--fx2:url(img/fx/yellow-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:138s}
+:root[data-bt=ocean]{--fx1:url(img/fx/ocean-a.svg);--fx2:url(img/fx/ocean-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:90s}
+:root[data-bt=candy]{--fx1:url(img/fx/candy-a.svg);--fx2:url(img/fx/candy-b.svg);--fxa:fx-fall-a;--fxb:fx-fall-b;--fxdur:108s}
+:root[data-bt=night]{--fx1:url(img/fx/night-a.svg);--fx2:url(img/fx/night-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:194s}
+:root[data-bt=rainbow]{--fx1:url(img/fx/rainbow-a.svg);--fx2:url(img/fx/rainbow-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:103s}
+:root[data-bt=aurora]{--fx1:url(img/fx/aurora-a.svg);--fx2:url(img/fx/aurora-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:150s}
+:root[data-bt=lava]{--fx1:url(img/fx/lava-a.svg);--fx2:url(img/fx/lava-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:73s}
+:root[data-bt=galaxy]{--fx1:url(img/fx/galaxy-a.svg);--fx2:url(img/fx/galaxy-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:172s}
+:root[data-bt=cosmic]{--fx1:url(img/fx/cosmic-a.svg);--fx2:url(img/fx/cosmic-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:150s}
+:root[data-bt=royal]{--fx1:url(img/fx/royal-a.svg);--fx2:url(img/fx/royal-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:138s}
+:root[data-bt=ancient]{--fx1:url(img/fx/ancient-a.svg);--fx2:url(img/fx/ancient-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:103s}
+:root[data-bt=xmas]{--fx1:url(img/fx/xmas-a.svg);--fx2:url(img/fx/xmas-b.svg);--fxa:fx-fall-a;--fxb:fx-fall-b;--fxdur:86s}
+:root[data-bt=xmasgold]{--fx1:url(img/fx/xmasgold-a.svg);--fx2:url(img/fx/xmasgold-b.svg);--fxa:fx-fall-a;--fxb:fx-fall-b;--fxdur:95s}
 .hero>.hero-in{position:relative;z-index:1}
 .bt-fx{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;
   -webkit-mask:linear-gradient(180deg,#000 50%,transparent 94%);mask:linear-gradient(180deg,#000 50%,transparent 94%)}
 :root:not([data-bt]) .bt-fx{display:none}
-.bt-fx i{position:absolute;inset:-420px;will-change:transform;backface-visibility:hidden}
-.bt-fx i.a{background:var(--fx1) 0 0/420px 420px;animation:var(--fxa) var(--fxdur,48s) linear infinite}
-.bt-fx i.b{background:var(--fx2) 0 0/260px 260px;opacity:.85;animation:var(--fxb) calc(var(--fxdur,48s) * 1.15) linear infinite}
-@keyframes fx-rise-a{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-420px,0)}}
-@keyframes fx-rise-b{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-260px,0)}}
-@keyframes fx-fall-a{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,420px,0)}}
-@keyframes fx-fall-b{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,260px,0)}}
-@keyframes fx-drift-a{from{transform:translate3d(0,0,0)}to{transform:translate3d(-420px,0,0)}}
-@keyframes fx-drift-b{from{transform:translate3d(0,0,0)}to{transform:translate3d(-260px,0,0)}}
+.bt-fx i{position:absolute;inset:0;will-change:transform;backface-visibility:hidden}
+/* each layer is longer only in the direction it moves, by one tile */
+:is(:root[data-bt=green],:root[data-bt=blue],:root[data-bt=purple],:root[data-bt=red],:root[data-bt=orange],:root[data-bt=ocean],:root[data-bt=rainbow],:root[data-bt=lava],:root[data-bt=ancient]) .bt-fx i.a{bottom:-900px}:is(:root[data-bt=green],:root[data-bt=blue],:root[data-bt=purple],:root[data-bt=red],:root[data-bt=orange],:root[data-bt=ocean],:root[data-bt=rainbow],:root[data-bt=lava],:root[data-bt=ancient]) .bt-fx i.b{bottom:-600px}
+:is(:root[data-bt=candy],:root[data-bt=xmas],:root[data-bt=xmasgold]) .bt-fx i.a{top:-900px}:is(:root[data-bt=candy],:root[data-bt=xmas],:root[data-bt=xmasgold]) .bt-fx i.b{top:-600px}
+:is(:root[data-bt=yellow],:root[data-bt=night],:root[data-bt=aurora],:root[data-bt=galaxy],:root[data-bt=cosmic],:root[data-bt=royal]) .bt-fx i.a{right:-900px}:is(:root[data-bt=yellow],:root[data-bt=night],:root[data-bt=aurora],:root[data-bt=galaxy],:root[data-bt=cosmic],:root[data-bt=royal]) .bt-fx i.b{right:-600px}
+.bt-fx i.a{background:var(--fx1) 0 0/900px 900px;animation:var(--fxa) var(--fxdur,100s) linear infinite}
+.bt-fx i.b{background:var(--fx2) 0 0/600px 600px;opacity:.85;animation:var(--fxb) calc(var(--fxdur,100s) * 1.25) linear infinite}
+@keyframes fx-rise-a{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-900px,0)}}
+@keyframes fx-rise-b{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-600px,0)}}
+@keyframes fx-fall-a{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,900px,0)}}
+@keyframes fx-fall-b{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,600px,0)}}
+@keyframes fx-drift-a{from{transform:translate3d(0,0,0)}to{transform:translate3d(-900px,0,0)}}
+@keyframes fx-drift-b{from{transform:translate3d(0,0,0)}to{transform:translate3d(-600px,0,0)}}
 [data-theme=light] .bt-fx{filter:drop-shadow(0 0 1px rgba(20,40,80,.35))}
 @media (prefers-reduced-motion:reduce){.bt-fx i{animation:none}}
 
@@ -7322,3 +7324,50 @@ a.me-head:hover,a.me-head:focus-visible{background:rgba(255,255,255,.035)}
 :root[data-bt][data-theme=light] .bar{background:linear-gradient(90deg,rgba(var(--btr),.1),rgba(var(--btr),.03) 55%,rgba(var(--btr),.08)),rgba(255,252,242,.9);border-color:rgba(var(--btr),.25)}
 :root[data-bt]:not([data-theme=light]) :is(.panel,.tile){border-color:color-mix(in srgb,var(--bt1) 14%,#0c0e12)}
 :root[data-bt] .hero .sub{text-shadow:0 2px 12px rgba(var(--btr),.45),0 1px 2px rgba(0,0,0,.6)}
+
+/* ── Wishlist star on a card: a small badge that never sits on the rank pill
+   (desktop: the picture's top-left corner, the rank is top-right; phones: top-right, the rank is top-left) ── */
+.vgrid:not(.list) .vstar{z-index:2;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;
+  background:#1d2029;color:#f5c83c;font-size:.8rem;line-height:1;text-shadow:none;
+  box-shadow:0 0 0 2px rgba(245,200,60,.6),0 3px 8px -2px rgba(0,0,0,.6)}
+@media (min-width:761px){.vgrid:not(.list) .vstar{top:-8px;left:-8px;right:auto}}
+@media (max-width:760px){.vgrid:not(.list) .vstar{top:-4px;right:-4px;left:auto}}
+[data-theme=light] .vgrid:not(.list) .vstar{background:#fff;color:#d9a300;box-shadow:0 0 0 2px rgba(217,163,0,.55),0 3px 8px -3px rgba(20,32,52,.35)}
+
+/* ── Royal v2: plum velvet, gold trim top and bottom, a gold diamond lattice, a gold shine ──
+   (it looked like Galaxy: both were purple with white dots) */
+.pban[data-banner=royal]{background:var(--st),
+    linear-gradient(105deg,transparent 42%,rgba(255,240,190,.55) 50%,transparent 58%) -50% 0/300% 100% no-repeat,
+    linear-gradient(180deg,#ffe28a 0 3px,#b07a14 3px 5px,rgba(0,0,0,.25) 5px 6px,transparent 6px),
+    linear-gradient(0deg,#ffe28a 0 3px,#b07a14 3px 5px,rgba(0,0,0,.25) 5px 6px,transparent 6px),
+    repeating-linear-gradient(45deg,rgba(255,215,106,.26) 0 1.4px,transparent 1.4px 24px),
+    repeating-linear-gradient(-45deg,rgba(255,215,106,.26) 0 1.4px,transparent 1.4px 24px),
+    radial-gradient(90% 130% at 50% 0%,rgba(214,90,255,.55),transparent 70%),
+    linear-gradient(135deg,#6a1a8c,#470f6b 55%,#2a0742);
+  animation:bnRoyal2 7s ease-in-out infinite}
+@keyframes bnRoyal2{0%,40%{background-position:0 0,-50% 0,0 0,0 0,0 0,0 0,0 0,0 0}80%,100%{background-position:0 0,150% 0,0 0,0 0,0 0,0 0,0 0,0 0}}
+.pban[data-banner=royal]:not([data-tex=weld]){--st:url(img/studs-soft.png) 0 0/96px 96px repeat}
+/* Galaxy v2: deep indigo space with a violet-blue nebula, so it reads as space, not purple */
+.pban[data-banner=galaxy]{background:var(--st),url(img/fx/ban-galaxy-a.svg) 0 0/340px 220px,url(img/fx/ban-galaxy-b.svg) 0 0/260px 200px,
+    radial-gradient(60% 80% at 60% 40%,rgba(120,90,255,.6),transparent 70%) 0 0/150% 150% no-repeat,
+    linear-gradient(135deg,#0a1238,#1e1466 55%,#060a22);animation:bnGalaxy 50s linear infinite}
+
+/* ── Cosmic v3: a spiral galaxy turns slowly behind the nebula (::before), a shooting star crosses (::after).
+   With the weld texture, the weld is drawn as a background layer so ::after stays free. ── */
+.pban[data-banner=cosmic][data-tex=weld]{--st:url(img/weld-light.png) 0 0/45px 45px repeat}
+.pban[data-banner=cosmic]::before{content:"";position:absolute;z-index:0;pointer-events:none;
+  left:70%;top:50%;width:360px;height:360px;margin:-180px 0 0 -180px;border-radius:50%;
+  background:radial-gradient(circle,#fff 0 2.2%,rgba(255,220,247,.95) 4.5%,rgba(255,140,225,.6) 10%,rgba(150,110,255,.28) 20%,transparent 36%),
+    conic-gradient(from 0deg,transparent 0deg,rgba(255,130,225,.9) 30deg,rgba(255,130,225,.25) 75deg,transparent 110deg,transparent 180deg,rgba(120,210,255,.85) 210deg,rgba(120,210,255,.22) 255deg,transparent 290deg,transparent 360deg),
+    conic-gradient(from 70deg,transparent 0deg,rgba(200,150,255,.55) 25deg,transparent 70deg,transparent 180deg,rgba(255,180,245,.5) 205deg,transparent 250deg);
+  -webkit-mask:radial-gradient(circle,#000 14%,rgba(0,0,0,.75) 34%,transparent 64%);mask:radial-gradient(circle,#000 14%,rgba(0,0,0,.75) 34%,transparent 64%);
+  filter:blur(1.2px);opacity:1;
+  transform:rotate(-16deg) scaleY(.4) rotate(0deg);animation:cosSpin 48s linear infinite}
+@keyframes cosSpin{to{transform:rotate(-16deg) scaleY(.4) rotate(360deg)}}
+.pban[data-banner=cosmic]::after{content:"";position:absolute;z-index:0;top:16%;left:-30%;width:110px;height:2px;border-radius:2px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.95));filter:drop-shadow(0 0 4px rgba(190,230,255,.95));
+  transform:rotate(9deg);opacity:0;right:auto;bottom:auto;animation:cosShoot2 8s cubic-bezier(.4,0,.6,1) 2s infinite}
+@keyframes cosShoot2{0%,58%{left:-30%;top:12%;opacity:0}62%{opacity:1}78%{opacity:.9}86%,100%{left:115%;top:48%;opacity:0}}
+.ban-sw.pban[data-banner=cosmic]::before{width:140px;height:140px;margin:-70px 0 0 -70px}
+.ban-sw.pban[data-banner=cosmic]::after{width:40px;height:1.5px}
+@media (prefers-reduced-motion:reduce){.pban[data-banner=cosmic]::before{animation:none}.pban[data-banner=cosmic]::after{display:none}}

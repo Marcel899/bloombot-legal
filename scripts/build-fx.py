@@ -11,7 +11,7 @@ import os
 import random
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "img", "fx")
-A, B = 420, 260  # tile sizes in px, must match style.css and its keyframes
+A, B = 900, 600  # tile sizes in px, must match style.css and its keyframes (big, so the repeat isn't seen)
 
 # theme: (kind, near colours, far colours)
 THEMES = {
@@ -60,44 +60,91 @@ def shape(kind, x, y, r, col, op, rnd):
             f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.2f}" fill="{col}" opacity="{op:.2f}"/>')
 
 
+def scatter(rnd, w, h, count):
+    """Random points with a minimum gap (Poisson-disc on a torus), so the tile wraps without seams,
+    nothing clumps and nothing lines up in rows."""
+    gap = math.sqrt(w * h / count) * .62
+    pts = []
+    for _ in range(count * 400):
+        if len(pts) >= count:
+            break
+        x, y = rnd.uniform(0, w), rnd.uniform(0, h)
+        if all(min(abs(x - a), w - abs(x - a)) ** 2 + min(abs(y - b), h - abs(y - b)) ** 2 >= gap * gap for a, b in pts):
+            pts.append((x, y))
+    return pts
+
+
+def wrap(parts, p, x, y, w, h, m=14):
+    """The shape, plus copies on the far side of any edge it crosses: a seamless tile."""
+    parts.append(p)
+    for dx in (-w, 0, w):
+        for dy in (-h, 0, h):
+            if (dx or dy) and -m < x + dx < w + m and -m < y + dy < h + m:
+                parts.append(f'<g transform="translate({dx} {dy})">{p}</g>')
+
+
+DEFS = ('<defs><filter id="g" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="1.2"/>'
+        '<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+        '<filter id="s" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation=".5"/></filter></defs>')
+
+
+def write(name, w, h, parts):
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+           + DEFS + "".join(parts) + "</svg>")
+    with open(os.path.join(OUT, name), "w") as f:
+        f.write(svg)
+
+
 def tile(name, kind, cols, size, count, rmin, rmax, omin, omax, seed):
     rnd = random.Random(seed)
     parts = []
-    # spread points with a little jitter on a loose grid, so nothing clumps or leaves holes
-    n = math.ceil(math.sqrt(count))
-    cell = size / n
-    cells = [(i, j) for i in range(n) for j in range(n)]
-    rnd.shuffle(cells)
-    for i, j in cells[:count]:
-        x = (i + rnd.uniform(.15, .85)) * cell
-        y = (j + rnd.uniform(.15, .85)) * cell
+    for x, y in scatter(rnd, size, size, count):
         r = rnd.uniform(rmin, rmax)
+        wrap(parts, shape(kind, x, y, r, rnd.choice(cols), rnd.uniform(omin, omax), rnd), x, y, size, size)
+    write(name, size, size, parts)
+
+
+def star_tile(name, w, h, count, cols, sparkles, seed, rmin=.35, rmax=1.25):
+    """Stars for the Galaxy and Cosmic banners: tiny dots with a soft glow, a few 4-point
+    sparkles; about a third of them twinkle (SVG animation, so no script is needed)."""
+    rnd = random.Random(seed)
+    parts = []
+    pts = scatter(rnd, w, h, count + sparkles)
+    rnd.shuffle(pts)
+    for n, (x, y) in enumerate(pts):
         col = rnd.choice(cols)
-        op = rnd.uniform(omin, omax)
-        p = shape(kind, x, y, r, col, op, rnd)
-        parts.append(p)
-        # repeat what crosses an edge on the other side, so the tile is seamless
-        for dx in (-size, 0, size):
-            for dy in (-size, 0, size):
-                if (dx or dy) and -12 < x + dx < size + 12 and -12 < y + dy < size + 12:
-                    parts.append(f'<g transform="translate({dx} {dy})">{p}</g>')
-    defs = ('<defs><filter id="g" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="1.2"/>'
-            '<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
-            '<filter id="s" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation=".5"/></filter></defs>')
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 {size} {size}">'
-           + defs + "".join(parts) + "</svg>")
-    with open(os.path.join(OUT, name), "w") as f:
-        f.write(svg)
+        op = rnd.uniform(.45, 1)
+        tw = ""
+        if n < sparkles or rnd.random() < .33:
+            lo = op * rnd.uniform(.12, .35)
+            tw = (f'<animate attributeName="opacity" values="{op:.2f};{lo:.2f};{op:.2f}" dur="{rnd.uniform(2.2, 5.5):.1f}s" '
+                  f'begin="{rnd.uniform(0, 5):.1f}s" repeatCount="indefinite"/>')
+        if n < sparkles:
+            s, t = rnd.uniform(3.4, 5.2), .55
+            d = (f"M{x:.1f} {y - s:.1f}Q{x + t:.1f} {y - t:.1f} {x + s:.1f} {y:.1f}Q{x + t:.1f} {y + t:.1f} {x:.1f} {y + s:.1f}"
+                 f"Q{x - t:.1f} {y + t:.1f} {x - s:.1f} {y:.1f}Q{x - t:.1f} {y - t:.1f} {x:.1f} {y - s:.1f}Z")
+            p = f'<g opacity="{op:.2f}">{tw}<path d="{d}" fill="{col}" filter="url(#g)"/><circle cx="{x:.1f}" cy="{y:.1f}" r="1" fill="#fff"/></g>'
+        else:
+            r = rnd.uniform(rmin, rmax) ** 1.4  # mostly tiny, a few brighter
+            p = (f'<g opacity="{op:.2f}">{tw}<circle cx="{x:.1f}" cy="{y:.1f}" r="{r * 2.6:.2f}" fill="{col}" opacity=".18"/>'
+                 f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{max(.35, r):.2f}" fill="{col}"/></g>')
+        wrap(parts, p, x, y, w, h)
+    write(name, w, h, parts)
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     for i, (theme, (kind, near, far)) in enumerate(THEMES.items()):
         big = {"flake": (2.2, 3.6), "bubble": (2.2, 3.6), "sprinkle": (1.6, 2.4), "sparkle": (1.6, 2.6), "star": (1.2, 2.4)}.get(kind, (1.4, 2.4))
-        tile(f"{theme}-a.svg", kind, near, A, 8, *big, .6, .95, seed=1000 + i)
+        tile(f"{theme}-a.svg", kind, near, A, 34, *big, .6, .95, seed=1000 + i)
         small = {"flake": (1.1, 1.9), "bubble": (1.2, 2), "sprinkle": (1, 1.5), "sparkle": (.9, 1.5)}.get(kind, (.6, 1.2))
-        tile(f"{theme}-b.svg", "mote" if kind in ("sparkle", "star", "ember") else kind, far, B, 6, *small, .3, .65, seed=2000 + i)
-    print("wrote", len(THEMES) * 2, "tiles to", os.path.normpath(OUT))
+        tile(f"{theme}-b.svg", "mote" if kind in ("sparkle", "star", "ember") else kind, far, B, 30, *small, .3, .65, seed=2000 + i)
+    # banner stars (style.css .pban[data-banner=cosmic|galaxy]): a near and a far layer each
+    star_tile("ban-cosmic-a.svg", 360, 240, 26, ["#ffffff", "#ffd6f5", "#cfeeff", "#ffffff"], 4, seed=31)
+    star_tile("ban-cosmic-b.svg", 280, 200, 46, ["#ffffff", "#e6d8ff", "#bfe8ff"], 0, seed=32, rmin=.3, rmax=.8)
+    star_tile("ban-galaxy-a.svg", 340, 220, 22, ["#ffffff", "#e6d8ff", "#ffffff"], 3, seed=41)
+    star_tile("ban-galaxy-b.svg", 260, 200, 36, ["#ffffff", "#d9c2ff"], 0, seed=42, rmin=.3, rmax=.8)
+    print("wrote", len(THEMES) * 2 + 4, "tiles to", os.path.normpath(OUT))
 
 
 if __name__ == "__main__":
