@@ -482,6 +482,7 @@
     lookSwatch = () => BB.paintBanner($("fbt-sw"), BB.bannerKey(pick.color, pick.tex), me);
     lookSwatch();
     /* Owner banners: only the site owner sees them (owner_set_banner checks again on save) */
+    await BB.ownersReady();
     if (BB.isOwnerId(me)) {
       BB.OWNER_BANNERS.forEach(([k, name]) => {
         const b = el("button", "ban-opt own");
@@ -631,6 +632,7 @@
       p = Object.assign({}, p, { roblox_name: expect, roblox_verified: false });
       if (tries < 6) setTimeout(() => load(expect, tries + 1), 2000);
     }
+    await BB.ownersReady();   /* the Owner rank */
     if (isMe) { mine = p; priv = privRes.data; }
     const fallback = isMe ? BB.user(BB.session).name : null;
     if (!p && !isMe) {

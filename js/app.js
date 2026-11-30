@@ -999,6 +999,7 @@
           rb.append(v);
         }
         meta.append(rb);
+        await BB.ownersReady();
         const L = p.xp != null ? BB.levelFromXp(p.xp) : null, lvl = (L && L.level) || p.level;
         if (lvl) {
           const r = BB.rankOf(lvl, u.id);
@@ -1625,8 +1626,37 @@
   BB.rankFor = lv => BB.RANKS.reduce((r, x) => (lv >= x.level ? x : r), BB.RANKS[0]);
   /* The site owner (Marcel) shows an "Owner" rank instead of the level rank, everywhere a rank is shown.
      Only a label: every owner-only action is checked by Supabase (is_site_owner). */
-  BB.OWNER_IDS = new Set(["1510660385517211820"]);
+  /* Who the owners are comes from Supabase (site_owner_ids in sql/owner-banner.sql), so everyone
+     sees the rank; your own is_site_owner() is added too, so it works for you before that SQL runs.
+     The list is remembered for the next visit so the rank shows straight away. */
+  BB.OWNER_IDS = new Set();
+  try { (JSON.parse(localStorage.getItem("bb_owners") || "[]") || []).forEach(x => BB.OWNER_IDS.add(String(x))); } catch (e) { /* none yet */ }
   BB.isOwnerId = id => !!id && BB.OWNER_IDS.has(String(id));
+  let ownersP = null, ownersFor = null;
+  BB.ownersReady = () => {
+    const u = BB.session && BB.user(BB.session), k = (u && u.id) || "";
+    if (ownersP && ownersFor === k) return ownersP;
+    ownersFor = k;
+    ownersP = (async () => {
+      if (!BB.sb) return BB.OWNER_IDS;
+      let ids = null;
+      try {
+        const { data, error } = await BB.sb.rpc("site_owner_ids");
+        if (!error && Array.isArray(data)) ids = new Set(data.map(String));
+      } catch (e) { /* not set up yet */ }
+      if (!ids) ids = new Set(BB.OWNER_IDS);
+      if (k) {
+        try {
+          const { data } = await BB.sb.rpc("is_site_owner");
+          if (data === true) ids.add(String(k)); else if (data === false) ids.delete(String(k));
+        } catch (e) { /* keep what we have */ }
+      }
+      BB.OWNER_IDS = ids;
+      try { localStorage.setItem("bb_owners", JSON.stringify([...ids])); } catch (e) { /* this page only */ }
+      return ids;
+    })();
+    return ownersP;
+  };
   BB.OWNER_RANK = { level: 0, name: "Owner", color: "#b98bff", icon: "img/crown.svg", owner: true };
   BB.rankOf = (lv, id) => (BB.isOwnerId(id) ? BB.OWNER_RANK : BB.rankFor(lv || 1));
   BB.rankTag = (lv, id) => {
@@ -1722,9 +1752,23 @@
     const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), x = hex(base), y = hex(a), k = light ? 0.18 : 0.28;
     m.setAttribute("content", "#" + x.map((v, i) => Math.round(v * (1 - k) + y[i] * k).toString(16).padStart(2, "0")).join(""));
   };
+  /* The theme's particles in each hero (style.css .bt-fx): added while a banner theme is on */
+  const fxSync = () => {
+    const on = !!document.documentElement.dataset.bt;
+    document.querySelectorAll(".hero").forEach(h => {
+      let fx = h.querySelector(":scope > .bt-fx");
+      if (on && !fx) {
+        fx = BB.el("div", "bt-fx");
+        fx.setAttribute("aria-hidden", "true");
+        fx.append(BB.el("i", "a"), BB.el("i", "b"));
+        h.prepend(fx);
+      } else if (!on && fx) fx.remove();
+    });
+  };
   try {
-    new MutationObserver(tintBar).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bt", "data-theme"] });
+    new MutationObserver(() => { tintBar(); fxSync(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bt", "data-theme"] });
     tintBar();
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fxSync); else fxSync();
   } catch (e) { /* old browser: the bar keeps the site colour */ }
   /* Switches and swatches that show the setting (account menu, profile); a watcher returns false to stop */
   const btWatch = new Set();
@@ -1947,6 +1991,7 @@
     box.setAttribute("aria-label", nm + "'s profile");
     if (p && p.discord_avatar) avs.firstChild.src = BB.safeUrl(p.discord_avatar) || avs.firstChild.src;
     if (p && p.registered_at) tags.append(el("span", "p-tag", "Joined " + new Date(p.registered_at).toLocaleDateString(undefined, { month: "short", year: "numeric" })));
+    await BB.ownersReady();
     const owner = !!(p && BB.isOwnerId(p.discord_id));
     if (p && (p.level || owner)) tags.append(BB.rankTag(p.level, p.discord_id));
     if (p && p.roblox_name) tags.append(BB.robloxTag(p));

@@ -1,4 +1,4 @@
--- Bloombot website: the owner-only "Cosmic" profile banner.
+-- Bloombot website: the owner-only "Cosmic" profile banner and the Owner rank.
 -- Run in the Supabase SQL editor. Safe to run again.
 --
 -- * Only site owners (public.is_site_owner()) can pick it, with the usual
@@ -20,3 +20,12 @@ end $$;
 
 revoke all on function public.owner_set_banner(text) from public, anon;
 grant execute on function public.owner_set_banner(text) to authenticated;
+
+-- Who the owners are (their Discord IDs only), so every visitor sees the Owner rank on
+-- an owner's profile. Discord IDs are public anyway; nothing else is shared.
+create or replace function public.site_owner_ids()
+returns text[] language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(discord_id::text order by discord_id::text), '{}') from public.site_owners
+$$;
+revoke all on function public.site_owner_ids() from public;
+grant execute on function public.site_owner_ids() to anon, authenticated;

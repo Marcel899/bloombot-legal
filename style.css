@@ -7278,3 +7278,47 @@ a.me-head:hover,a.me-head:focus-visible{background:rgba(255,255,255,.035)}
 #vmbody .vm-none{color:var(--muted);font-size:.95rem}
 @media (max-width:600px){#vmbody .vm-num{font-size:1.4rem}}
 .pban[data-banner=cosmic]:not([data-tex=weld]){--st:url(img/studs-soft.png) 0 0/96px 96px repeat}
+
+/* ── Match my banner v3: each theme's own particles drift through the hero (snow, embers,
+   bubbles, sprinkles, stars, gold sparkles…). js/app.js adds <div class="bt-fx"><i class="a"><i class="b"></div>
+   to each hero; the tiles come from scripts/build-fx.py (near layer 420px, far layer 260px).
+   The layers are moved with transforms, so the browser's compositor runs them smoothly. ── */
+:root[data-bt=green]{--fx1:url(img/fx/green-a.svg);--fx2:url(img/fx/green-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:48s}
+:root[data-bt=blue]{--fx1:url(img/fx/blue-a.svg);--fx2:url(img/fx/blue-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:48s}
+:root[data-bt=purple]{--fx1:url(img/fx/purple-a.svg);--fx2:url(img/fx/purple-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:48s}
+:root[data-bt=red]{--fx1:url(img/fx/red-a.svg);--fx2:url(img/fx/red-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:40s}
+:root[data-bt=orange]{--fx1:url(img/fx/orange-a.svg);--fx2:url(img/fx/orange-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:40s}
+:root[data-bt=yellow]{--fx1:url(img/fx/yellow-a.svg);--fx2:url(img/fx/yellow-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:64s}
+:root[data-bt=ocean]{--fx1:url(img/fx/ocean-a.svg);--fx2:url(img/fx/ocean-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:42s}
+:root[data-bt=candy]{--fx1:url(img/fx/candy-a.svg);--fx2:url(img/fx/candy-b.svg);--fxa:fx-fall-a;--fxb:fx-fall-b;--fxdur:50s}
+:root[data-bt=night]{--fx1:url(img/fx/night-a.svg);--fx2:url(img/fx/night-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:90s}
+:root[data-bt=rainbow]{--fx1:url(img/fx/rainbow-a.svg);--fx2:url(img/fx/rainbow-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:48s}
+:root[data-bt=aurora]{--fx1:url(img/fx/aurora-a.svg);--fx2:url(img/fx/aurora-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:70s}
+:root[data-bt=lava]{--fx1:url(img/fx/lava-a.svg);--fx2:url(img/fx/lava-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:34s}
+:root[data-bt=galaxy]{--fx1:url(img/fx/galaxy-a.svg);--fx2:url(img/fx/galaxy-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:80s}
+:root[data-bt=cosmic]{--fx1:url(img/fx/cosmic-a.svg);--fx2:url(img/fx/cosmic-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:70s}
+:root[data-bt=royal]{--fx1:url(img/fx/royal-a.svg);--fx2:url(img/fx/royal-b.svg);--fxa:fx-drift-a;--fxb:fx-drift-b;--fxdur:64s}
+:root[data-bt=ancient]{--fx1:url(img/fx/ancient-a.svg);--fx2:url(img/fx/ancient-b.svg);--fxa:fx-rise-a;--fxb:fx-rise-b;--fxdur:48s}
+:root[data-bt=xmas]{--fx1:url(img/fx/xmas-a.svg);--fx2:url(img/fx/xmas-b.svg);--fxa:fx-fall-a;--fxb:fx-fall-b;--fxdur:40s}
+:root[data-bt=xmasgold]{--fx1:url(img/fx/xmasgold-a.svg);--fx2:url(img/fx/xmasgold-b.svg);--fxa:fx-fall-a;--fxb:fx-fall-b;--fxdur:44s}
+.hero>.hero-in{position:relative;z-index:1}
+.bt-fx{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;
+  -webkit-mask:linear-gradient(180deg,#000 50%,transparent 94%);mask:linear-gradient(180deg,#000 50%,transparent 94%)}
+:root:not([data-bt]) .bt-fx{display:none}
+.bt-fx i{position:absolute;inset:-420px;will-change:transform;backface-visibility:hidden}
+.bt-fx i.a{background:var(--fx1) 0 0/420px 420px;animation:var(--fxa) var(--fxdur,48s) linear infinite}
+.bt-fx i.b{background:var(--fx2) 0 0/260px 260px;opacity:.85;animation:var(--fxb) calc(var(--fxdur,48s) * 1.15) linear infinite}
+@keyframes fx-rise-a{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-420px,0)}}
+@keyframes fx-rise-b{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-260px,0)}}
+@keyframes fx-fall-a{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,420px,0)}}
+@keyframes fx-fall-b{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,260px,0)}}
+@keyframes fx-drift-a{from{transform:translate3d(0,0,0)}to{transform:translate3d(-420px,0,0)}}
+@keyframes fx-drift-b{from{transform:translate3d(0,0,0)}to{transform:translate3d(-260px,0,0)}}
+[data-theme=light] .bt-fx{filter:drop-shadow(0 0 1px rgba(20,40,80,.35))}
+@media (prefers-reduced-motion:reduce){.bt-fx i{animation:none}}
+
+/* the top bar and the edges of panels pick up the colour */
+:root[data-bt]:not([data-theme=light]) .bar{background:linear-gradient(90deg,rgba(var(--btr),.13),rgba(var(--btr),.04) 55%,rgba(var(--btr),.1)),rgba(17,19,25,.8);border-color:rgba(var(--btr),.24)}
+:root[data-bt][data-theme=light] .bar{background:linear-gradient(90deg,rgba(var(--btr),.1),rgba(var(--btr),.03) 55%,rgba(var(--btr),.08)),rgba(255,252,242,.9);border-color:rgba(var(--btr),.25)}
+:root[data-bt]:not([data-theme=light]) :is(.panel,.tile){border-color:color-mix(in srgb,var(--bt1) 14%,#0c0e12)}
+:root[data-bt] .hero .sub{text-shadow:0 2px 12px rgba(var(--btr),.45),0 1px 2px rgba(0,0,0,.6)}
