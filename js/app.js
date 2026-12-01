@@ -1690,6 +1690,10 @@
     const t = BB.el("span", "p-tag staff-tag");
     t.style.setProperty("--st", r.color);
     const i = BB.el("img"); i.alt = ""; i.src = "img/staff_" + p.staff_rank + ".png";
+    /* sized on the image itself too: the file is 96px, and a browser still holding an
+       older stylesheet (without .staff-tag img) showed it at full size */
+    i.width = i.height = 16;
+    i.style.cssText = "width:16px;height:16px;flex:none;object-fit:contain";
     t.append(i, BB.el("span", null, r.name));
     t.title = r.name + " · Bloombot staff";
     return t;
