@@ -33,6 +33,8 @@
     if (p && p.registered_at) tags.append(el("span", "p-tag", "Joined " + since(p.registered_at)));
     const owner = !!(p && BB.isOwnerId(p.discord_id));
     if (p && (p.level || owner)) tags.append(BB.rankTag(p.level, p.discord_id));
+    const staffTag = BB.staffTag(p);
+    if (staffTag) tags.append(staffTag);
     if (p && p.roblox_name) tags.append(BB.robloxTag(p));
     const boostTag = BB.boosterTag(p);
     if (boostTag) tags.append(boostTag);

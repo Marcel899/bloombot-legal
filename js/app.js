@@ -1674,6 +1674,27 @@
     return t;
   };
 
+  /* Staff ranks (Mod, Support, ...). A bot admin sets them in /admin; the bot fills
+     profiles.staff_rank. Keys match bot/staff_ranks.py and sql/staff-ranks.sql. */
+  BB.STAFF_RANKS = {
+    mod: { name: "Mod", color: "#4d94ff" },
+    trial_mod: { name: "Trial Mod", color: "#9bdc06" },
+    lead_support: { name: "Lead Support", color: "#c27bff" },
+    support: { name: "Support", color: "#3fd0ff" },
+    strat_maker: { name: "Strat Maker", color: "#e8b860" },
+    contributor: { name: "Contributor", color: "#ffce08" },
+  };
+  BB.staffTag = p => {
+    const r = p && BB.STAFF_RANKS[p.staff_rank];
+    if (!r) return null;
+    const t = BB.el("span", "p-tag staff-tag");
+    t.style.setProperty("--st", r.color);
+    const i = BB.el("img"); i.alt = ""; i.src = "img/staff_" + p.staff_rank + ".png";
+    t.append(i, BB.el("span", null, r.name));
+    t.title = r.name + " · Bloombot staff";
+    return t;
+  };
+
   /* Boosting the official Bloombot Discord server (the bot fills profiles.booster_since). */
   BB.boosterTag = p => {
     if (!p || !p.booster_since) return null;
@@ -2015,6 +2036,8 @@
     await BB.ownersReady();
     const owner = !!(p && BB.isOwnerId(p.discord_id));
     if (p && (p.level || owner)) tags.append(BB.rankTag(p.level, p.discord_id));
+    const staffTag = BB.staffTag(p);
+    if (staffTag) tags.append(staffTag);
     if (p && p.roblox_name) tags.append(BB.robloxTag(p));
     const boostTag = BB.boosterTag(p);
     if (boostTag) tags.append(boostTag);

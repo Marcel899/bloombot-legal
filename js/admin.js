@@ -318,7 +318,7 @@
   const NAV = [
     ["Dashboard", [["overview", "Overview", "gem"], ["analytics", "Analytics", "chart_up"], ["users", "Users", "task_user"]]],
     ["Bot", [["ads", "Trade ads", "swap"], ["commands", "Commands", "lightning"], ["moderation", "Moderation", "shield"], ["servers", "Servers", "discord_stud_white"], ["values", "Values & demand", "dollar"], ["giveaways", "Giveaways", "gift"], ["advent", "Advent prizes", "gift"]]],
-    ["Site & system", [["website", "Website", "task_about"], ["logs", "Activity log", "task_addbot"], ["system", "System health", "lightning"], ["dms", "Message reports", "envelope"], ["reports", "Reports", "calculator"]]],
+    ["Site & system", [["website", "Website", "task_about"], ["logs", "Activity log", "task_addbot"], ["system", "System health", "lightning"], ["dms", "Message reports", "report"], ["reports", "Reports", "calculator"]]],
     ["Open on the website", [["x-values", "Value list", "dollar", "values.html"], ["x-trades", "Trade ads", "swap", "trades.html"], ["x-strat", "Strategies", "bullseye", "strategies.html"], ["x-dash", "Server dashboard", "gear", "dashboard.html"]]],
   ];
   const PAGES = {};
@@ -576,7 +576,7 @@
       kpi("Accounts", "task_user", full(U.length), null, null, null, null, "bot + website"),
       kpi("Verified Roblox", "verified_stud", full(U.filter((u) => u.verified).length), null, null, null, null, U.length ? ((U.filter((u) => u.verified).length / U.length) * 100).toFixed(0) + "%" : ""),
       kpi("Active this week", "lightning", full(U.filter((u) => u.last && Date.now() - u.last < 7 * DAY).length), null, null, null, null, "used a command"),
-      kpi("Banned", "lose", full(U.filter((u) => u.banned).length), null, null, null, null, full(U.filter((u) => u.warns).length) + " with warnings"),
+      kpi("Banned", "ban_hammer", full(U.filter((u) => u.banned).length), null, null, null, null, full(U.filter((u) => u.warns).length) + " with warnings"),
     ]);
     $("#uver").value = UF.ver; $("#ust").value = UF.st;
     const rows = () => U.filter((u) => {
@@ -792,9 +792,9 @@
     const reps = (st.reports || []).map(([id, by, target, reason, at]) => ({ id, by: String(by), target: String(target), reason, at: toDate(at) }));
     v.innerHTML = `<div class="phead"><div><h1>Moderation</h1><p>Bans, warnings and user reports from Discord and this dashboard.</p></div><div class="acts"><button class="btn g-red" type="button" id="mban"><img src="img/lose.png" alt="">Ban by ID</button></div></div><div id="mk"></div><div class="mt" id="mtabs"></div><div class="filters"><label class="srch"><span class="sr">Search</span>${SRCH}<input class="inp" id="mq" placeholder="User, ID or reason"></label></div><div id="mt"></div>`;
     renderKpis($("#mk"), [
-      kpi("Banned users", "lose", full(bans.length), null, null, null, null, ""),
+      kpi("Banned users", "ban_hammer", full(bans.length), null, null, null, null, ""),
       kpi("Warnings", "warning", full((st.totals || {}).warnings || 0), null, null, null, null, "all time"),
-      kpi("Reports", "envelope", full((st.totals || {}).reports || 0), null, null, null, null, reps.filter((r) => r.at && Date.now() - r.at < 7 * DAY).length + " this week"),
+      kpi("Reports", "report", full((st.totals || {}).reports || 0), null, null, null, null, reps.filter((r) => r.at && Date.now() - r.at < 7 * DAY).length + " this week"),
       kpi("Mod actions, 7 days", "shield", full(logs.filter((l) => l.at && Date.now() - l.at < 7 * DAY).length), null, null, null, null, ""),
     ]);
     let tab = "bans", q = "";
@@ -918,7 +918,7 @@
       if (action === "ban" && !(await confirmBox({ title: "Ban " + (r.sender_name || r.sender) + " from messages?", text: "They can't send website messages anymore, and every open report about them closes.", ok: "Ban from messages", danger: true }))) return;
       try {
         await rpc("dm_admin_resolve", { p_id: r.id, p_action: action });
-        toast({ ban: "Banned from messages", dismiss: "Report dismissed", reopen: "Report reopened" }[action], action === "ban" ? "lose" : "shield");
+        toast({ ban: "Banned from messages", dismiss: "Report dismissed", reopen: "Report reopened" }[action], action === "ban" ? "ban_hammer" : "shield");
         S.dm = null;
         R.dms(v);
       } catch (e) { toast("Couldn't update the report: " + e.message, "warning"); }
@@ -1120,7 +1120,7 @@
         kpi("Live now", "gift", full(live.length), null, null, null, null, live.length ? gwLeft(live.map((x) => x.ends_at).sort()[0]).toLowerCase().replace("ends in", "next ends in") : "nothing running"),
         kpi("Joined, live", "task_user", full(sum(live.map((x) => +x.entrants))), null, null, null, null, full(sum(live.map((x) => +x.entries))) + " entries"),
         kpi("Waiting for a winner", "medal_gold", full(g.filter((x) => gwState(x)[0] === "ended" && +x.entrants).length), null, null, null, null, "ended with entrants"),
-        kpi("Blocked people", "shield", full(GW.blocks.length), null, null, null, null, "can't join"),
+        kpi("Blocked people", "block", full(GW.blocks.length), null, null, null, null, "can't join"),
       ]);
     }
     function tabs() {

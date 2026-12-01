@@ -6727,6 +6727,10 @@ body:not(.col-on-inv) .col-bar{display:none}
 .boost-tag img{width:16px;height:16px;object-fit:contain}
 .boost-tag:hover{filter:brightness(1.15)}
 [data-theme=light] .boost-tag{color:#b0179a!important;background:#fde3f8!important}
+/* staff rank tag (Mod, Support, ...): icon + name in the rank's colour */
+.staff-tag{display:inline-flex;align-items:center;gap:5px;color:var(--st)!important;background:color-mix(in srgb,var(--st) 17%,transparent)!important}
+.staff-tag img{width:16px;height:16px;object-fit:contain;image-rendering:auto}
+[data-theme=light] .staff-tag{color:color-mix(in srgb,var(--st) 70%,#000)!important;background:color-mix(in srgb,var(--st) 18%,#fff)!important}
 
 /* Home v5: no stats bar, no bottom band, compact news rows */
 .hnews .nw-rows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}

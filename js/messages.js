@@ -67,7 +67,8 @@
   const BB_EMOJI = ["bloombot", "win", "lose", "fair", "offer", "lf", "nlf", "any", "gem", "candy", "dollar", "cookie",
     "chart_up", "chart_down", "rise", "fall", "steady", "maybe_up", "maybe_down", "lightning", "bell", "thanks", "shield",
     "warning", "alert", "swap", "wish_star", "medal_gold", "medal_silver", "medal_bronze", "clock", "verified", "scale",
-    "bullseye", "calculator", "envelope", "typing", "sleep", "drop", "swirl", "floating_island", "gear", "door", "health_plus"];
+    "bullseye", "calculator", "envelope", "typing", "sleep", "drop", "swirl", "floating_island", "gear", "door", "health_plus",
+    "ban_hammer", "report", "block"];
   const BB_SET = new Set(BB_EMOJI);
   const bbSrc = n => "img/e/" + n + ".webp";
   const UNICODE = [
@@ -1100,7 +1101,7 @@
     if (reported.has(m.id)) { BB.toast("You already reported this message.", "info"); return; }
     const who = nameOf(curInfo);
     const { box, close } = dialog("dm-set dm-rep", "rp-h");
-    const head = sheetHead("warning", "Report message", "Only the Bloombot team sees reports.", "rp-h", close, "dmr-hi");
+    const head = sheetHead("report", "Report message", "Only the Bloombot team sees reports.", "rp-h", close, "dmr-hi");
 
     /* the message being reported, so it's clear what gets sent */
     const quote = el("div", "dmr-quote");
