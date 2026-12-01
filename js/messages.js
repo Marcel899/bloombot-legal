@@ -166,6 +166,12 @@
     return n;
   }
 
+  /* custom lock icons (img/e/lock.webp, unlock.webp) */
+  const lockImg = (shut, cls = "dm-lk") => {
+    const i = el("img", cls);
+    i.src = bbSrc(shut ? "lock" : "unlock"); i.alt = ""; i.draggable = false;
+    return i;
+  };
   function emojiImg(src, name, cls = "dm-e") {
     const i = el("img", cls);
     i.src = src;
@@ -411,7 +417,8 @@
     } else sub.append(el("span", null, "No Roblox linked"));
     if (c.level) sub.append(el("span", "dm-lv", "Lv " + c.level));
     if (BB.dmCrypto && BB.dmCrypto.state === "ok") {
-      const k = el("span", "dm-e2e" + (sealedChat ? " on" : ""), sealedChat ? "🔒 Encrypted" : "Not encrypted");
+      const k = el("span", "dm-e2e" + (sealedChat ? " on" : ""));
+      k.append(lockImg(sealedChat), sealedChat ? "Encrypted" : "Not encrypted");
       k.title = sealedChat ? "End-to-end encrypted: only you two can read these messages." : nameOf(c) + " hasn't set up encryption yet, so new messages aren't end-to-end encrypted.";
       sub.append(k);
     }
@@ -505,7 +512,9 @@
           onCounter: (om, give, get) => makeOffer(give, get, om.id),
         }));
       } else if (m.locked) {
-        b.append(el("div", "dm-t dm-gone dm-lockd", BB.dmCrypto && BB.dmCrypto.state === "relogin" ? "🔒 Log in again to read this message." : "🔒 Encrypted with an older key, so it can't be read here."));
+        const lk = el("div", "dm-t dm-gone dm-lockd");
+        lk.append(lockImg(true), BB.dmCrypto && BB.dmCrypto.state === "relogin" ? "Log in again to read this message." : "Encrypted with an older key, so it can't be read here.");
+        b.append(lk);
       } else if (m.body) {
         const t = richText(m.body);
         b.append(t);
@@ -552,7 +561,7 @@
     /* encryption first, so it's clear whether this chat is end-to-end encrypted */
     if (BB.dmCrypto && BB.dmCrypto.state === "ok") {
       const k = el("div", "dm-safe dm-safe-e2e" + (sealedChat ? " on" : ""));
-      k.append(el("span", "dm-safe-lock", sealedChat ? "🔒" : "🔓"));
+      k.append(lockImg(sealedChat, "dm-safe-lock"));
       const kt = el("div");
       kt.append(
         el("strong", null, sealedChat ? "End-to-end encrypted" : "Not end-to-end encrypted yet"),
@@ -1451,7 +1460,7 @@
     const b = el("div", "dm-pinb");
     b.id = "dkey";
     const t = el("span");
-    t.append(el("b", null, "🔒 Log in again to read your encrypted messages."), " For safety, your message key changes every 12 hours.");
+    t.append(lockImg(true), el("b", null, "Log in again to read your encrypted messages."), " For safety, your message key changes every 12 hours.");
     const go = el("button", "brick green sm", "Log in again"); go.type = "button";
     go.onclick = () => loginAgain(go);
     b.append(t, go);

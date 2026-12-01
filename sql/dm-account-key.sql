@@ -68,14 +68,16 @@ begin
     'backup', k.backup);
 end $$;
 
--- Saving a key locked with account key N drops the account keys before N.
+-- Saving a key locked with account key N drops the account keys before N. Needs a login under 12 hours old.
 create or replace function public.dm_set_key(p_pub text, p_backup text default null)
 returns boolean language plpgsql volatile security definer set search_path = '' as $$
 declare
   me text := public.dm_require();
   kv int;
 begin
-  if p_pub is null or p_pub !~ '"kty":"EC"' or char_length(p_pub) >= 1000 then raise exception 'dm:bad_key'; end if;
+  -- Swapping your key needs a fresh login too, so an old stolen login can't plant its own key.
+  if coalesce(public.dm_login_at(), '-infinity') < now() - interval '12 hours' then raise exception 'dm:relogin'; end if;
+  if p_pub is null or p_pub !~ '"kty":"EC"' or char_length(p_pub) >= 1000 or char_length(p_pub) < 60 then raise exception 'dm:bad_key'; end if;
   if p_backup is not null and char_length(p_backup) >= 4000 then raise exception 'dm:bad_key'; end if;
   begin kv := (p_backup::json ->> 'kv')::int; exception when others then kv := null; end;
   if kv is not null and not exists (select 1 from public.dm_vault where discord_id = me and ver = kv) then
