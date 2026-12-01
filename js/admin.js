@@ -43,6 +43,9 @@
   const S = { ov: null, profiles: [], users: [], byId: new Map(), D: null, loadedAt: null, trade: null, logs: null, values: null, gw: null, first: new WeakMap() };
 
   // ---------- server calls ----------
+  /* same keys as BB.STAFF_RANKS in app.js and bot/staff_ranks.py */
+  const STAFF_RANKS = { mod: { name: "Mod" }, trial_mod: { name: "Trial Mod" }, lead_support: { name: "Lead Support" },
+    support: { name: "Support" }, strat_maker: { name: "Strat Maker" }, contributor: { name: "Contributor" } };
   async function rpc(fn, args) {
     const { data, error } = await sb.rpc(fn, args || {});
     if (error) throw new Error(error.message || "Request failed");
@@ -625,6 +628,8 @@
           <div class="kpis" id="ukp"></div>
           <div class="ch mt"><h2>Manage</h2></div>
           <div class="chips" id="uacts"><button class="btn g-yellow sm" data-a="warn_user" type="button">Warn</button><button class="btn g-dark sm" data-a="reset_roblox" type="button" ${u.verified ? "" : "disabled"}>Reset verification</button>${u.banned ? '<button class="btn g-green sm" data-a="unban_user" type="button">Unban</button>' : '<button class="btn g-red sm" data-a="ban_user" type="button">Ban</button>'}</div>
+          <div class="ch mt"><h2>Staff rank</h2></div>
+          <div class="chips" id="ustaff"><select id="ustaffsel" aria-label="Staff rank"><option value="">No staff rank</option>${Object.entries(STAFF_RANKS).map(([k, r]) => `<option value="${esc(k)}">${esc(r.name)}</option>`).join("")}</select><button class="btn g-blue sm" id="ustaffgo" type="button">Save rank</button></div>
           <p class="muted"><small>Every action is checked on the server, done by the bot within seconds and saved in the activity log.</small></p>`;
         renderKpis($("#ukp", body), [
           kpi("Commands", "lightning", full(u.cmds), null, null, null, null, "all time"),
@@ -632,6 +637,17 @@
           kpi("Warnings", "warning", full(u.warns), null, null, null, null, ""),
           kpi("XP", "medal_gold", u.xp != null ? full(u.xp) : "–", null, null, null, null, u.level != null ? "level " + u.level : ""),
         ]);
+        sb.from("profiles").select("staff_rank").eq("discord_id", u.id).maybeSingle().then(({ data }) => {
+          const sel = $("#ustaffsel", body); if (sel && data && data.staff_rank) sel.value = data.staff_rank;
+        }, () => {});
+        $("#ustaffgo", body).addEventListener("click", async () => {
+          const k = $("#ustaffsel", body).value;
+          try {
+            const res = await rpc("admin_staff_rank", { p_target: u.id, p_rank: k || null });
+            if (res && res.error) throw new Error(res.error);
+            toast(k ? "Now " + STAFF_RANKS[k].name + ". On their profile now, on /level in about 10 seconds." : "Staff rank removed.", "verified_stud");
+          } catch (e) { toast("Not done: " + e.message, "warning"); }
+        });
         $$("#uacts button", body).forEach((b) => b.addEventListener("click", () => doAction(b.dataset.a, u.id, u.name || u.id, () => {
           if (b.dataset.a === "ban_user") u.banned = true;
           if (b.dataset.a === "unban_user") u.banned = false;
