@@ -28,6 +28,7 @@
     "dm:new_limit": "You started a lot of new chats today. Try again tomorrow.",
     "dm:duplicate": "You just sent that.",
     "dm:not_found": "That message is gone.",
+    "dm:relogin": "Log in again to send encrypted messages.",
     "dm:bad_word": RULES_MSG,
     "dm:link": "Only Bloombot links can be sent.",
     "dm:secret": "That looks like a login cookie or token. Never share it with anyone, not even Bloombot staff.",
@@ -504,7 +505,7 @@
           onCounter: (om, give, get) => makeOffer(give, get, om.id),
         }));
       } else if (m.locked) {
-        b.append(el("div", "dm-t dm-gone dm-lockd", "🔒 Encrypted with an older key, so it can't be read here."));
+        b.append(el("div", "dm-t dm-gone dm-lockd", BB.dmCrypto && BB.dmCrypto.state === "relogin" ? "🔒 Log in again to read this message." : "🔒 Encrypted with an older key, so it can't be read here."));
       } else if (m.body) {
         const t = richText(m.body);
         b.append(t);
@@ -556,7 +557,7 @@
       kt.append(
         el("strong", null, sealedChat ? "End-to-end encrypted" : "Not end-to-end encrypted yet"),
         el("span", null, sealedChat
-          ? "Only you and " + nameOf(curInfo) + " can read these messages, not even Bloombot. " + (BB.dmCrypto.hasBackup() ? "Your PIN lets you read them on other devices." : "Set a PIN to read them on other devices too.")
+          ? "Only you and " + nameOf(curInfo) + " can read these messages, not even Bloombot. " + "Your key is saved in your account, so you can read them on any device you log in on."
           : nameOf(curInfo) + " hasn't opened Messages since encryption arrived. Once they do, new messages here are encrypted."));
       k.append(kt);
       wrap.append(k);
@@ -742,6 +743,9 @@
     let path = null, sealed = null;
     try {
       /* end-to-end encrypted chat: filter here (the server can't read it), then encrypt */
+      /* a locked key never falls back to sending in the clear */
+      if (BB.dmCrypto && ["relogin", "pin", "nokey"].includes(BB.dmCrypto.state) && temp._body.trim()
+          && await BB.dmCrypto.peerKey(id).catch(() => true)) throw new Error("dm:relogin");
       if (BB.dmCrypto && temp._body.trim() && await BB.dmCrypto.on(id)) {
         if (await BB.dmCrypto.badText(temp._body).catch(() => false)) throw new Error("dm:bad_word");
         sealed = await BB.dmCrypto.seal(id, temp._body);
@@ -1416,94 +1420,84 @@
     $("dtext").value = "";
     $("dq").value = "";
     setUnread(0);
+    const kb = $("dkey"); if (kb) kb.remove();
     started = false;
     me = null;
   }
 
-  /* ── end-to-end encryption: keys and the PIN (js/dm-crypto.js) ── */
+  /* ── end-to-end encryption: the key in your account (js/dm-crypto.js) ── */
+  let keyWatch = null;
   async function keysUp() {
     if (!BB.dmCrypto) return;
+    if (!keyWatch) keyWatch = BB.dmCrypto.onState(st => {
+      const b = $("dkey");
+      if (st === "relogin") reloginBanner();
+      else if (b) b.remove();
+    });
     let st = "off";
     try { st = await BB.dmCrypto.init(me); } catch (e) { st = "off"; }
-    if (st === "locked" || st === "nokey") keyDialog(st);
-    else if (st === "ok" && !BB.dmCrypto.hasBackup()) pinBanner();
+    if (st === "pin" || st === "nokey") keyDialog(st);
   }
-  function pinBanner() {
-    if (document.getElementById("dpin")) return;
+  /* The account key only goes to a login under 12 hours old. */
+  async function loginAgain(btn) {
+    BB.leaving(btn);
+    let provider = "discord";
+    try { const { data } = await BB.sb.auth.getSession(); provider = (data.session && data.session.user.app_metadata.provider) || provider; } catch (e) { /* use Discord */ }
+    try { await BB.sb.auth.signOut({ scope: "local" }); } catch (e) { /* the login is already gone */ }
+    if (provider === "discord") BB.loginDiscord(); else BB.login();
+  }
+  function reloginBanner() {
+    if (document.getElementById("dkey")) return;
     const b = el("div", "dm-pinb");
-    b.id = "dpin";
+    b.id = "dkey";
     const t = el("span");
-    t.append(el("b", null, "🔒 Your messages are end-to-end encrypted."), " Set a PIN so you can read them on other devices too.");
-    const go = el("button", "brick green sm", "Set a PIN"); go.type = "button";
-    const x = el("button", "dm-pinx", "×"); x.type = "button"; x.setAttribute("aria-label", "Not now");
-    go.onclick = () => pinDialog();
-    x.onclick = () => b.remove();
-    b.append(t, go, x);
+    t.append(el("b", null, "🔒 Log in again to read your encrypted messages."), " For safety, your message key changes every 12 hours.");
+    const go = el("button", "brick green sm", "Log in again"); go.type = "button";
+    go.onclick = () => loginAgain(go);
+    b.append(t, go);
     const list = $("dlist");
     list.parentNode.insertBefore(b, list);
+    if (cur) open(cur, { keepUrl: true, noFocus: true });
   }
   function pinInput(label) {
     const l = el("label", "dm-pinl");
     l.append(el("span", null, label));
     const i = el("input", "search");
-    i.type = "password"; i.inputMode = "numeric"; i.autocomplete = "off"; i.minLength = 6; i.maxLength = 32;
-    i.placeholder = "6 or more digits or letters";
+    i.type = "password"; i.autocomplete = "off"; i.maxLength = 32;
     l.append(i);
     return { l, i };
   }
-  /* set (or change) the PIN that locks the key backup */
-  function pinDialog() {
-    const back = el("div", "wm-back"), box = el("form", "wm panel cf dm-pind");
-    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
-    const h = el("h2", null, "Set a PIN for your messages");
-    const p1 = pinInput("PIN"), p2 = pinInput("Same PIN again");
-    const ok = el("button", "brick green", "Save PIN"); ok.type = "submit";
-    const no = el("button", "brick dark sm", "Cancel"); no.type = "button";
-    const acts = el("div", "post-actions"); acts.append(no, ok);
-    box.append(h, el("p", "hint", "Your PIN locks a backup of your message key. Enter it on a new phone or browser to read your messages there. Bloombot can't see your PIN and can't reset it for you: if you forget it, old messages can't be read on new devices."), p1.l, p2.l, acts);
-    back.append(box); document.body.append(back);
-    const close = () => back.remove();
-    no.onclick = close;
-    setTimeout(() => p1.i.focus(), 50);
-    box.onsubmit = async e => {
-      e.preventDefault();
-      if (p1.i.value.length < 6) { BB.toast("Use at least 6 digits or letters.", "info"); p1.i.focus(); return; }
-      if (p1.i.value !== p2.i.value) { BB.toast("The PINs don't match.", "info"); p2.i.focus(); return; }
-      ok.disabled = true; ok.textContent = "Saving…";
-      try { await BB.dmCrypto.setPin(p1.i.value); close(); const b = $("dpin"); if (b) b.remove(); BB.toast("You can read your messages on any device with it.", "ok", { title: "PIN saved" }); }
-      catch (err) { ok.disabled = false; ok.textContent = "Save PIN"; BB.toast("Couldn't save the PIN. Try again.", "bad"); }
-    };
-  }
-  /* a new device: unlock the key with the PIN, or start a new key */
+  /* pin: a key from before, locked with the old PIN (asked once, then saved to the account).
+     nokey: a key that only lived on another device. */
   function keyDialog(st) {
     const back = el("div", "wm-back"), box = el("form", "wm panel cf dm-pind");
     box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
-    const h = el("h2", null, st === "locked" ? "Unlock your messages" : "New device");
-    const pin = pinInput("Your messages PIN");
+    const h = el("h2", null, st === "pin" ? "One last PIN" : "New device");
+    const pin = pinInput("Your old messages PIN");
     const ok = el("button", "brick green", "Unlock"); ok.type = "submit";
     const fresh = el("button", "brick dark sm", "Start fresh"); fresh.type = "button";
     const acts = el("div", "post-actions");
-    if (st === "locked") {
-      box.append(h, el("p", "hint", "Your messages are end-to-end encrypted. Enter the PIN you set to read them on this device."), pin.l);
+    if (st === "pin") {
+      box.append(h, el("p", "hint", "Messages don't need a PIN anymore: your key is now saved in your account. Enter your old PIN one last time to move it there."), pin.l);
       acts.append(fresh, ok);
     } else {
-      box.append(h, el("p", "hint", "Your messages are end-to-end encrypted with a key from another device, and you didn't set a PIN to back it up. Start fresh to send encrypted messages here: older encrypted messages can't be read on this device."));
+      box.append(h, el("p", "hint", "Your encrypted messages use a key that was only saved on another device. Open Messages there once and it moves to your account. Or start fresh here: older encrypted messages can't be read with a new key."));
       acts.append(fresh);
     }
     box.append(acts);
     back.append(box); document.body.append(back);
     const done = () => { back.remove(); loadInbox(); if (cur) open(cur, { keepUrl: true, noFocus: true }); };
-    setTimeout(() => (st === "locked" ? pin.i : fresh).focus(), 50);
+    setTimeout(() => (st === "pin" ? pin.i : fresh).focus(), 50);
     box.onsubmit = async e => {
       e.preventDefault();
-      if (st !== "locked") return;
+      if (st !== "pin") return;
       ok.disabled = true; ok.textContent = "Unlocking…";
-      try { await BB.dmCrypto.restore(pin.i.value); done(); BB.toast("Your messages are unlocked on this device.", "ok", { title: "Unlocked" }); }
+      try { await BB.dmCrypto.restorePin(pin.i.value); done(); BB.toast("Your key is saved in your account. No PIN needed from now on.", "ok", { title: "Unlocked" }); }
       catch (err) { ok.disabled = false; ok.textContent = "Unlock"; pin.i.select(); BB.toast("That PIN isn't right.", "bad"); }
     };
     fresh.onclick = async () => {
       if (!(await BB.confirm({ title: "Start with a new key?", text: "Older encrypted messages can't be read with the new key, on any device. New messages will be encrypted again.", ok: "Start fresh" }))) return;
-      try { await BB.dmCrypto.reset(null); done(); pinBanner(); }
+      try { await BB.dmCrypto.reset(); done(); }
       catch (err) { BB.toast("Couldn't make a new key. Try again.", "bad"); }
     };
   }

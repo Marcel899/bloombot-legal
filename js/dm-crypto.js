@@ -1,9 +1,16 @@
-/* End-to-end encryption for website messages (sql/dm-e2ee.sql).
+/* End-to-end encryption for website messages (sql/dm-e2ee.sql, sql/dm-account-key.sql).
 
-   Each trader has a P-256 key pair. The private key never leaves the browser except
-   inside a backup locked with the trader's PIN (PBKDF2 → AES-GCM), so the server
-   can't read it. Two traders share an AES-256-GCM key per chat, derived with ECDH +
-   HKDF from their keys. A message body is stored as "e1:<iv>.<ciphertext>" (base64).
+   Each trader has a P-256 key pair. Two traders share an AES-256-GCM key per chat,
+   derived with ECDH + HKDF from their keys. A message body is stored as
+   "e1:<iv>.<ciphertext>" (base64).
+
+   The private key is saved in the trader's account, locked (AES-GCM) with an account
+   key from the server. The account key changes every 12 hours and is only given to a
+   login less than 12 hours old, so after that you log in again. Nothing is kept on the
+   device: each page load opens the key again. When the account key changes, the private
+   key is re-locked with the new one, so the chat keys and old messages stay the same.
+
+   Older PIN backups ({v:1}) can still be opened once; they're then moved to the account.
 
    The content filter (links, login secrets, blocked words) runs here, before
    encrypting, because the server can no longer read encrypted messages. Messages
@@ -26,18 +33,28 @@
   const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const rpc = async (fn, args) => { const { data, error } = await BB.sb.rpc(fn, args || {}); if (error) throw error; return data; };
   const missing = e => /function|schema cache|does not exist|PGRST202/i.test(String((e && (e.message || e.code)) || e));
+  const relogin = e => /dm:relogin/.test(String((e && e.message) || e));
 
   let me = null, priv = null, pub = null;      // my keys
-  let state = "off";                            // off | ok | locked | nokey
-  let server = null;                            // { pub, backup } from the server
+  let state = "off";                            // off | ok | relogin | pin | nokey
+  let vault = null;                             // dm_vault_open(): { ver, keys, until, pub, backup }
+  let timer = 0;
   const peers = new Map();                      // other id -> public CryptoKey | null
   const chats = new Map();                      // other id -> AES key | null
-  const store = id => "bb_dmkey_v1_" + id;
+  const oldStore = id => "bb_dmkey_v1_" + id;   // where keys used to live on the device
+  const listeners = new Set();
 
   const same = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y;
-  const loadLocal = () => { try { return JSON.parse(localStorage.getItem(store(me)) || "null"); } catch (e) { return null; } };
-  const saveLocal = k => { try { localStorage.setItem(store(me), JSON.stringify(k)); } catch (e) { /* private mode: this tab only */ } };
-  async function useLocal(k) {
+  const parse = v => { try { return typeof v === "string" ? JSON.parse(v) : v; } catch (e) { return null; } };
+  const loadOld = () => { try { return JSON.parse(localStorage.getItem(oldStore(me)) || "null"); } catch (e) { return null; } };
+  const dropOld = () => { try { localStorage.removeItem(oldStore(me)); } catch (e) { /* storage blocked */ } };
+  function setState(s) {
+    state = s;
+    if (s !== "ok") { priv = null; chats.clear(); }
+    listeners.forEach(f => { try { f(s); } catch (e) { /* listener failed */ } });
+    return s;
+  }
+  async function use(k) {
     priv = await S.importKey("jwk", k.priv, EC, false, ["deriveBits"]);
     pub = k.pub;
     chats.clear();
@@ -48,67 +65,110 @@
     delete k.pub.key_ops; delete k.priv.key_ops;
     return k;
   }
+
+  /* account key lock ({v:2, kv:<account key version>}) */
+  const acctKey = ver => S.importKey("raw", unb64(vault.keys[String(ver)]), "AES-GCM", false, ["encrypt", "decrypt"]);
+  async function wrap(k) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await S.encrypt({ name: "AES-GCM", iv, additionalData: te.encode("bb-dm:" + me) }, await acctKey(vault.ver), te.encode(JSON.stringify(k.priv)));
+    return JSON.stringify({ v: 2, kv: vault.ver, i: b64(iv), c: b64(ct) });
+  }
+  async function unwrap(b) {
+    const pt = await S.decrypt({ name: "AES-GCM", iv: unb64(b.i), additionalData: te.encode("bb-dm:" + me) }, await acctKey(b.kv), unb64(b.c));
+    return JSON.parse(td.decode(pt));
+  }
+  async function save(k) {
+    const backup = await wrap(k);
+    await rpc("dm_set_key", { p_pub: JSON.stringify(k.pub), p_backup: backup });
+    vault.pub = k.pub; vault.backup = backup;
+    dropOld();
+  }
+
+  /* old PIN backups ({v:1}) */
   async function pinKey(pin, salt) {
     const base = await S.importKey("raw", te.encode(String(pin)), "PBKDF2", false, ["deriveKey"]);
-    return S.deriveKey({ name: "PBKDF2", salt, iterations: PIN_ROUNDS, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    return S.deriveKey({ name: "PBKDF2", salt, iterations: PIN_ROUNDS, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
   }
-  async function lock(k, pin) {
-    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = await S.encrypt({ name: "AES-GCM", iv }, await pinKey(pin, salt), te.encode(JSON.stringify(k.priv)));
-    return JSON.stringify({ v: 1, s: b64(salt), i: b64(iv), c: b64(ct) });
-  }
-  async function unlock(backup, pin) {
-    const b = JSON.parse(backup);
+  async function pinUnlock(b, pin) {
     const pt = await S.decrypt({ name: "AES-GCM", iv: unb64(b.i) }, await pinKey(pin, unb64(b.s)), unb64(b.c));
     return JSON.parse(td.decode(pt));
   }
 
-  /* Get my key ready. Returns the state: ok, locked (backup needs the PIN), nokey (a key
-     exists on the server but there's no backup), or off (not available). */
+  /* Locks the key again when this login is 12 hours old. */
+  function expireAt(until) {
+    clearTimeout(timer);
+    const ms = Date.parse(until) - Date.now();
+    if (!(ms > 0)) return;
+    timer = setTimeout(() => { if (state === "ok") setState("relogin"); }, Math.min(ms, 2147483000));
+  }
+
+  /* Get my key ready. Returns the state: ok, relogin (this login is over 12 hours old),
+     pin (an older PIN backup needs its PIN once), nokey (a key exists but was never saved
+     to the account), or off (not available). */
   async function init(id) {
     me = id;
-    if (!S || !me) return (state = "off");
-    try { server = await rpc("dm_my_key"); }
-    catch (e) { return (state = "off"); }          /* dm-e2ee.sql not run yet */
-    const local = loadLocal();
-    if (server && server.pub) {
-      const sp = typeof server.pub === "string" ? JSON.parse(server.pub) : server.pub;
-      if (local && same(local.pub, sp)) { await useLocal(local); return (state = "ok"); }
-      return (state = server.backup ? "locked" : "nokey");
+    clearTimeout(timer);
+    if (!S || !me) return setState("off");
+    try { vault = await rpc("dm_vault_open"); }
+    catch (e) {
+      if (relogin(e)) return setState("relogin");
+      if (missing(e)) return legacy();        /* dm-account-key.sql not run yet */
+      return setState("off");
     }
-    /* first time: make a key and publish its public half */
-    const k = local || await fresh();
-    await rpc("dm_set_key", { p_pub: JSON.stringify(k.pub), p_backup: null });
-    saveLocal(k);
-    await useLocal(k);
-    server = { pub: k.pub, backup: null };
-    return (state = "ok");
+    const sp = parse(vault.pub), b = parse(vault.backup);
+    const old = loadOld();
+    if (!sp) {
+      /* first time: make a key and save it to the account */
+      const k = old || await fresh();
+      await save(k);
+      await use(k);
+    } else if (b && b.v === 2 && vault.keys && vault.keys[String(b.kv)]) {
+      const k = { priv: await unwrap(b), pub: sp };
+      if (b.kv !== vault.ver) await save(k);  /* the account key changed: lock it with the new one */
+      await use(k);
+    } else if (old && same(old.pub, sp)) {
+      await save(old);                         /* this device has the key: move it to the account */
+      await use(old);
+    } else {
+      return setState(b && b.v === 1 ? "pin" : "nokey");
+    }
+    expireAt(vault.until);
+    return setState("ok");
   }
-  async function restore(pin) {
-    const p = await unlock(server.backup, pin);    /* throws on a wrong PIN */
-    const sp = typeof server.pub === "string" ? JSON.parse(server.pub) : server.pub;
-    const k = { priv: p, pub: sp };
-    saveLocal(k);
-    await useLocal(k);
-    state = "ok";
+  /* Before dm-account-key.sql: keys on the device only, as before. */
+  async function legacy() {
+    let server;
+    try { server = await rpc("dm_my_key"); } catch (e) { return setState("off"); }
+    const old = loadOld(), sp = server && parse(server.pub);
+    if (sp) {
+      if (old && same(old.pub, sp)) { await use(old); return setState("ok"); }
+      return setState("off");
+    }
+    const k = old || await fresh();
+    await rpc("dm_set_key", { p_pub: JSON.stringify(k.pub), p_backup: null });
+    try { localStorage.setItem(oldStore(me), JSON.stringify(k)); } catch (e) { /* this tab only */ }
+    await use(k);
+    return setState("ok");
+  }
+  /* An older PIN backup, once: then it's saved to the account and the PIN isn't needed again. */
+  async function restorePin(pin) {
+    const k = { priv: await pinUnlock(parse(vault.backup), pin), pub: parse(vault.pub) };   /* throws on a wrong PIN */
+    await save(k);
+    await use(k);
+    expireAt(vault.until);
+    setState("ok");
   }
   /* A new key: old encrypted messages can't be read with it. */
-  async function reset(pin) {
+  async function reset() {
     const k = await fresh();
-    await rpc("dm_set_key", { p_pub: JSON.stringify(k.pub), p_backup: pin ? await lock(k, pin) : null });
-    saveLocal(k);
-    await useLocal(k);
-    server = { pub: k.pub, backup: pin ? true : null };
+    await save(k);
+    await use(k);
     peers.clear();
-    state = "ok";
+    expireAt(vault.until);
+    setState("ok");
   }
-  async function setPin(pin) {
-    const k = loadLocal();
-    if (!k) throw new Error("no key");
-    await rpc("dm_set_key", { p_pub: JSON.stringify(k.pub), p_backup: await lock(k, pin) });
-    server = { pub: k.pub, backup: true };
-  }
-  const hasBackup = () => !!(server && server.backup);
+  const until = () => (vault && vault.until) || null;
+  const onState = f => { listeners.add(f); return () => listeners.delete(f); };
 
   async function peerKey(id, refresh) {
     if (!refresh && peers.has(id)) return peers.get(id);
@@ -201,7 +261,7 @@
   }
 
   BB.dmCrypto = {
-    init, restore, reset, setPin, hasBackup, on, seal, isSealed, openRows, openPreview, badText, peerKey,
+    init, restorePin, reset, until, onState, on, seal, isSealed, openRows, openPreview, badText, peerKey,
     get state() { return state; },
   };
 })();
