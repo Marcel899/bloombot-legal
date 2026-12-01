@@ -1098,8 +1098,12 @@ def _dm_filter_json():
     import json as _json
     import re as _re
     src = open("sql/dm-filter.sql", encoding="utf-8").read()
-    rows = _re.findall(r"\((\d+), '(text|collapsed)', \$f\$(.*?)\$f\$\)", src, _re.S)
+    rows = _re.findall(r"\((\d+), '(text|collapsed|legacy|mask)', \$f\$(.*?)\$f\$\)", src, _re.S)
     out = [[k, p] for _i, k, p in rows]
+    # The normalising tables (look-alike letters, invisible characters...).
+    norm = _re.search(r"^-- norm: (\{.*\})$", src, _re.M)
+    if norm:
+        out.append(["norm", _json.loads(norm.group(1))])
     data = _json.dumps(out, separators=(",", ":"))
     path = "data/dm-filter.json"
     if not os.path.exists(path) or open(path, encoding="utf-8").read() != data:

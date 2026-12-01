@@ -409,8 +409,8 @@
   /* What's wrong with the ad right now (null = ready to post). */
   function problem(t) {
     if (t.length > MAX) return ["bad", (t.length - MAX) + " character" + (t.length - MAX === 1 ? "" : "s") + " too long. Keep it to 200."];
-    if (MONEY.test(t) || PRICE.test(t)) return ["bad", "No selling for Robux, money, gift cards, Nitro or crypto. Trade units for units."];
-    if (/https?:\/\/|www\.|discord\.gg/i.test(t)) return ["bad", "Links aren't allowed in trade ads."];
+    if (moneyText(t).some(x => MONEY.test(x) || PRICE.test(x) || MONEY_SPACED.test(x))) return ["bad", "No selling for Robux, money, gift cards, Nitro or crypto. Trade units for units."];
+    if (AD_LINK.test(t.normalize("NFKC").replace(/[\u200b-\u200f\u2060-\u206f\ufeff\u00ad]/g, "").replace(/[。｡︒․]/g, "."))) return ["bad", "Links aren't allowed in trade ads."];
     if (!t.length) return ["", ""];
     if (t.length < MIN) return ["", "A little more: at least " + MIN + " characters."];
     return null;
@@ -627,8 +627,14 @@
   }
 
   // Same no-money rule as the bot (bot/trade_ads.py find_money_trade), which checks again.
-  const MONEY = /(?<![a-z0-9])(?:r[o0]bux|robuxs|robucks|rbx|r\$|bobux|usd|eur|gbp|cad|aud|dollars?|euros?|bucks|quid|cents?|money(?![\s_-]*trees?)|cash|irl[\s_-]*money|real[\s_-]*money|pay[\s_-]*pal|cash[\s_-]*app|venmo|zelle|revolut|stripe|gift[\s_-]*cards?|giftcards?|g[\s_-]*cards?|amazon[\s_-]*cards?|steam[\s_-]*cards?|nitro|crypto|bitcoin|btc|eth|ethereum|ltc|litecoin|usdt|sol)(?![a-z0-9])/i;
-  const PRICE = /[$€£]\s*\d|\d\s*[$€£]/;
+  const MONEY = /(?<![a-z0-9])(?:r[o0]bux|robuxs|robucks|robuks?|robx|rbux|rbucks|rbx|r\$|bobux|robeux|usd|eur|gbp|cad|aud|dollars?|dollas?|dollaz|euros?|bucks|quid|cents?|pounds?|v[\s_-]*bucks?|donos?|donations?|donate|money(?![\s_-]*trees?)|cash|irl[\s_-]*money|real[\s_-]*money|pay[\s_-]*pal|cash[\s_-]*app|venmo|zelle|revolut|stripe|gift[\s_-]*cards?|giftcards?|g[\s_-]*cards?|amazon[\s_-]*cards?|steam[\s_-]*cards?|nitro|crypto|bitcoin|btc|eth|ethereum|ltc|litecoin|usdt|sol)(?![a-z0-9])/i;
+  const PRICE = /[$€£¥₹₽₿₩₱₺₦₴₫₪¢]\s*\d|\d\s*[$€£¥₹₽₿₩₱₺₦₴₫₪¢]/;
+  /* Spelled-out and look-alike tricks (r o b u x, p@ypal, ＄5): read a cleaned copy too. */
+  const MONEY_SPACED = /(?<![a-z0-9])(?:r[\W_]+o[\W_]+b[\W_]+u[\W_]+x|p[\W_]+a[\W_]+y[\W_]+p[\W_]+a[\W_]+l|c[\W_]+a[\W_]+s[\W_]+h|n[\W_]+i[\W_]+t[\W_]+r[\W_]+o)(?![a-z0-9])/i;
+  const moneyText = t => { const n = t.normalize("NFKC").replace(/[\u200b-\u200f\u2060-\u206f\ufeff\u00ad]/g, "");
+    return [n, n.replace(/@/g, "a").replace(/0/g, "o").replace(/\$/g, "s")]; };
+  /* Same link rule as the bot (bot/moderation.py find_link) for the common tricks. */
+  const AD_LINK = /[a-z][a-z0-9+.-]*:\s*\/\s*\/|(?<![a-z0-9])www\s*\.|(?<![a-z0-9])(?:discord|dsc|disc)\s*\.?\s*gg\s*\/|[a-z0-9-]\.(?:com|net|org|gg|io|xyz|ru|ly|tk|me|co|app|link|gift|site|shop|live|top|click)(?![a-z0-9_])|[a-z0-9-]\s*(?:\(\s*dot\s*\)|\[\s*dot\s*\]|\s+\.\s*)(?:com|net|org|gg|xyz|ru|io|co|me|app)(?![a-z0-9_])/i;
 
   let busy = false;
   async function post(e) {

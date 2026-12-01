@@ -214,19 +214,27 @@
      warning shows before sending. Full-width letters and dots count too, and
      our own links only pass when nothing is glued on either side. */
   const TLD = "com|net|org|gg|io|xyz|ru|ly|tk|ml|ga|cf|gq|info|biz|cc|gl|eu|ws|su|vip|tv|uk|de|fr|ca|au|nl|pl|online|shop|store|site|app|dev|link|gift|gifts|click|top|club|live|codes|sh|gd|nu|co|me|to|us|ai|pw|lol|fun|win|zip|mov|icu|cam|sbs|cfd|cyou|rip|page|art|best|space|wtf|bio|pro|one|world|today|cloud|host|website|tech|games|fyi|ink|lat|bond|buzz|monster|rest|quest|beauty|hair|skin|mom|boo";
+  const DOT = "(?:\\.|\\(\\s*dot\\s*\\)|\\[\\s*dot\\s*\\]|\\{\\s*dot\\s*\\}|\\(\\.\\)|\\[\\.\\]|\\s(?:dot|d0t)\\s)";
+  const DOT_WORD = DOT.replace("\\.|", "");
+  const SHORT = "com|net|org|gg|xyz|ru|io|co|me|app|ly|tk";
   const LINK_RES = [
-    /[a-z][a-z0-9+.-]*:\/\//, /\bwww\s*\.\s*[a-z0-9]/, new RegExp("[a-z0-9-]\\.(?:" + TLD + ")(?![a-z0-9_])"),
-    /[a-z0-9-]\s*(?:\(dot\)|\[dot\]|\{dot\}|\sdot\s)\s*(?:com|net|org|gg|xyz|ru|io|co|me|app)(?![a-z0-9_])/,
-    /[a-z0-9-]\s+\.\s*(?:com|net|org|gg|xyz|ru|io|co|me|app)(?![a-z0-9_])/,
-    /\b(?:discord|dsc)\s*\.\s*gg\b/,
+    /[a-z][a-z0-9+.-]*:\s*\/\s*\//, new RegExp("(?<![a-z0-9])www\\s*" + DOT + "\\s*[a-z0-9]"),
+    new RegExp("[a-z0-9-]\\.(?:" + TLD + ")(?![a-z0-9_])"),
+    new RegExp("[a-z0-9-](?:\\s+\\.|\\s*" + DOT_WORD + ")\\s*(?:" + SHORT + ")(?![a-z0-9_])"),
+    new RegExp("(?<![a-z0-9])(?:discord|dsc|disc)\\s*" + DOT + "?\\s*gg\\s*/"),
+    new RegExp("(?<![a-z0-9])discord(?:app)?\\s*" + DOT + "\\s*com\\s*/\\s*invite"),
+    /\]\(\s*<?[a-z]+:/,
   ];
   const OWN_SITE = /(^|[^a-z0-9.@-])(?:https?:\/\/)?(?:www\.)?bloombot-gtd\.vercel\.app(?:[/?#]\S*)?(?=[.,!?)]*(?:\s|$))/g;
   const OWN_INVITE = /(^|[^a-z0-9.@-])(?:https?:\/\/)?(?:www\.)?discord(?:app)?\.(?:gg|com\/invite)\/tguxfcjxwf(?=[.,!?)]*(?:\s|$))/g;
+  /* Invisible characters (zero-width, bidi, variation selectors, tags) hide a link from a plain check. */
+  const INVISIBLE = /[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\u{e0000}-\u{e007f}\u{e0100}-\u{e01ef}]/gu;
   function hasLink(t) {
-    const s = String(t).normalize("NFKC").replace(/[。｡︒․]/g, ".").toLowerCase()
+    const s = String(t).replace(INVISIBLE, "").normalize("NFKC").replace(/[。｡︒․‧·]/g, ".").toLowerCase()
       .replace(OWN_SITE, "$1 ").replace(OWN_INVITE, "$1 ");
-    return LINK_RES.some(r => r.test(s));
+    return [s, s.replace(/[*_~|`\\]/g, "")].some(x => LINK_RES.some(r => r.test(x)));
   }
+  BB.dmLink = hasLink;
   /* Roblox .ROBLOSECURITY cookies and Discord tokens: never sent (dm_has_secret). */
   const hasSecret = t => /warning:-?do-?not-?share-?this/i.test(t) || /\.?roblosecurity\s*[=:]/i.test(t)
     || /[A-Za-z0-9_-]{23,28}\.[A-Za-z0-9_-]{6,7}\.[A-Za-z0-9_-]{27,}/.test(t) || /\b[A-F0-9]{250,}\b/.test(t);
@@ -1183,7 +1191,7 @@
         /* an encrypted message: send what this browser reads, so a moderator can see it */
         const args = { p_id: m.id, p_reason: r, p_note: note.value.trim() || null };
         if (m.e2e) {
-          try { await rpc("dm_report_e2e", Object.assign({ p_text: m.body || null }, args)); }
+          try { await rpc("dm_report_e2e", Object.assign({ p_text: m.hidden_text || m.body || null }, args)); }
           catch (err) { if (/function|schema/i.test(String(err.message || err))) await rpc("dm_report", args); else throw err; }
         } else await rpc("dm_report", args);
         reported.add(m.id);

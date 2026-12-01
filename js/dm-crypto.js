@@ -251,28 +251,41 @@
       if (!isSealed(m.body)) continue;
       const t = await open(id, m.body);
       m.e2e = true;
-      if (t == null) { m.body = ""; m.locked = true; } else m.body = t;
+      if (t == null) { m.body = ""; m.locked = true; }
+      else if (!m.from_me && await broken(t)) { m.hidden_text = t; m.body = HIDDEN; m.filtered = true; }
+      else m.body = t;
     }
     return rows;
   }
   async function openPreview(c) {
     if (!c || !isSealed(c.last_body)) return;
     const t = await open(c.other, c.last_body);
-    c.last_body = t == null ? "🔒 Encrypted message" : t;
+    c.last_body = t == null ? "🔒 Encrypted message" : (!c.last_from_me && await broken(t)) ? HIDDEN : t;
+  }
+  /* The server can't read encrypted messages, so a changed browser could send
+     anything. The reader's browser checks them again and hides what breaks the
+     rules (the Report button still sends the real text to a moderator). */
+  const HIDDEN = "🚫 Hidden: this message broke the chat rules.";
+  async function broken(t) {
+    try { return await badText(t) || !!(BB.dmLink && BB.dmLink(t)); } catch (e) { return false; }
   }
 
   /* ── content filter, before encrypting ── */
-  let rules = null;
-  const tr = (s, a, b) => { let o = ""; for (const ch of s) { const i = a.indexOf(ch); o += i < 0 ? ch : (b[i] || ""); } return o; };
+  /* Rules and look-alike tables come from data/dm-filter.json (exported from the bot). */
+  let rules = null, norm = null;
   function variants(t) {
-    let base = String(t || "").replace(/[​-‏⁠﻿­]/g, "").normalize("NFKD")
-      .replace(/[̀-ͯ᪰-᫿᷀-᷿⃐-⃿︠-︯]/g, "").toLowerCase();
-    base = base.replace(/ß/g, "ss").replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/þ/g, "th");
-    base = tr(base, "013456789øðαεικορτυχавекмнорстух", "oieasgtbgodaeikoptuxabekmhopctyx");
-    const res = [base];
-    const v = tr(base, "@$!|¡£€+([{<*", "asiiiletccccx");
-    if (!res.includes(v)) res.push(v);
-    for (const x of res.slice()) { const y = x.replace(/(.)\1{2,}/g, "$1"); if (!res.includes(y)) res.push(y); }
+    t = String(t || "");
+    let base = t.replace(norm.inv, "").normalize("NFKD")
+      .replace(/[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]/g, "").toLowerCase();
+    base = base.replace(/ß/g, "ss");
+    for (const [k, v] of norm.multi) base = base.split(k).join(v);
+    const map = m => s => Array.from(s, ch => m.has(ch) ? m.get(ch) : ch).join("");
+    base = map(norm.single)(base);
+    const res = [base], add = v => { if (!res.includes(v)) res.push(v); };
+    add(map(norm.punct)(base));
+    add(Array.from(base).filter(ch => !norm.markup.has(ch)).join(""));
+    if (Array.from(t).filter(ch => norm.upside.has(ch)).length >= 2) add(Array.from(base).reverse().join(""));
+    for (const x of res.slice()) add(x.replace(/(.)\1{2,}/gu, "$1"));
     return res;
   }
   async function loadRules() {
@@ -280,7 +293,16 @@
     const r = await fetch("data/dm-filter.json");
     if (!r.ok) throw new Error("filter " + r.status);
     const list = await r.json();
-    rules = list.map(([kind, p]) => ({ kind, re: new RegExp(p.replace(/\[\^\[:alnum:\]\]/g, "[^0-9a-z\\u00aa-\\uffff]")) }));
+    const n = (list.find(x => x[0] === "norm") || [])[1];
+    if (!n) throw new Error("filter norm");
+    const hex = c => "\\u{" + c.toString(16) + "}";
+    norm = {
+      inv: new RegExp("[" + n.invisible.map(([a, b]) => a === b ? hex(a) : hex(a) + "-" + hex(b)).join("") + "]", "gu"),
+      single: new Map(Object.entries(n.single)), multi: Object.entries(n.multi),
+      punct: new Map(Object.entries(n.punct)), markup: new Set(Array.from(n.markup)), upside: new Set(Array.from(n.upside)),
+    };
+    const re = p => new RegExp(p.replace(/\[\^\[:alnum:\]\]/g, "[^0-9a-z\\u00aa-\\uffff]"));
+    rules = list.filter(x => x[0] !== "norm").map(([kind, p]) => ({ kind, re: kind === "mask" ? new RegExp(re(p).source, "g") : re(p) }));
     return rules;
   }
   /* Same answer as dm_bad_text on the server. */
@@ -288,8 +310,11 @@
     if (!String(t || "").trim()) return false;
     const rs = await loadRules();
     const r = variants(t), c = [];
-    for (const v of r) { const y = v.replace(/(.)\1+/g, "$1"); if (!r.includes(y) && !c.includes(y)) c.push(y); }
-    return rs.some(x => (x.kind === "text" ? r : c).some(h => x.re.test(h)));
+    for (const v of r) { const y = v.replace(/(.)\1+/gu, "$1"); if (!r.includes(y) && !c.includes(y)) c.push(y); }
+    const mask = rs.find(x => x.kind === "mask");
+    const m = r.map(v => mask ? v.replace(mask.re, " ") : v);
+    const pool = { text: r, collapsed: c, legacy: m };
+    return rs.some(x => (pool[x.kind] || []).some(h => x.re.test(h)));
   }
 
   BB.dmCrypto = {
