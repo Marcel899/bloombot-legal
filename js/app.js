@@ -1681,8 +1681,8 @@
     trial_mod: { name: "Trial Mod", color: "#9bdc06" },
     lead_support: { name: "Lead Support", color: "#c27bff" },
     support: { name: "Support", color: "#3fd0ff" },
-    strat_maker: { name: "Strat Maker", color: "#ff9a1f" },
-    contributor: { name: "Contributor", color: "#c45cf0" },
+    strat_maker: { name: "Strat Maker", color: "#e6c400" },
+    contributor: { name: "Contributor", color: "#ff8a1a" },
   };
   BB.staffTag = p => {
     const r = p && BB.STAFF_RANKS[p.staff_rank];
