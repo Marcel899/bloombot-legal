@@ -35,8 +35,8 @@
   const missing = e => /function|schema cache|does not exist|PGRST202/i.test(String((e && (e.message || e.code)) || e));
   const relogin = e => /dm:relogin/.test(String((e && e.message) || e));
 
-  let me = null, priv = null, pub = null;      // my keys
-  let state = "off";                            // off | ok | relogin | pin | nokey
+  let me = null, priv = null, pub = null, curJwk = null;      // my keys
+  let state = "off";                            // off | ok | relogin
   let vault = null;                             // dm_vault_open(): { ver, keys, until, pub, backup }
   let timer = 0;
   const peers = new Map();                      // other id -> public CryptoKey | null
@@ -56,8 +56,8 @@
   }
   async function use(k) {
     priv = await S.importKey("jwk", k.priv, EC, false, ["deriveBits"]);
-    pub = k.pub;
-    chats.clear();
+    pub = k.pub; curJwk = k.priv;
+    chats.clear(); olds.clear();
   }
   async function fresh() {
     const kp = await S.generateKey(EC, true, ["deriveBits"]);
@@ -66,16 +66,22 @@
     return k;
   }
 
-  /* account key lock ({v:2, kv:<account key version>}) */
+  /* account key lock ({v:2, kv:<account key version>}). Inside is the key ring:
+     { p: current private key, o: older private keys, pinb: an old PIN backup } (or just a key, from before). */
+  let ring = { o: [] };
   const acctKey = ver => S.importKey("raw", unb64(vault.keys[String(ver)]), "AES-GCM", false, ["encrypt", "decrypt"]);
   async function wrap(k) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = await S.encrypt({ name: "AES-GCM", iv, additionalData: te.encode("bb-dm:" + me) }, await acctKey(vault.ver), te.encode(JSON.stringify(k.priv)));
+    const body = { p: k.priv, o: ring.o || [] };
+    if (ring.pinb) body.pinb = ring.pinb;
+    const ct = await S.encrypt({ name: "AES-GCM", iv, additionalData: te.encode("bb-dm:" + me) }, await acctKey(vault.ver), te.encode(JSON.stringify(body)));
     return JSON.stringify({ v: 2, kv: vault.ver, i: b64(iv), c: b64(ct) });
   }
   async function unwrap(b) {
     const pt = await S.decrypt({ name: "AES-GCM", iv: unb64(b.i), additionalData: te.encode("bb-dm:" + me) }, await acctKey(b.kv), unb64(b.c));
-    return JSON.parse(td.decode(pt));
+    const x = JSON.parse(td.decode(pt));
+    ring = x && x.p ? { o: x.o || [], pinb: x.pinb } : { o: [] };
+    return x && x.p ? x.p : x;
   }
   async function save(k) {
     const backup = await wrap(k);
@@ -83,6 +89,15 @@
     vault.pub = k.pub; vault.backup = backup;
     dropOld();
   }
+  /* Keep a key that isn't the current one, so messages it locked stay readable. */
+  const keep = jwk => {
+    if (!jwk || !jwk.d) return false;
+    if (priv && pubOf(jwk).x === pub.x) return false;
+    if ((ring.o || []).some(o => o.x === jwk.x && o.y === jwk.y)) return false;
+    ring.o = (ring.o || []).concat([jwk]).slice(-20);
+    return true;
+  };
+  const pubOf = jwk => ({ kty: "EC", crv: jwk.crv, x: jwk.x, y: jwk.y });
 
   /* old PIN backups ({v:1}) */
   async function pinKey(pin, salt) {
@@ -102,12 +117,13 @@
     timer = setTimeout(() => { if (state === "ok") setState("relogin"); }, Math.min(ms, 2147483000));
   }
 
-  /* Get my key ready. Returns the state: ok, relogin (this login is over 12 hours old),
-     pin (an older PIN backup needs its PIN once), nokey (a key exists but was never saved
-     to the account), or off (not available). */
+  /* Get my key ready. Returns ok, relogin (this login is over 12 hours old) or off.
+     A key that only lived on another device (or behind an old PIN) never blocks you: you get a
+     fresh key right away, and the old messages unlock once that device opens Messages again. */
   async function init(id) {
     me = id;
     clearTimeout(timer);
+    ring = { o: [] };
     if (!S || !me) return setState("off");
     try { vault = await rpc("dm_vault_open"); }
     catch (e) {
@@ -117,20 +133,24 @@
     }
     const sp = parse(vault.pub), b = parse(vault.backup);
     const old = loadOld();
-    if (!sp) {
-      /* first time: make a key and save it to the account */
-      const k = old || await fresh();
-      await save(k);
-      await use(k);
-    } else if (b && b.v === 2 && vault.keys && vault.keys[String(b.kv)]) {
+    if (b && b.v === 2 && vault.keys && vault.keys[String(b.kv)]) {
       const k = { priv: await unwrap(b), pub: sp };
-      if (b.kv !== vault.ver) await save(k);  /* the account key changed: lock it with the new one */
       await use(k);
-    } else if (old && same(old.pub, sp)) {
-      await save(old);                         /* this device has the key: move it to the account */
+      /* this device still has a key from before: add it to the ring */
+      const added = old && keep(old.priv);
+      if (added || b.kv !== vault.ver) await save(k);   /* or the account key changed: lock it with the new one */
+      else dropOld();
+    } else if (old && sp && same(old.pub, sp)) {
       await use(old);
+      await save(old);                         /* this device has the key: move it to the account */
     } else {
-      return setState(b && b.v === 1 ? "pin" : "nokey");
+      /* first time, or the key is only on another device / behind an old PIN: a fresh key */
+      if (b && b.v === 1) ring.pinb = vault.backup;
+      if (old) keep(old.priv);
+      const k = await fresh();
+      await use(k);
+      await save(k);
+      peers.clear();
     }
     expireAt(vault.until);
     return setState("ok");
@@ -150,49 +170,59 @@
     await use(k);
     return setState("ok");
   }
-  /* An older PIN backup, once: then it's saved to the account and the PIN isn't needed again. */
+  /* Optional: an old PIN backup unlocks the messages its key locked. */
+  const hasPinBackup = () => !!ring.pinb;
   async function restorePin(pin) {
-    const k = { priv: await pinUnlock(parse(vault.backup), pin), pub: parse(vault.pub) };   /* throws on a wrong PIN */
-    await save(k);
-    await use(k);
-    expireAt(vault.until);
-    setState("ok");
-  }
-  /* A new key: old encrypted messages can't be read with it. */
-  async function reset() {
-    const k = await fresh();
-    await save(k);
-    await use(k);
-    peers.clear();
-    expireAt(vault.until);
-    setState("ok");
+    const p = await pinUnlock(parse(ring.pinb), pin);    /* throws on a wrong PIN */
+    keep(p);
+    delete ring.pinb;
+    await save({ priv: curJwk, pub });
+    chats.clear(); olds.clear();
   }
   const until = () => (vault && vault.until) || null;
   const onState = f => { listeners.add(f); return () => listeners.delete(f); };
 
+  /* other id -> { cur: public key | null, old: [public keys they used before] } */
   async function peerKey(id, refresh) {
-    if (!refresh && peers.has(id)) return peers.get(id);
-    let k = null;
+    if (!refresh && peers.has(id)) return peers.get(id).cur;
+    let k = null, old = [];
     try {
       const rows = await rpc("dm_pub_keys", { p_ids: [id] });
       const r = (rows || []).find(x => x.id === id);
-      if (r && r.pub) k = await S.importKey("jwk", typeof r.pub === "string" ? JSON.parse(r.pub) : r.pub, EC, false, []);
+      if (r && r.pub) k = await S.importKey("jwk", parse(r.pub), EC, false, []);
+      for (const o of (r && r.old) || []) { try { old.push(await S.importKey("jwk", parse(o), EC, false, [])); } catch (e) { /* skip */ } }
     } catch (e) { k = null; }
-    if (peers.get(id) !== k) chats.delete(id);
-    peers.set(id, k);
+    chats.delete(id); olds.delete(id);
+    peers.set(id, { cur: k, old });
     return k;
+  }
+  async function derive(mine, theirs, id) {
+    const bits = await S.deriveBits({ name: "ECDH", public: theirs }, mine, 256);
+    const base = await S.importKey("raw", bits, "HKDF", false, ["deriveKey"]);
+    const salt = te.encode([me, id].sort().join(":"));
+    return S.deriveKey({ name: "HKDF", hash: "SHA-256", salt, info: te.encode("bloombot-dm-v1") }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
   }
   async function chatKey(id) {
     if (state !== "ok" || !priv) return null;
     if (chats.has(id)) return chats.get(id);
     const theirs = await peerKey(id);
-    if (!theirs) { chats.set(id, null); return null; }
-    const bits = await S.deriveBits({ name: "ECDH", public: theirs }, priv, 256);
-    const base = await S.importKey("raw", bits, "HKDF", false, ["deriveKey"]);
-    const salt = te.encode([me, id].sort().join(":"));
-    const k = await S.deriveKey({ name: "HKDF", hash: "SHA-256", salt, info: te.encode("bloombot-dm-v1") }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    const k = theirs ? await derive(priv, theirs, id) : null;
     chats.set(id, k);
     return k;
+  }
+  /* Keys for older messages: every pair of my keys and theirs, past and present. */
+  const olds = new Map();
+  async function oldKeys(id) {
+    if (olds.has(id)) return olds.get(id);
+    await peerKey(id);
+    const p = peers.get(id) || { cur: null, old: [] };
+    const theirs = [p.cur].concat(p.old).filter(Boolean);
+    const mine = [priv];
+    for (const j of ring.o || []) { try { mine.push(await S.importKey("jwk", j, EC, false, ["deriveBits"])); } catch (e) { /* skip */ } }
+    const out = [];
+    for (const m of mine) for (const t of theirs) { try { out.push(await derive(m, t, id)); } catch (e) { /* skip */ } }
+    olds.set(id, out);
+    return out;
   }
   /* Is this chat encrypted? (both traders have keys) */
   async function on(id) { return !!(await chatKey(id)); }
@@ -207,11 +237,13 @@
   const isSealed = b => typeof b === "string" && b.startsWith(PREFIX);
   async function open(id, body) {
     const k = await chatKey(id);
-    if (!k) return null;
-    try {
-      const [iv, ct] = body.slice(PREFIX.length).split(".");
-      return td.decode(await S.decrypt({ name: "AES-GCM", iv: unb64(iv) }, k, unb64(ct)));
-    } catch (e) { return null; }
+    if (state !== "ok") return null;
+    let iv, ct;
+    try { [iv, ct] = body.slice(PREFIX.length).split(".").map(unb64); } catch (e) { return null; }
+    const tryKey = async key => { try { return td.decode(await S.decrypt({ name: "AES-GCM", iv }, key, ct)); } catch (e) { return null; } };
+    if (k) { const t = await tryKey(k); if (t != null) return t; }
+    for (const key of await oldKeys(id)) { if (key === k) continue; const t = await tryKey(key); if (t != null) return t; }
+    return null;
   }
   /* Decrypt messages in place: body becomes the text; unreadable ones are marked. */
   async function openRows(rows, id) {
@@ -261,7 +293,7 @@
   }
 
   BB.dmCrypto = {
-    init, restorePin, reset, until, onState, on, seal, isSealed, openRows, openPreview, badText, peerKey,
+    init, restorePin, hasPinBackup, until, onState, on, seal, isSealed, openRows, openPreview, badText, peerKey,
     get state() { return state; },
   };
 })();

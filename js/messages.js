@@ -513,7 +513,7 @@
         }));
       } else if (m.locked) {
         const lk = el("div", "dm-t dm-gone dm-lockd");
-        lk.append(lockImg(true), BB.dmCrypto && BB.dmCrypto.state === "relogin" ? "Log in again to read this message." : "Encrypted with an older key, so it can't be read here.");
+        lk.append(lockImg(true), BB.dmCrypto && BB.dmCrypto.state === "relogin" ? "Log in again to read this message." : "Older encrypted message. Open Messages on your old device once to read it here.");
         b.append(lk);
       } else if (m.body) {
         const t = richText(m.body);
@@ -1429,7 +1429,7 @@
     $("dtext").value = "";
     $("dq").value = "";
     setUnread(0);
-    const kb = $("dkey"); if (kb) kb.remove();
+    ["dkey", "dpin"].forEach(x => { const n = $(x); if (n) n.remove(); });
     started = false;
     me = null;
   }
@@ -1445,7 +1445,22 @@
     });
     let st = "off";
     try { st = await BB.dmCrypto.init(me); } catch (e) { st = "off"; }
-    if (st === "pin" || st === "nokey") keyDialog(st);
+    if (st === "ok" && BB.dmCrypto.hasPinBackup()) pinBanner();
+  }
+  /* optional: an old PIN unlocks the older messages its key locked */
+  function pinBanner() {
+    if (document.getElementById("dpin")) return;
+    const b = el("div", "dm-pinb");
+    b.id = "dpin";
+    const t = el("span");
+    t.append(el("b", null, "Some older messages are locked."), " Open Messages on your old device, or enter your old PIN, to read them.");
+    const go = el("button", "brick green sm", "Enter old PIN"); go.type = "button";
+    const x = el("button", "dm-pinx", "×"); x.type = "button"; x.setAttribute("aria-label", "Not now");
+    go.onclick = () => keyDialog();
+    x.onclick = () => b.remove();
+    b.append(t, go, x);
+    const list = $("dlist");
+    list.parentNode.insertBefore(b, list);
   }
   /* The account key only goes to a login under 12 hours old. */
   async function loginAgain(btn) {
@@ -1476,38 +1491,26 @@
     l.append(i);
     return { l, i };
   }
-  /* pin: a key from before, locked with the old PIN (asked once, then saved to the account).
-     nokey: a key that only lived on another device. */
-  function keyDialog(st) {
+  function keyDialog() {
     const back = el("div", "wm-back"), box = el("form", "wm panel cf dm-pind");
     box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
-    const h = el("h2", null, st === "pin" ? "One last PIN" : "New device");
     const pin = pinInput("Your old messages PIN");
     const ok = el("button", "brick green", "Unlock"); ok.type = "submit";
-    const fresh = el("button", "brick dark sm", "Start fresh"); fresh.type = "button";
-    const acts = el("div", "post-actions");
-    if (st === "pin") {
-      box.append(h, el("p", "hint", "Messages don't need a PIN anymore: your key is now saved in your account. Enter your old PIN one last time to move it there."), pin.l);
-      acts.append(fresh, ok);
-    } else {
-      box.append(h, el("p", "hint", "Your encrypted messages use a key that was only saved on another device. Open Messages there once and it moves to your account. Or start fresh here: older encrypted messages can't be read with a new key."));
-      acts.append(fresh);
-    }
-    box.append(acts);
+    const no = el("button", "brick dark sm", "Cancel"); no.type = "button";
+    const acts = el("div", "post-actions"); acts.append(no, ok);
+    box.append(el("h2", null, "Unlock older messages"), el("p", "hint", "Enter the PIN you used before. You only need it once: those messages stay readable after this."), pin.l, acts);
     back.append(box); document.body.append(back);
-    const done = () => { back.remove(); loadInbox(); if (cur) open(cur, { keepUrl: true, noFocus: true }); };
-    setTimeout(() => (st === "pin" ? pin.i : fresh).focus(), 50);
+    no.onclick = () => back.remove();
+    setTimeout(() => pin.i.focus(), 50);
     box.onsubmit = async e => {
       e.preventDefault();
-      if (st !== "pin") return;
       ok.disabled = true; ok.textContent = "Unlocking…";
-      try { await BB.dmCrypto.restorePin(pin.i.value); done(); BB.toast("Your key is saved in your account. No PIN needed from now on.", "ok", { title: "Unlocked" }); }
-      catch (err) { ok.disabled = false; ok.textContent = "Unlock"; pin.i.select(); BB.toast("That PIN isn't right.", "bad"); }
-    };
-    fresh.onclick = async () => {
-      if (!(await BB.confirm({ title: "Start with a new key?", text: "Older encrypted messages can't be read with the new key, on any device. New messages will be encrypted again.", ok: "Start fresh" }))) return;
-      try { await BB.dmCrypto.reset(); done(); }
-      catch (err) { BB.toast("Couldn't make a new key. Try again.", "bad"); }
+      try {
+        await BB.dmCrypto.restorePin(pin.i.value);
+        back.remove(); const b = $("dpin"); if (b) b.remove();
+        loadInbox(); if (cur) open(cur, { keepUrl: true, noFocus: true });
+        BB.toast("Your older messages are unlocked.", "ok", { title: "Unlocked" });
+      } catch (err) { ok.disabled = false; ok.textContent = "Unlock"; pin.i.select(); BB.toast("That PIN isn't right.", "bad"); }
     };
   }
 

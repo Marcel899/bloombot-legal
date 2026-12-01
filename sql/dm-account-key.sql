@@ -7,6 +7,9 @@
 --   new one, so old messages stay readable.
 -- * The account key is only handed out to a login that is less than 12 hours old. After
 --   that, you log in again to read encrypted messages. Nothing is kept on the device.
+-- * A device that can't open your key gets a fresh one right away. Old keys are kept (your
+--   locked key ring, and dm_pub_history for the public halves), so messages they locked
+--   unlock again once the device that had them opens Messages. Nothing is deleted.
 -- * Honest note: Bloombot's database now holds both the locked key and the account key, so
 --   someone with full database access could read messages. Other users and anyone with a
 --   stolen old login can't.
@@ -22,6 +25,15 @@ create table if not exists public.dm_vault (
 );
 alter table public.dm_vault enable row level security;
 revoke all on public.dm_vault from anon, authenticated, public;
+
+create table if not exists public.dm_pub_history (
+  discord_id text not null check (discord_id ~ '^[0-9]{15,22}$'),
+  pub        text not null check (char_length(pub) < 1000),
+  replaced_at timestamptz not null default now(),
+  primary key (discord_id, pub)
+);
+alter table public.dm_pub_history enable row level security;
+revoke all on public.dm_pub_history from anon, authenticated, public;
 
 -- When the caller logged in (this login, not the last token refresh).
 create or replace function public.dm_login_at()
@@ -83,16 +95,33 @@ begin
   if kv is not null and not exists (select 1 from public.dm_vault where discord_id = me and ver = kv) then
     raise exception 'dm:bad_key';
   end if;
+  -- the key being replaced: keep its public half so older messages can still be opened
+  insert into public.dm_pub_history (discord_id, pub)
+  select k.discord_id, k.pub from public.dm_keys k where k.discord_id = me and k.pub <> p_pub
+  on conflict do nothing;
+  delete from public.dm_pub_history h where h.discord_id = me and h.pub = p_pub;
+  delete from public.dm_pub_history h where h.discord_id = me and h.pub not in
+    (select x.pub from public.dm_pub_history x where x.discord_id = me order by x.replaced_at desc limit 20);
   insert into public.dm_keys (discord_id, pub, backup, updated_at) values (me, p_pub, p_backup, now())
   on conflict (discord_id) do update set pub = excluded.pub, backup = excluded.backup, updated_at = now();
   if kv is not null then delete from public.dm_vault where discord_id = me and ver < kv; end if;
   return true;
 end $$;
 
+-- Public keys of other traders, with the ones they used before (for older messages).
+create or replace function public.dm_pub_keys(p_ids text[])
+returns json language sql stable security definer set search_path = '' as $$
+  select coalesce(json_agg(json_build_object('id', k.discord_id, 'pub', k.pub,
+    'old', (select coalesce(json_agg(h.pub order by h.replaced_at desc), '[]'::json)
+            from public.dm_pub_history h where h.discord_id = k.discord_id))), '[]'::json)
+  from public.dm_keys k where k.discord_id = any(p_ids[1:50])
+$$;
+
 -- Deleting your account also drops your account keys.
 create or replace function public.dm_vault_cleanup() returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   delete from public.dm_vault where discord_id = old.discord_id;
+  delete from public.dm_pub_history where discord_id = old.discord_id;
   return old;
 end $$;
 drop trigger if exists dm_vault_cleanup on public.dm_keys;
@@ -103,7 +132,7 @@ revoke all on function public.dm_vault_cleanup() from public, anon, authenticate
 do $$
 declare f text;
 begin
-  foreach f in array array['dm_vault_open()', 'dm_set_key(text,text)']
+  foreach f in array array['dm_vault_open()', 'dm_set_key(text,text)', 'dm_pub_keys(text[])']
   loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
