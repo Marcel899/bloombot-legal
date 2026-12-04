@@ -13,9 +13,8 @@ A big behind-the-scenes update. Here's what changed.
 :news_chat: **Messages** are now end-to-end encrypted. Only you and the person you're chatting with can read them, not even us.
 
 - Every chat shows whether it's end-to-end encrypted, with a lock icon.
-- Your key is saved in your account, so there's no PIN to remember and no new-device prompt.
-- Your key changes every 12 hours. Old keys are kept, so older messages still unlock.
-- Changing your key needs a fresh login, to keep it safe.
+- Your key is saved in your account, so it works on every device.
+- You get a new key every 12 hours, and older messages always stay readable.
 - The chat filter still works: encrypted messages are checked on the reader's side, and reports clearly mark text that came from the reporter.
 
 ## Site security
@@ -36,7 +35,7 @@ Also new:
 
 ## Bug fixes and speed
 
-- :gear: **Website**: faster page loads, smarter script caching, and the captcha now finishes much quicker
+- :gear: **Website**: faster page loads, smarter script caching
 - :gear: **Bot**: faster commands and lots of small bug fixes
 - Fixed a trick that could let someone jump the queue
 - Staff rank tags on profiles, plus new ban, report and block icons
