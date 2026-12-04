@@ -131,7 +131,7 @@ returns boolean language plpgsql volatile security definer set search_path = '' 
 begin
   if not public.is_site_owner() then raise exception 'admin:forbidden'; end if;
   if coalesce(p_on, false) and not public.owner_has_mfa() then raise exception 'admin:mfa_first'; end if;
-  update public.admin_security set require_mfa = coalesce(p_on, false), updated_at = now();
+  update public.admin_security set require_mfa = coalesce(p_on, false), updated_at = now() where id;
   return coalesce(p_on, false);
 end $$;
 

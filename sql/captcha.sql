@@ -68,15 +68,19 @@ create table if not exists public.captcha_log (
 create index if not exists captcha_log_at_idx on public.captcha_log (at desc);
 create index if not exists captcha_log_user_idx on public.captcha_log (user_id, at desc);
 
-do $$
-declare t text;
-begin
-  foreach t in array array['captcha_config', 'captcha_limits', 'captcha_passes', 'captcha_events', 'captcha_flags', 'captcha_log']
-  loop
-    execute format('alter table public.%I enable row level security', t);
-    execute format('revoke all on public.%I from anon, authenticated, public', t);
-  end loop;
-end $$;
+-- Only the functions below touch these tables.
+alter table public.captcha_config enable row level security;
+revoke all on public.captcha_config from anon, authenticated, public;
+alter table public.captcha_limits enable row level security;
+revoke all on public.captcha_limits from anon, authenticated, public;
+alter table public.captcha_passes enable row level security;
+revoke all on public.captcha_passes from anon, authenticated, public;
+alter table public.captcha_events enable row level security;
+revoke all on public.captcha_events from anon, authenticated, public;
+alter table public.captcha_flags enable row level security;
+revoke all on public.captcha_flags from anon, authenticated, public;
+alter table public.captcha_log enable row level security;
+revoke all on public.captcha_log from anon, authenticated, public;
 
 create or replace function public.captcha_discord_id(p_user uuid)
 returns text language sql stable security definer set search_path = '' as $$
@@ -214,7 +218,8 @@ begin
   end if;
   update public.captcha_config
      set enabled = coalesce(p_enabled, false) and key is not null, site_key = key,
-         pass_minutes = least(greatest(coalesce(p_pass_minutes, pass_minutes), 5), 1440), updated_at = now();
+         pass_minutes = least(greatest(coalesce(p_pass_minutes, pass_minutes), 5), 1440), updated_at = now()
+   where id;
   return (select row_to_json(c) from public.captcha_config c);
 end $$;
 
