@@ -5099,6 +5099,13 @@ body:has(.pedit.dirty:not([hidden])) .toasts{bottom:96px}
 .xm-why.ok{background:rgba(255,210,74,.16);color:#ffe9a3}
 .xm-why a,.xm-link{color:#ffd24a;font-weight:800}
 .xm-link{display:inline-block;margin:0 0 12px}
+.xm-rem{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:9px 10px;border-radius:12px;background:rgba(0,0,0,.22);cursor:pointer;scroll-margin-top:90px}
+.xm-rem>img{width:26px;height:26px;flex:none}
+.xm-rem-t{flex:1;min-width:0;display:grid;gap:1px}
+.xm-rem-t strong{font-size:.92rem;color:#fff}
+.xm-rem-t span{font-size:.78rem;line-height:1.35;opacity:.8}
+.xm-rem:has(input:disabled){opacity:.6;cursor:progress}
+.xm-rem.hl{box-shadow:0 0 0 2px #ffd24a;transition:box-shadow .3s}
 .xm-rc .brick{width:100%;justify-content:center}
 #xmhunt:empty{display:none}
 /* hidden units: a card per unit with the days it drops */

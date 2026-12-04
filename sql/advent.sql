@@ -14,6 +14,9 @@
 -- * To win a unit: verified Roblox account, level 3+, Bloombot account at least
 --   7 days old, one unit per person. RLS on, no grants: everything goes through
 --   the functions below.
+-- * Door reminders: every other day from 12:00 UTC the bot DMs (and emails, when
+--   message emails are on) traders who opened a door this week but not today's.
+--   Turned off on the advent page or with the button in the DM.
 
 create or replace function public.adv_me()
 returns text language sql stable security definer set search_path = '' as $$
@@ -182,6 +185,7 @@ begin
     'me', me is not null and exists (select 1 from public.profiles where discord_id::text = me),
     'opened', coalesce((select json_agg(json_build_object('day', o.day, 'status', o.status, 'reason', o.reason) order by o.day)
                           from public.advent_opens o where o.discord_id = me), '[]'::json),
+    'remind', me is not null and not coalesce((select r.off from public.advent_reminders r where r.discord_id = me), false),
     'why', case when me is null then 'login' else coalesce(public.adv_why_not(me),
              case when exists (select 1 from public.advent_prizes where kind = 'first' and winner = me) then 'won' end) end,
     'prizes', coalesce((select json_agg(json_build_object(
@@ -210,6 +214,70 @@ begin
   execute format('insert into public.profile_banners (discord_id, banner) values (%L, %L) '
                  'on conflict (discord_id) do update set banner = excluded.banner', me, b);
   return b;
+end $$;
+
+-- ── Door reminders ───────────────────────────────────────────────────────
+create table if not exists public.advent_reminders (
+  discord_id text primary key check (discord_id ~ '^[0-9]{15,22}$'),
+  off        boolean not null default false,
+  last_day   integer,                        -- door the last reminder was about
+  last_sent  timestamptz,
+  sent       integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+alter table public.advent_reminders enable row level security;
+revoke all on public.advent_reminders from anon, authenticated, public;
+
+-- Who to remind now (bot, service role): opened a door in the last 7 days, not
+-- today's, reminders on, nothing sent for the last 2 doors. From 12:00 UTC, so
+-- it lands in the day for most time zones with 12 hours left. ``email`` only
+-- when the trader allows emails from Bloombot (message email setting).
+create or replace function public.adv_remind_queue(p_limit integer default 50)
+returns table (discord_id text, day integer, opened integer, hunt integer, email text)
+language sql stable security definer set search_path = '' as $$
+  with t as (select public.adv_today() as d, public.adv_now() as now)
+  select o.discord_id, t.d, count(*)::int,
+         (select count(*)::int from public.advent_prizes z where z.kind = 'first' and z.winner is null and z.day <= t.d),
+         case when coalesce((select st.email_notify from public.dm_settings st where st.discord_id = o.discord_id), true)
+              then public.dm_email_of(o.discord_id) end
+    from public.advent_opens o, t
+   where t.d is not null
+     and t.now >= public.adv_day_start(t.d) + interval '12 hours'
+     and exists (select 1 from public.profiles p where p.discord_id::text = o.discord_id)
+     and not exists (select 1 from public.advent_reminders r where r.discord_id = o.discord_id
+                      and (r.off or r.last_day > t.d - 2))
+   group by o.discord_id, t.d
+  having not bool_or(o.day = t.d) and max(o.day) >= t.d - 7
+   order by max(o.day) desc, o.discord_id
+   limit least(greatest(coalesce(p_limit, 50), 1), 200)
+$$;
+
+-- The bot marks a reminder sent before delivering it, so it's never sent twice.
+create or replace function public.adv_remind_sent(p_user text, p_day integer)
+returns boolean language sql volatile security definer set search_path = '' as $$
+  insert into public.advent_reminders (discord_id, last_day, last_sent, sent, updated_at)
+  values (p_user, p_day, now(), 1, now())
+  on conflict (discord_id) do update
+    set last_day = excluded.last_day, last_sent = now(), sent = public.advent_reminders.sent + 1, updated_at = now()
+  where public.advent_reminders.last_day is null or public.advent_reminders.last_day < excluded.last_day
+  returning true
+$$;
+
+-- On / off for any trader (bot, service role: the "Stop reminders" DM button).
+create or replace function public.adv_remind_for(p_user text, p_on boolean)
+returns boolean language sql volatile security definer set search_path = '' as $$
+  insert into public.advent_reminders (discord_id, off, updated_at) values (p_user, not coalesce(p_on, true), now())
+  on conflict (discord_id) do update set off = excluded.off, updated_at = now()
+  returning not off
+$$;
+
+-- On / off for yourself (advent page).
+create or replace function public.adv_remind_set(p_on boolean)
+returns boolean language plpgsql volatile security definer set search_path = '' as $$
+declare me text := public.adv_me();
+begin
+  if me is null then raise exception 'adv:login'; end if;
+  return public.adv_remind_for(me, p_on);
 end $$;
 
 -- ── Owner tools ──────────────────────────────────────────────────────────
@@ -254,6 +322,7 @@ create or replace function public.adv_forget()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   delete from public.advent_opens where discord_id = old.discord_id::text and status <> 'given';
+  delete from public.advent_reminders where discord_id = old.discord_id::text;
   return old;
 end $$;
 drop trigger if exists adv_forget on public.profiles;
@@ -266,12 +335,13 @@ begin
   grant execute on function public.adv_status() to anon, authenticated;
   revoke all on function public.adv_draw() from public;
   grant execute on function public.adv_draw() to anon, authenticated;
-  foreach f in array array['adv_open(integer)', 'adv_set_banner(text)', 'adv_admin()', 'adv_admin_paid(bigint,boolean)', 'adv_admin_reroll(bigint)']
+  foreach f in array array['adv_open(integer)', 'adv_set_banner(text)', 'adv_remind_set(boolean)', 'adv_admin()', 'adv_admin_paid(bigint,boolean)', 'adv_admin_reroll(bigint)']
   loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
-  foreach f in array array['adv_me()', 'adv_why_not(text)', 'adv_try_win(text)', 'adv_forget()']
+  foreach f in array array['adv_me()', 'adv_why_not(text)', 'adv_try_win(text)', 'adv_forget()',
+                             'adv_remind_queue(integer)', 'adv_remind_sent(text,integer)', 'adv_remind_for(text,boolean)']
   loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
   end loop;

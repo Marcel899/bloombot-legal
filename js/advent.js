@@ -134,6 +134,14 @@
       return load();
     }
     draw();
+    /* from the "Turn off door reminders" link in a reminder email */
+    if (!load.jumped && location.hash === "#reminders" && $("reminders")) {
+      load.jumped = hlRem = true;
+      $("reminders").classList.add("hl");
+      /* after the late images and redraws have settled */
+      setTimeout(() => { const r = $("reminders"); if (r) r.scrollIntoView({ block: "center" }); }, 450);
+      setTimeout(() => { hlRem = false; const r = $("reminders"); if (r) r.classList.remove("hl"); }, 5000);
+    }
     /* XP being paid: look again shortly */
     clearTimeout(load.t);
     if (st && st.opened && st.opened.some(o => o.status === "pending" || o.status === "processing")) load.t = setTimeout(load, 3000);
@@ -169,6 +177,35 @@
     });
     box.append(ul);
     return box;
+  }
+
+  /* Door reminders: a Discord DM (and an email, when message emails are on)
+     every couple of days while today's door is still shut. */
+  let hlRem = false;
+  function reminders(on) {
+    const r = el("label", "xm-rem" + (hlRem ? " hl" : ""));
+    r.id = "reminders";
+    const t = el("span", "xm-rem-t");
+    t.append(el("strong", null, "Door reminders"), el("span", null, "A Discord DM and email every couple of days when you haven't opened today's door."));
+    const sw = el("span", "ktog");
+    const inp = el("input"); inp.type = "checkbox"; inp.checked = on;
+    inp.setAttribute("aria-label", "Door reminders");
+    sw.append(inp, el("i"));
+    r.append(icon("img/bell.png"), t, sw);
+    inp.onchange = async () => {
+      inp.disabled = true;
+      try {
+        const { error } = await BB.sb.rpc("adv_remind_set", { p_on: inp.checked });
+        if (error) throw error;
+        st.remind = inp.checked;
+        BB.toast(inp.checked ? "We'll remind you about open doors." : "Door reminders are off.", "ok");
+      } catch (e) {
+        inp.checked = !inp.checked;
+        BB.toast("Couldn't save that. Try again in a moment.", "bad");
+      }
+      inp.disabled = false;
+    };
+    return r;
   }
 
   /* ── confetti ── */
@@ -272,6 +309,7 @@
       const out = [big, bar, stats];
       if (n >= 12) { const a = el("a", "xm-link", "Use your banner"); a.href = "profile.html#edit"; out.push(a); }
       out.push(canWin(st.why));
+      if (st.me && typeof st.remind === "boolean" && !over) out.push(reminders(st.remind));
       if (today && !opened.has(today) && st.why !== "profile") {
         const b = el("button", "brick green", "Open door " + today);
         b.type = "button"; b.onclick = () => openDoor(today, false);
