@@ -29,6 +29,14 @@
     return scriptP;
   }
 
+  /* Wake the verify function while the user solves, so its cold start isn't waited on. */
+  var warmAt = 0;
+  function warm() {
+    if (Date.now() - warmAt < 60e3) return;
+    warmAt = Date.now();
+    try { fetch(SB + "/functions/v1/captcha-verify", { method: "GET", credentials: "omit" }).catch(function () {}); } catch (e) { /* fine */ }
+  }
+
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -39,6 +47,8 @@
   /* Show the check. Resolves true once the edge function accepted an answer, false if closed. */
   function solve(o) {
     if (open) return open;
+    warm();
+    var scriptReady = loadScript();
     open = new Promise(function (done) {
       var prev = document.activeElement;
       var wrap = el("div", "bbcap");
@@ -79,7 +89,7 @@
       cancel.onclick = function () { finish(false); };
       wrap.addEventListener("click", function (e) { if (e.target === wrap) finish(false); });
 
-      loadScript().then(function () {
+      scriptReady.then(function () {
         if (finished) return;
         widget = window.turnstile.render(slot, {
           sitekey: o.siteKey,
@@ -113,6 +123,7 @@
         if (res.status !== 400 && res.status !== 500) return res;
         return res.clone().text().then(function (body) {
           if (body.indexOf("captcha:required") < 0) return res;
+          warm(); loadScript().catch(function () {}); // both ready by the time the dialog shows
           var reason = "", action = "";
           try { var j = JSON.parse(body); reason = j.details || ""; action = j.hint || ""; } catch (e) { /* plain text */ }
           var sb = getClient();
