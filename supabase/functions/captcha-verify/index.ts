@@ -28,7 +28,9 @@ function cors(req: Request): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": ORIGINS.has(o) ? o : "https://bloombot-gtd.vercel.app",
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    // Let browsers cache the preflight, so the verify POST doesn't wait on an OPTIONS first.
+    "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
   };
 }

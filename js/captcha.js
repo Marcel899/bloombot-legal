@@ -56,12 +56,28 @@
     return scriptP;
   }
 
-  /* Wake the verify function while the user solves, so its cold start isn't waited on. */
+  /* Wake the verify function while the user solves, so its cold start isn't waited on.
+     The custom header makes the browser send (and cache, Access-Control-Max-Age) the CORS
+     preflight now, so the real POST after solving goes out straight away. */
   var warmAt = 0;
   function warm() {
     if (Date.now() - warmAt < 60e3) return;
     warmAt = Date.now();
-    try { fetch(SB + "/functions/v1/captcha-verify", { method: "GET", credentials: "omit" }).catch(function () {}); } catch (e) { /* fine */ }
+    try { fetch(SB + "/functions/v1/captcha-verify", { method: "GET", credentials: "omit", headers: { "x-client-info": "bb-warm" } }).catch(function () {}); } catch (e) { /* fine */ }
+  }
+
+  /* Logged in: connect to Cloudflare and fetch its script while the browser is idle, so a
+     check that shows up later starts solving at once instead of downloading first. */
+  function prefetch() {
+    try {
+      if (!document.querySelector('link[href="https://challenges.cloudflare.com"]')) {
+        var l = document.createElement("link");
+        l.rel = "preconnect"; l.href = "https://challenges.cloudflare.com"; l.crossOrigin = "";
+        document.head.appendChild(l);
+      }
+    } catch (e) { /* fine */ }
+    var go = function () { loadScript().catch(function () {}); };
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 5000 }); else setTimeout(go, 2000);
   }
 
   function el(tag, cls, text) {
@@ -258,6 +274,7 @@
     var tok = session && session.access_token, c = claims(tok), sid = c && c.session_id;
     if (!sid || checked[sid]) return;
     checked[sid] = true;
+    prefetch();
     try {
       if (sessionStorage.getItem("bb-rc:" + sid)) return;
       sessionStorage.setItem("bb-rc:" + sid, "1");
