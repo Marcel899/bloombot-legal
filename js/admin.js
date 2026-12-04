@@ -215,14 +215,16 @@
     add(n - 1);
     return out.join("");
   }
-  function deltaHtml(cur, prev) {
+  /* inv: a number where going up is bad (errors), so the colours swap */
+  function deltaHtml(cur, prev, inv) {
     if (!prev) return "";
     const p = ((cur - prev) / prev) * 100;
-    const cls = Math.abs(p) < 0.5 ? "flat" : p > 0 ? "up" : "down";
+    let cls = Math.abs(p) < 0.5 ? "flat" : p > 0 ? "up" : "down";
+    if (inv && cls !== "flat") cls = cls === "up" ? "down" : "up";
     return `<span class="delta ${cls}">${p >= 0 ? "▲" : "▼"} ${Math.abs(p).toFixed(1)}%</span>`;
   }
-  function kpi(label, icon, value, cur, prev, spark, color, note) {
-    return { html: `<div class="kpi"><div class="kl"><img src="${ic(icon)}" alt="">${esc(label)}</div><div class="kv">${value}</div><div class="kd">${cur == null ? "" : deltaHtml(cur, prev)}<span>${esc(note || (prev ? "vs previous period" : ""))}</span></div><div class="spk"></div></div>`, spark, color };
+  function kpi(label, icon, value, cur, prev, spark, color, note, inv) {
+    return { html: `<div class="kpi"><div class="kl"><img src="${ic(icon)}" alt="">${esc(label)}</div><div class="kv">${value}</div><div class="kd">${cur == null ? "" : deltaHtml(cur, prev, inv)}<span>${esc(note || (prev ? "vs previous period" : ""))}</span></div><div class="spk"></div></div>`, spark, color };
   }
   function renderKpis(host, list) {
     host.classList.add("kpis");
@@ -349,7 +351,7 @@
   R.overview = (v) => {
     const D = S.D;
     v.innerHTML = `<div class="phead"><div><h1>Overview</h1><p>Live numbers from Bloombot and the website.</p></div><div class="acts opt"><a class="btn g-dark" href="#reports"><img src="img/calculator.png" alt="">Reports</a><a class="btn g-blue" href="#analytics"><img src="img/chart_up.png" alt="">Full analytics</a></div></div>
-      <div id="ovr"></div><div id="ovk"></div>
+      <div id="ovn"></div><div id="ovr"></div><div id="ovk"></div>
       <div class="grid g-21 mt"><section class="card"><div class="ch"><div class="hl"><h2><img src="img/chart_up.png" alt="">Website traffic</h2></div><div id="ovm"></div></div><div id="ovc"></div></section>
         <section class="card"><div class="ch"><h2><img src="img/favicon.png" alt="">Bot status</h2><span id="ovst"></span></div><div id="ovb"></div></section></div>
       <div class="grid g3 mt"><section class="card"><div class="ch"><h2><img src="img/lightning.png" alt="">Top commands, 30 days</h2><a href="#commands" class="muted">All</a></div><div id="ovcmd"></div></section>
@@ -367,7 +369,7 @@
         kpi("Visitors this week", "rise", D.hasTraffic ? full(sum(D.uniques.slice(-7))) : "–", D.hasTraffic ? sum(D.uniques.slice(-7)) : null, psum(D.uniques, N - 14, N - 7), D.uniques.slice(-28), "#9085e9", "vs last week"),
         kpi("Visitors this month", "rise", D.hasTraffic ? full(sum(D.uniques.slice(-30))) : "–", D.hasTraffic ? sum(D.uniques.slice(-30)) : null, psum(D.uniques, N - 60, N - 30), D.uniques.slice(-90), "#9085e9", "vs previous 30 days"),
         kpi("Active users today", "lightning", D.hasBot ? full(D.active[N - 1]) : "–", D.hasBot ? D.active[N - 1] : null, at(D.active, N - 8), D.active.slice(-30), "#d55181", "used a command"),
-        kpi("New registrations", "plus", full(c(D.regs)), c(D.regs), p(D.regs), slice(D.regs), "#3987e5"),
+        kpi("Command errors", "warning", D.hasBot ? full(c(D.cmdErr)) : "–", D.hasBot ? c(D.cmdErr) : null, p(D.cmdErr), slice(D.cmdErr), "#e66767", D.hasBot && c(D.cmds) ? (c(D.cmdErr) / c(D.cmds) * 100).toFixed(2) + "% of commands failed" : "", true),
         kpi("Trade ads posted", "swap", D.hasBot ? full(c(D.ads)) : "–", D.hasBot ? c(D.ads) : null, p(D.ads), slice(D.ads), "#d95926", (S.ov.live_ads || 0) + " live now"),
         kpi("Value lookups", "dollar", D.hasBot ? full(c(D.lookups)) : "–", D.hasBot ? c(D.lookups) : null, p(D.lookups), slice(D.lookups), "#199e70", "value commands"),
         kpi("Commands used", "lightning", D.hasBot ? full(c(D.cmds)) : "–", D.hasBot ? c(D.cmds) : null, p(D.cmds), slice(D.cmds), "#3987e5", D.totals.commands ? full(D.totals.commands) + " all time" : ""),
@@ -379,6 +381,7 @@
       if (metric !== "views") series.push({ name: "Unique visitors", values: b.arrs[1], color: "#d95926" });
       chartOr($("#ovc"), b.arrs, ...NO_TRAFFIC, () => C.line($("#ovc"), { labels: b.labels, series, area: true, height: 270, xfmt: fshort, tipLabel: tipFor(b), label: "Website traffic" }));
     };
+    attention($("#ovn"));
     rangeBar($("#ovr"), draw);
     seg($("#ovm"), [["both", "Both"], ["views", "Views"], ["uniques", "Visitors"]], metric, (m) => { metric = m; draw(); });
     draw();
@@ -393,6 +396,15 @@
     $("#ova").innerHTML = ev.length ? `<ul class="tl">${ev.map((e) => `<li class="${e.kind === "error" ? "b" : e.kind === "join" ? "g" : ""}"><b>${esc(e.title || e.kind)}</b><small>${esc((e.fields && (e.fields.Guild || e.fields.Server)) || "")} ${ago(toDate(e.at))}</small></li>`).join("")}</ul>` : "";
     if (!ev.length) empty($("#ova"), "Nothing yet", "Errors and server joins/leaves since the bot last started show up here.");
   };
+  /* The notifications that need the owner, as cards on top of the overview. */
+  function attention(host) {
+    const list = notifications().filter((n) => n.icon !== "task_user").slice(0, 4);
+    if (!list.length) {
+      host.innerHTML = `<div class="attn ok"><span class="attn-dot"></span><b>All quiet.</b><span>Bloombot is online and nothing needs you right now.</span></div>`;
+      return;
+    }
+    host.innerHTML = `<div class="attn"><div class="attn-h"><img src="img/warning.png" alt=""><b>Needs attention</b></div><div class="attn-list">${list.map((n) => `<a class="attn-i" href="#${esc(n.go)}"><img src="${ic(n.icon)}" alt=""><span class="grow"><b>${esc(n.t)}</b><small>${esc(n.s)}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`).join("")}</div></div>`;
+  }
   function uptimeText() {
     const s = botKey("status");
     if (!s || !s.data.started_at || botOnline().state === "crit") return "–";

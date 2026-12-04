@@ -244,7 +244,10 @@
       wrap.append(g);
     }
     const xa = el("div", "cg-x");
-    xa.append(el("span", null, day(x0)), el("span", null, "Today"));
+    const short = t => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    xa.append(el("span", null, day(x0)));
+    if (x1 - x0 > 20 * 864e5) for (const f of [1 / 3, 2 / 3]) xa.append(el("span", "cg-xm", short(x0 + f * (x1 - x0))));
+    xa.append(el("span", null, "Today"));
     const cross = el("i", "cg-cross"), dot = el("i", "cg-dot"), tip = el("div", "cg-tip");
     cross.hidden = dot.hidden = tip.hidden = true;
     wrap.append(cross, dot, tip);
@@ -298,11 +301,38 @@
     const ch = el("strong");
     ch.append(el("em", chgCls(T.ch), pct(T.ch)));
     cards.push(card("Last 30 days", ch, T.ch == null || !T.then ? "No price moves yet" : (T.now >= T.then ? "+" : "−") + BB.fmt(Math.abs(T.now - T.then)) + " in value"));
-    /* one card for what you own: different units, all of them, and the average */
-    const units = el("strong");
-    units.append(T.kinds.toLocaleString(), el("small", "col-cunit", "different"));
-    cards.push(card("Units", units, T.n.toLocaleString() + " in total" + (T.n ? " · " + BB.fmt(T.now / T.n) + " on average" : "")));
     const mvs = valued.map(moveOf).filter(Boolean);
+    /* the highest the collection has been worth (today's amounts at past prices) */
+    {
+      const all = series(0).pts;
+      let top = all[0];
+      for (const p of all) if (p[1] >= top[1]) top = p;
+      const big = el("strong", null, BB.fmt(top[1]));
+      const off = top[1] > 0 ? Math.round((T.now - top[1]) / top[1] * 1000) / 10 : 0;
+      cards.push(card("All-time high", big, T.now >= top[1] - 0.5 ? "You're at your highest right now" : pct(off) + " from it · " + day(top[0])));
+    }
+    /* how many of your units went up or down this month */
+    {
+      const up = mvs.filter(m => m.mv > 0).length, down = mvs.filter(m => m.mv < 0).length;
+      const big = el("strong", "col-updown");
+      big.append(el("em", "chg up", "▲ " + up), el("em", "chg down", "▼ " + down));
+      const bar = el("span", "col-cbar ud");
+      if (up + down) { const a = el("i", "u"), b = el("i", "d"); a.style.flexGrow = up; b.style.flexGrow = down; bar.append(a, b); }
+      const c = card("Rising and falling", big, up + down ? "of " + valued.length + " units moved in 30 days" : "No price moves in 30 days");
+      c.insertBefore(bar, c.querySelector("small"));
+      cards.push(c);
+    }
+    /* how much of the value sits in the top 3 */
+    if (valued.length > 3 && T.now > 0) {
+      const share = Math.round(valued.slice(0, 3).reduce((a, r) => a + worth(r), 0) / T.now * 100);
+      const big = el("strong", null, share + "%");
+      const bar = el("span", "col-cbar rank");
+      const fill = el("i"); fill.style.transform = "scaleX(" + (share / 100).toFixed(3) + ")";
+      bar.append(fill);
+      const c = card("In your top 3", big, share >= 70 ? "of your value. A drop in one hits hard." : share >= 40 ? "of your value. Fairly spread out." : "of your value. Nicely spread out.");
+      c.insertBefore(bar, c.querySelector("small"));
+      cards.push(c);
+    }
     /* how easy it is to trade: value in units traders want most */
     let rated = 0, hot = 0;
     for (const r of valued) { const d = demandOf(byName.get(r.name)); if (d == null) continue; rated += worth(r); if (d >= 7) hot += worth(r); }
@@ -313,7 +343,9 @@
       const bar = el("span", "col-cbar " + (share >= 60 ? "hi" : share >= 30 ? "mid" : "lo"));
       const fill = el("i"); fill.style.transform = "scaleX(" + (share / 100).toFixed(3) + ")";
       bar.append(fill);
-      const c = card("Easy to trade", big, "of your value is in high-demand units (7+/10)");
+      let dsum = 0;
+      for (const r of valued) { const d = demandOf(byName.get(r.name)); if (d != null) dsum += d * worth(r); }
+      const c = card("Easy to trade", big, "of your value is in high-demand units (7+/10). Average demand " + (Math.round(dsum / rated * 10) / 10) + "/10.");
       c.insertBefore(bar, c.querySelector("small"));
       cards.push(c);
     }
@@ -814,22 +846,31 @@
       const it = byName.get(r.name);
       if (!it || !(it.est > 0)) continue;
       const k = rkey(it) || "item";
-      by.set(k, (by.get(k) || 0) + it.est * r.qty);
+      const x = by.get(k) || { v: 0, n: 0 };
+      x.v += it.est * r.qty; x.n += 1;
+      by.set(k, x);
     }
-    const parts = [...by].sort((a, b) => b[1] - a[1]);
+    const parts = [...by].sort((a, b) => b[1].v - a[1].v);
     $("csplit").hidden = !(total > 0) || parts.length < 1;
     if ($("csplit").hidden) return;
-    $("csbar").replaceChildren(...parts.map(([k, v]) => {
+    $("csbar").replaceChildren(...parts.map(([k, x]) => {
       const i = el("i");
-      i.style.flexGrow = v;
+      i.style.flexGrow = x.v;
       i.style.background = RCOL[k] || "#5b6b8a";
+      i.title = cap(k === "lowrarityvaluable" ? "low rarity valuable" : k) + ": " + Math.max(1, Math.round(x.v / total * 100)) + "%";
       return i;
     }));
-    $("clegend").replaceChildren(...parts.map(([k, v]) => {
+    const most = parts[0][1].v;
+    $("clegend").replaceChildren(...parts.map(([k, x]) => {
       const li = el("li");
-      const dot = el("i");
-      dot.style.background = RCOL[k] || "#5b6b8a";
-      li.append(dot, el("span", null, cap(k === "lowrarityvaluable" ? "low rarity valuable" : k)), el("b", null, Math.max(1, Math.round(v / total * 100)) + "%"), el("small", null, BB.fmt(v)));
+      const col = RCOL[k] || "#5b6b8a";
+      const name = el("span", "cl-n");
+      const dot = el("i"); dot.style.background = col;
+      name.append(dot, el("span", null, cap(k === "lowrarityvaluable" ? "low rarity valuable" : k)), el("small", null, x.n === 1 ? "1 unit" : x.n + " units"));
+      const bar = el("span", "cl-bar");
+      const fill = el("i"); fill.style.background = col; fill.style.transform = "scaleX(" + (x.v / most).toFixed(3) + ")";
+      bar.append(fill);
+      li.append(name, bar, el("b", null, Math.max(1, Math.round(x.v / total * 100)) + "%"), el("small", "cl-v", BB.fmt(x.v)));
       return li;
     }));
   }

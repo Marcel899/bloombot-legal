@@ -115,9 +115,9 @@
   async function send(action, slot, value, ctrl) {
     if (busy) { BB.toast("Wait for the last change to finish.", "info", { title: "One at a time" }); return; }
     busy = true;
-    const row = ctrl && ctrl.closest(".drow");
+    const row = ctrl && ctrl.closest(".dr");
     if (row) row.classList.add("saving");
-    document.querySelectorAll("#dpanel select, #dpanel button.sw, #dpanel .dclear").forEach(x => { x.disabled = true; });
+    document.querySelectorAll("#dpanel select, #dpanel button.sw, #dpanel .dclear, #dpanel .dfix-i").forEach(x => { x.disabled = true; });
     status("Saving…", "wait");
     const tt = BB.toast("Bloombot is applying it to your server…", "wait", { title: "Saving change" });
     let data, error;
@@ -157,98 +157,151 @@
     return s;
   }
 
+  const FEAT_ICON = { trade_ads: "trading", team_finds: "bullseye", reports: "report", value_updates: "chart_up" };
+  const img = (src, cls) => { const i = el("img", cls); i.src = "img/" + src + ".png"; i.alt = ""; return i; };
+  const ago = t => BB.ago(t) || "just now";
+
+  /* Everything that stops a setting from working, with the row that fixes it. */
+  function problems(cfg) {
+    const out = [], chans = cfg.channels || {}, feats = cfg.features || {};
+    const byId = new Map((cur.channels || []).map(c => [c.id, c]));
+    if (!cur.setup_complete) out.push(["Run /setup in Discord", "Bloombot needs its first setup before most settings work. You can still pick channels here.", null]);
+    const bp = cfg.bot_perms;
+    if (bp && !bp.administrator) {
+      const miss = [["manage_webhooks", "Manage Webhooks"], ["send_messages", "Send Messages"], ["embed_links", "Embed Links"]].filter(([k]) => !bp[k]).map(x => x[1]);
+      if (miss.length) out.push(["Bloombot is missing permissions", "Give its role " + miss.join(", ") + " in Server Settings → Roles.", null]);
+    }
+    for (const [slot, label, , , required, webhook] of SLOTS) {
+      const v = chans[slot] || {}, c = v.id && byId.get(v.id);
+      if (v.missing) out.push([label + ": channel deleted", "The saved channel no longer exists. Pick a new one.", slot]);
+      else if (required && !v.id) out.push([label + " isn't set", "Pick a channel for it.", slot]);
+      else if (c && !c.can_send) out.push([label + ": can't post in #" + c.name, "Let Bloombot view and send messages there, or pick another channel.", slot]);
+      else if (v.id && webhook && !v.webhook_ok) out.push([label + ": webhook missing", "Give Bloombot Manage Webhooks in that channel, then pick it again.", slot]);
+    }
+    for (const [key, label] of FEATURES) {
+      const slot = SLOTS.find(x => x[0] === key);
+      if (slot && feats[key] !== false && !(chans[key] && chans[key].id)) out.push([label + " is on but has no channel", "Pick a " + slot[1] + " channel, or turn the feature off.", key]);
+    }
+    return out;
+  }
+
+  function goTo(slot) {
+    const row = slot && $("dpanel").querySelector('[data-slot="' + slot + '"]');
+    if (!row) return;
+    row.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth", block: "center" });
+    row.classList.remove("flash"); void row.offsetWidth; row.classList.add("flash");
+    const c = row.querySelector("select,button"); if (c) setTimeout(() => c.focus({ preventScroll: true }), 350);
+  }
+
   function panel() {
     const p = $("dpanel");
     p.replaceChildren();
     if (!cur) { p.hidden = true; return; }
     p.hidden = false;
     const cfg = cur.config || {}, chans = cfg.channels || {}, feats = cfg.features || {};
-    const head = el("div", "dhead");
-    const ht = el("div");
-    ht.append(el("h2", null, cur.name), el("p", "hint", "Synced " + BB.ago(cur.updated_at) + ". Changes apply in a few seconds."));
-    head.append(icon(cur, "dh-ic"), ht);
+
+    const top = el("div", "dtop");
+    const sync = el("p", "dsync");
+    sync.append(el("i", "dsync-dot"), el("span", null, "Synced " + ago(cur.updated_at) + " · changes apply in a few seconds"));
     const open = el("a", "brick dark sm dopen", "Open in Discord");
     open.href = "https://discord.com/channels/" + cur.guild_id; open.target = "_blank"; open.rel = "noopener";
-    head.append(open);
-    p.append(head);
+    top.append(sync, open);
+    p.append(top);
+
     const setCount = SLOTS.filter(([k]) => chans[k] && chans[k].id && !chans[k].missing).length;
     const onCount = FEATURES.filter(([k]) => feats[k] !== false).length;
-    const ov = el("div", "dov");
-    const chip = (ok, text) => el("span", "dchip " + (ok ? "good" : "warn"), (ok ? "✓ " : "! ") + text);
-    ov.append(chip(cur.setup_complete, cur.setup_complete ? "Set up" : "Needs /setup"),
-      chip(setCount > 0, `${setCount}/${SLOTS.length} channels set`),
-      chip(true, `${onCount}/${FEATURES.length} features on`));
-    p.append(ov);
-    const bp = cfg.bot_perms;
-    if (bp && !bp.administrator) {
-      const miss = [["manage_webhooks", "Manage Webhooks"], ["send_messages", "Send Messages"], ["embed_links", "Embed Links"]].filter(([k]) => !bp[k]).map(x => x[1]);
-      if (miss.length) {
-        const w = el("div", "dwarn");
-        w.append(el("strong", null, "Bloombot is missing permissions"), el("span", null, "Give its role: " + miss.join(", ") + ". Some features won't work without them."));
-        p.append(w);
+    const role = cfg.role && cfg.role.id ? (cfg.role.name ? "@" + cfg.role.name : "Set") : "Off";
+    const stats = el("div", "dstats");
+    const tile = (ic, value, label, state) => {
+      const t = el("div", "dst " + state);
+      const tx = el("div");
+      tx.append(el("b", null, value), el("span", null, label));
+      t.append(img(ic), tx);
+      return t;
+    };
+    stats.append(
+      tile("shield", cur.setup_complete ? "Done" : "Needed", "Setup", cur.setup_complete ? "good" : "warn"),
+      tile("envelope", setCount + "/" + SLOTS.length, "Channels set", setCount === SLOTS.length ? "good" : setCount ? "mid" : "warn"),
+      tile("gem", onCount + "/" + FEATURES.length, "Features on", "mid"),
+      tile("bell", role, "Value ping", cfg.role && cfg.role.id ? "good" : "mid"));
+    p.append(stats);
+
+    const issues = problems(cfg);
+    const fix = el("section", "dfix" + (issues.length ? "" : " ok"));
+    if (!issues.length) {
+      fix.append(el("span", "dfix-ok", "✓"), el("strong", null, "Everything looks good. Bloombot can post everywhere you picked."));
+    } else {
+      const h = el("h3");
+      h.append(img("report"), el("span", null, issues.length === 1 ? "1 thing to fix" : issues.length + " things to fix"));
+      const ul = el("div", "dfix-list");
+      for (const [title, how, slot] of issues) {
+        const it = el(slot ? "button" : "div", "dfix-i");
+        if (slot) { it.type = "button"; it.onclick = () => goTo(slot); }
+        const tx = el("span", "dfix-t");
+        tx.append(el("strong", null, title), el("span", null, how));
+        it.append(el("i", "dfix-dot"), tx);
+        if (slot) it.append(el("span", "dfix-go", "Fix"));
+        ul.append(it);
       }
+      fix.append(h, ul);
     }
-    if (!cur.setup_complete) {
-      const w = el("div", "dwarn");
-      w.append(el("strong", null, "Run /setup in Discord first"), el("span", null, "Bloombot needs its first setup before most settings work. You can still pick channels here."));
-      p.append(w);
-    }
+    p.append(fix);
 
-    const cols = el("div", "dcols"), colA = el("div", "dcol"), colB = el("div", "dcol");
-    cols.append(colA, colB);
-    p.append(cols);
-    const sec = (title, ic, box) => { const s = el("section", "dsec"); const h = el("h3"); const i = el("img"); i.src = "img/" + ic + ".png"; i.alt = ""; h.append(i, el("span", null, title)); s.append(h); box.append(s); return s; };
+    const card = (title, ic, sub) => {
+      const s = el("section", "dcard");
+      const h = el("div", "dcard-h");
+      const ht = el("div");
+      ht.append(el("h3", null, title));
+      if (sub) ht.append(el("p", null, sub));
+      h.append(img(ic, "dcard-ic"), ht);
+      s.append(h);
+      return s;
+    };
+    const rowOf = (key, ic, label, desc, state, stateText, bad) => {
+      const r = el("div", "dr");
+      if (key) r.dataset.slot = key;
+      const t = el("div", "dr-t");
+      const nm = el("strong");
+      nm.append(el("span", null, label));
+      if (stateText) nm.append(el("em", "dr-st " + state, stateText));
+      t.append(nm, el("span", null, desc));
+      if (bad) t.append(el("span", "dr-bad", bad));
+      const c = el("div", "dr-c");
+      r.append(img(ic, "dr-ic"), t, c);
+      return [r, c];
+    };
 
-    const cs = sec("Channels", "envelope", colA);
+    const cs = card("Channels", "envelope", "Where Bloombot posts. Required ones are marked.");
+    const byId = new Map((cur.channels || []).map(c => [c.id, c]));
     for (const [slot, label, desc, ic, required, webhook] of SLOTS) {
-      const v = chans[slot] || {};
-      const row = el("div", "drow");
-      const t = el("div", "dlabel");
-      const ii = el("img"); ii.src = "img/" + ic + ".png"; ii.alt = "";
-      const tt = el("div");
-      tt.append(el("strong", null, label + (required ? " *" : "")), el("span", null, desc));
-      if (v.missing) tt.append(el("span", "dbad", "The saved channel was deleted. Pick a new one."));
-      else if (v.id && !v.webhook_ok) tt.append(el("span", "dbad", "Webhook missing. Give Bloombot Manage Webhooks there and pick it again."));
-      t.append(ii, tt);
-      const ctl = el("div", "dctl");
+      const v = chans[slot] || {}, ch = v.id && byId.get(v.id);
+      const bad = v.missing ? "The saved channel was deleted. Pick a new one."
+        : ch && !ch.can_send ? "Bloombot can't post there. Check its permissions in that channel."
+        : v.id && webhook && !v.webhook_ok ? "Webhook missing. Give Bloombot Manage Webhooks there and pick it again." : "";
+      const state = bad ? "bad" : v.id ? "good" : required ? "bad" : "off";
+      const [row, ctl] = rowOf(slot, ic, label, desc, state, bad ? "Fix" : v.id ? "Set" : required ? "Required" : "Not set", bad);
       const s = channelSelect(cur, v.missing ? "" : v.id, webhook);
       s.setAttribute("aria-label", label + " channel");
       s.onchange = () => { if (s.value) send("channel", slot, s.value, s); else if (!required) send("clear_channel", slot, null, s); else { s.value = v.id || ""; BB.toast("Pick another channel instead of clearing it.", "info", { title: label + " is required" }); } };
       ctl.append(s);
       if (!required && v.id) {
-        const x = el("button", "brick dark sm dclear", "Clear");
+        const x = el("button", "dclear");
         x.type = "button";
+        x.title = "Clear " + label;
+        x.setAttribute("aria-label", "Clear " + label);
+        x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M7 7l10 10M17 7 7 17"/></svg>';
         x.onclick = () => send("clear_channel", slot, null, x);
         ctl.append(x);
-      }
-      row.append(t, ctl);
+      } else ctl.append(el("span", "dclear-sp"));   /* keeps every channel picker in one column */
       cs.append(row);
     }
+    p.append(cs);
 
-    const rs = sec("Value update ping", "bell", colB);
-    const row = el("div", "drow");
-    const t = el("div", "dlabel");
-    const tt = el("div");
-    tt.append(el("strong", null, "Role to ping"), el("span", null, "Pinged when values change. Leave empty for no ping."));
-    t.append(tt);
-    const rsel = el("select", "search dsel");
-    rsel.setAttribute("aria-label", "Value update role");
-    const no = el("option", null, "No ping"); no.value = ""; rsel.append(no);
-    for (const r of cur.roles || []) { const o = el("option", null, "@" + r.name); o.value = r.id; rsel.append(o); }
-    rsel.value = (cfg.role && cfg.role.id) || "";
-    rsel.onchange = () => send(rsel.value ? "role" : "clear_role", null, rsel.value || null, rsel);
-    const rc = el("div", "dctl"); rc.append(rsel);
-    row.append(t, rc);
-    rs.append(row);
-
-    const fs = sec("Features", "gem", colB);
+    const cols = el("div", "dcols2");
+    const fs = card("Features", "gem", "Turn parts of Bloombot on or off in this server.");
     for (const [key, label, desc] of FEATURES) {
       const on = feats[key] !== false;
-      const r = el("div", "drow");
-      const ft = el("div", "dlabel");
-      const fx = el("div");
-      fx.append(el("strong", null, label), el("span", null, desc));
-      ft.append(fx);
+      const [r, fc] = rowOf("f-" + key, FEAT_ICON[key] || "gem", label, desc, on ? "good" : "off", on ? "On" : "Off");
       const sw = el("button", "sw" + (on ? " on" : ""));
       sw.type = "button";
       sw.setAttribute("role", "switch");
@@ -256,33 +309,47 @@
       sw.setAttribute("aria-label", label);
       sw.append(el("i"));
       sw.onclick = () => { sw.classList.toggle("on"); send("feature", key, on ? "off" : "on", sw); };
-      const fc = el("div", "dctl"); fc.append(sw);
-      r.append(ft, fc);
+      fc.append(sw);
       fs.append(r);
     }
+    const rs = card("Value update ping", "bell", "Who gets pinged when values change.");
+    const [rrow, rc] = rowOf("role", "bell", "Role to ping", "Leave it on No ping to post without a ping.", cfg.role && cfg.role.id ? "good" : "off", cfg.role && cfg.role.id ? "Set" : "Off");
+    const rsel = el("select", "search dsel");
+    rsel.setAttribute("aria-label", "Value update role");
+    const no = el("option", null, "No ping"); no.value = ""; rsel.append(no);
+    for (const r of cur.roles || []) { const o = el("option", null, "@" + r.name); o.value = r.id; rsel.append(o); }
+    rsel.value = (cfg.role && cfg.role.id) || "";
+    rsel.onchange = () => send(rsel.value ? "role" : "clear_role", null, rsel.value || null, rsel);
+    rc.append(rsel);
+    rs.append(rrow);
+    const hs = card("Recent changes", "clock", "Changes made on this page. They're also in your Moderation Log.");
+    const hl = el("div", "dhist"); hl.append(el("p", "hint", "Loading…"));
+    hs.append(hl);
+    const right = el("div", "dcol2");
+    right.append(rs, hs);
+    cols.append(fs, right);
+    p.append(cols);
     const st = el("p", "post-status", "");
     st.id = "dstatus"; st.hidden = true;
     p.append(st);
-    const hs = sec("Recent changes", "clock", p);
-    const hl = el("div", "dhist"); hl.append(el("p", "hint", "Loading…"));
-    hs.append(hl);
     history(cur.guild_id, hl);
   }
 
+  const ACT_ICON = { channel: "envelope", clear_channel: "envelope", feature: "gem", role: "bell", clear_role: "bell" };
   async function history(gid, box) {
     let data = null;
     try { ({ data } = await BB.sb.from("dash_updates").select("*").eq("guild_id", gid).order("id", { ascending: false }).limit(8)); } catch (e) { /* offline */ }
     if (!cur || cur.guild_id !== gid) return;
     box.replaceChildren();
-    if (!data || !data.length) { box.append(el("p", "hint", "No website changes yet. Changes made here show up in this list and in your Moderation Log.")); return; }
+    if (!data || !data.length) { box.append(el("p", "hint dh-none", "No changes from the website yet.")); return; }
     for (const r of data) {
       const row = el("div", "dh " + (r.status || ""));
-      const icon = r.status === "posted" ? "✓" : r.status === "rejected" ? "✕" : "…";
-      row.append(el("span", "dh-i", icon));
+      const ic = el("span", "dh-ic2");
+      ic.append(img(ACT_ICON[r.action] || "gear"), el("i", "dh-i", r.status === "posted" ? "✓" : r.status === "rejected" ? "✕" : "…"));
       const t = el("div");
       t.append(el("strong", null, r.reason || (r.status === "pending" || r.status === "processing" ? "Waiting for Bloombot…" : r.action)),
-        el("span", null, (r.actor_name || (r.discord_id === me ? "You" : "An admin")) + " · " + BB.ago(r.created_at)));
-      row.append(t);
+        el("span", null, (r.discord_id === me ? "You" : r.actor_name || "An admin") + " · " + ago(r.created_at)));
+      row.append(ic, t);
       box.append(row);
     }
   }

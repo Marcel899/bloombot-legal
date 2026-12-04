@@ -34,7 +34,7 @@ PAGE_KW = {
     "features.html": "Discord trading bot, Roblox trading bot, slash commands, wishlist, trade check",
 }
 # Pages Google should list (profile, dashboard and 404 are noindex).
-SITEMAP = ["", "features.html", "trades.html", "values.html", "calculator.html", "crates.html", "farm.html", "levels.html", "strategies.html", "news.html", "gtd-news.html", "privacy.html", "terms.html", "intents.html"]
+SITEMAP = ["", "features.html", "trades.html", "values.html", "dps.html", "calculator.html", "crates.html", "farm.html", "levels.html", "strategies.html", "news.html", "gtd-news.html", "privacy.html", "terms.html", "intents.html"]
 DISCORD_SVG = '<img class="dc" src="img/discord_stud_white.png" alt="">'
 
 HEAD = """<!doctype html>
@@ -98,7 +98,7 @@ FOOT = """<footer>
 <div class="foot-cta"><a class="brick discord sm" href="{invite}">{dsvg}Add to Discord</a><a class="brick dark sm" href="{support}"><img src="img/envelope.png" alt="">Support</a></div>
 </div>
 <nav class="foot-cols" aria-label="Footer">
-<div><h2>Tools</h2><a href="values.html">Values</a><a href="calculator.html">Trade calculator</a><a href="crates.html">Crate calculator</a><a href="farm.html">Farm calculator</a><a href="trades.html">Trade ads</a><a href="strategies.html">Strategies</a><a href="levels.html">Levels &amp; perks</a></div>
+<div><h2>Tools</h2><a href="values.html">Values</a><a href="dps.html">DPS list</a><a href="calculator.html">Trade calculator</a><a href="crates.html">Crate calculator</a><a href="farm.html">Farm calculator</a><a href="trades.html">Trade ads</a><a href="strategies.html">Strategies</a><a href="levels.html">Levels &amp; perks</a></div>
 <div><h2>Bot</h2><a href="./">Home</a><a href="features.html">Features &amp; commands</a><a href="news.html">News</a><a href="gtd-news.html">GTD news</a><a href="dashboard.html">Server dashboard</a><a href="{invite}">Add to Discord</a><a href="{support}">Support server</a></div>
 <div><h2>Legal</h2><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a><a href="privacy.html#cookies" data-cookies>Cookie settings</a></div>
 </nav>
@@ -139,6 +139,12 @@ GUIDES = {
     "strategies": ("About GTD strategies", [
         ("What strategies are here?", "Garden Tower Defense loadouts, map guides and tips written by players, sorted into meta units, map-specific and general."),
         ("How do I share a strategy?", "Log in, press Share a strategy and fill in four short steps: basics, units, how to play, then share."),
+    ]),
+    "dps": ("How the DPS list works", [
+        ("Where does the DPS come from?", "From the game's own unit stats. Most units come with their base and max DPS from the game. For the rest, Bloombot works it out from damage, attack speed, projectiles, targets and damage over time, with every upgrade applied."),
+        ("What do base and max DPS mean?", "Base DPS is the unit just placed, with no upgrades. Max DPS is the unit fully upgraded. The list is ranked by max DPS."),
+        ("What is DPS per 1k cash?", "Max DPS for every 1,000 cash spent placing and fully upgrading the unit. A high number means a lot of damage for its price."),
+        ("How often does it change?", "Every Saturday night. The ranking then stays the same for the week, and the arrows show how far each unit moved since last week. In Discord, /dps shows the same list."),
     ]),
     "levels": ("About Bloombot levels", [
         ("How do I earn XP?", "Use any Bloombot command (+20 XP, once every 20 seconds, and +100 XP for your first one each day), post trade ads (+50 XP for your first 5 each day) and finish the one-time tasks on this page."),
@@ -532,7 +538,7 @@ ALL_FEATURES = [
     ("calculator", "Trade checker", "Type what you give and what you get and see if it's a win, fair or a loss, with a picture you can share.", ["/value-calculator"], ("calculator.html", "Calculator")),
     ("wish_star", "Wishlist", "Add the units you want. Bloombot DMs you the moment a new trade ad offers one. Edit it here or on the website.", ["/wishlist"], None),
     ("bell", "Value alerts", "Follow a unit and get a DM when its price moves 20% or more.", ["/value"], None),
-    ("lightning", "DPS ranking", "Every unit ranked by damage, refreshed each week, plus full unit and enemy stats.", ["/dps", "/search"], None),
+    ("lightning", "DPS ranking", "Every unit ranked by damage, refreshed each week, plus full unit and enemy stats.", ["/dps", "/search"], ("dps.html", "DPS list")),
     ("medal_gold", "Levels and ranks", "Earn XP for using Bloombot. Higher ranks keep their trade ads up longer and auto-bump them.", ["/level", "/ranks"], ("levels.html", "Perks")),
     ("gift", "Giveaways", "Run giveaways with entry rules like a role, a linked Roblox account, invites or a level.", ["/giveaway create"], None),
     ("bullseye", "Team finder and strategies", "Find teammates across servers, plus meta loadouts and community guides.", ["/home"], ("strategies.html", "Strategies")),
@@ -730,6 +736,26 @@ values_body = hero("dollar", "Values", "Every Garden Tower Defense unit and game
 <script defer src="js/alerts.js?v={JSVER['alerts']}"></script>
 """
 open("values.html", "w").write(page("Bloombot Values · Garden Tower Defense", "GTD value list: live Garden Tower Defense unit and gamepass values with demand, status and 30-day trends.", values_body, "v", "values.html", ld=faq_ld("values")))
+
+# ── DPS list ─────────────────────────────────────────────────────────────
+JSVER["dps"] = hashlib.md5(open("js/dps.js", "rb").read()).hexdigest()[:8]
+dps_body = hero("lightning", "DPS list", "Every Garden Tower Defense unit ranked by damage. A new ranking every Saturday.", "t_dps") + f"""<main class="wrap dps" id="main">
+<section class="dps-top" id="dtop" aria-label="Top 3" hidden></section>
+<section class="panel filters dps-filters">
+<input class="search" id="dq" type="search" placeholder="Search a unit…" aria-label="Search units">
+<select id="drar" aria-label="Rarity"><option value="">All rarities</option></select>
+<select id="dsort" aria-label="Sort"><option value="max">Highest max DPS</option><option value="per1k">Best DPS per 1k cash</option><option value="base">Highest base DPS</option><option value="cheap">Cheapest to max</option><option value="up">Climbed most</option><option value="name">A to Z</option></select>
+</section>
+<div class="vinfo dps-info"><span id="dcount"></span><span id="dweek"></span></div>
+<div class="skel-grid sk-dps" id="dloading" aria-busy="true" aria-label="Loading"><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div></div>
+<div class="dps-list" id="dlist" role="list"></div>
+<button class="brick dark more-btn" type="button" id="dmore" hidden>Show more</button>
+<p class="empty" id="dnone" hidden>No unit matches that.</p>
+<p class="note">DPS comes from the game's unit stats, worked out the same way as <code>/dps</code> in Discord. It's damage against one target, so it doesn't show support, slows or stuns.</p>
+{guide('dps')}</main>
+<script defer src="js/dps.js?v={JSVER['dps']}"></script>
+"""
+open("dps.html", "w").write(page("Bloombot DPS List · Garden Tower Defense", "GTD DPS list: every Garden Tower Defense unit ranked by base DPS, max DPS and DPS per 1k cash, updated every week.", dps_body, "", "dps.html", ld=faq_ld("dps"), kw="GTD DPS list, Garden Tower Defense DPS ranking, best GTD units, GTD tier list"))
 
 # ── Trade calculator ─────────────────────────────────────────────────────
 def side(key, title, color):

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloombot DPS List · Garden Tower Defense</title>
+<meta name="description" content="GTD DPS list: every Garden Tower Defense unit ranked by base DPS, max DPS and DPS per 1k cash, updated every week.">
+<meta property="og:title" content="Bloombot DPS List · Garden Tower Defense">
+<meta property="og:description" content="GTD DPS list: every Garden Tower Defense unit ranked by base DPS, max DPS and DPS per 1k cash, updated every week.">
+<meta property="og:image" content="https://bloombot-gtd.vercel.app/img/og-v2.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:image" content="https://bloombot-gtd.vercel.app/img/og-v2.jpg">
+<meta property="og:url" content="https://bloombot-gtd.vercel.app/dps.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bloombot">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://bloombot-gtd.vercel.app/dps.html">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="keywords" content="GTD DPS list, Garden Tower Defense DPS ranking, best GTD units, GTD tier list, Garden Tower Defense, GTD, Roblox, Discord bot, GTD Discord, Garden Tower Defense Discord, GTD values, Garden Tower Defense values, GTD trading, GTD trade ads, value list, Bloombot">
+<meta name="google-site-verification" content="wgEfTTw4ymFeGxytFVhbK6OwL639P6QfcPRBa0BeqMo">
+<meta name="theme-color" content="#13151b">
+<meta name="color-scheme" content="dark">
+<meta name="darkreader-lock">
+<link rel="icon" href="img/favicon.png">
+<link rel="stylesheet" href="style.css?v=23d57bee">
+<script src="js/theme.js?v=7c9dfb51"></script>
+<script defer src="js/supabase.js?v=2.45.4"></script>
+<script defer src="js/app.js?v=1819c522"></script>
+<script defer src="js/site.js?v=a1945485"></script>
+<script defer src="js/giveaway.js?v=2bd59658"></script>
+<script defer src="js/consent.js?v=8ed0e46f"></script>
+<script defer src="js/track.js?v=0580d865"></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Where does the DPS come from?", "acceptedAnswer": {"@type": "Answer", "text": "From the game's own unit stats. Most units come with their base and max DPS from the game. For the rest, Bloombot works it out from damage, attack speed, projectiles, targets and damage over time, with every upgrade applied."}}, {"@type": "Question", "name": "What do base and max DPS mean?", "acceptedAnswer": {"@type": "Answer", "text": "Base DPS is the unit just placed, with no upgrades. Max DPS is the unit fully upgraded. The list is ranked by max DPS."}}, {"@type": "Question", "name": "What is DPS per 1k cash?", "acceptedAnswer": {"@type": "Answer", "text": "Max DPS for every 1,000 cash spent placing and fully upgrading the unit. A high number means a lot of damage for its price."}}, {"@type": "Question", "name": "How often does it change?", "acceptedAnswer": {"@type": "Answer", "text": "Every Saturday night. The ranking then stays the same for the week, and the arrows show how far each unit moved since last week. In Discord, /dps shows the same list."}}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="progress" aria-hidden="true"></div>
+<header class="topbar">
+<div class="wrap bar">
+<a class="mini" href="./"><img class="flower" src="img/flower.png" alt=""><img src="img/logo-sm.webp" alt="Bloombot home" width="126" height="20"></a>
+<nav class="links" id="links"><a class="nl" data-g="blue" href="values.html"><img src="img/dollar.png" alt=""><span>Values</span></a><a class="nl" data-g="green" href="calculator.html"><img src="img/calculator.png" alt=""><span>Calculator</span></a><a class="nl" data-g="purple" href="trades.html"><img src="img/trading.png" alt=""><span>Trade ads</span></a><a class="nl" data-g="orange" href="strategies.html"><img src="img/bullseye.png" alt=""><span>Strategies</span></a><a class="nl" data-g="yellow" href="features.html"><img src="img/gem.png" alt=""><span>Features</span></a><a class="nl" data-g="red" href="collection.html"><img src="img/collection.png" alt=""><span>Collection</span></a></nav>
+<div class="right">
+<button class="qs-btn" id="qs" type="button" aria-label="Search the site (Ctrl+K)"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Zm5.4-2.1L21 21"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>
+<button class="theme-btn" id="themebtn" type="button" aria-label="Switch to light mode" aria-pressed="false"><img class="i-sun" src="img/sun.png" alt=""><img class="i-moon" src="img/moon.png" alt=""></button>
+<a class="brick nb discord add" href="https://discord.com/oauth2/authorize?client_id=1510660385517211820&permissions=1374926793824&integration_type=0&scope=bot+applications.commands"><img class="dc" src="img/discord_stud_white.png" alt=""><span>Add<span class="wide"> to Discord</span></span></a>
+<div class="acct" id="acct"><button class="brick nb dark login-btn" type="button" data-login><img class="dc" src="img/login.png" alt=""><span>Log in</span></button></div>
+<button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>
+</div>
+</div>
+</header>
+<section class="hero">
+<div class="wrap hero-in">
+<h1 class="stud-title"><img class="hero-icon" src="img/lightning.png" alt=""><img class="title-art" src="img/t_dps.webp" alt="DPS list" width="225" height="120" decoding="async"></h1>
+<p class="sub">Every Garden Tower Defense unit ranked by damage. A new ranking every Saturday.</p>
+</div>
+</section>
+<main class="wrap dps" id="main">
+<section class="dps-top" id="dtop" aria-label="Top 3" hidden></section>
+<section class="panel filters dps-filters">
+<input class="search" id="dq" type="search" placeholder="Search a unit…" aria-label="Search units">
+<select id="drar" aria-label="Rarity"><option value="">All rarities</option></select>
+<select id="dsort" aria-label="Sort"><option value="max">Highest max DPS</option><option value="per1k">Best DPS per 1k cash</option><option value="base">Highest base DPS</option><option value="cheap">Cheapest to max</option><option value="up">Climbed most</option><option value="name">A to Z</option></select>
+</section>
+<div class="vinfo dps-info"><span id="dcount"></span><span id="dweek"></span></div>
+<div class="skel-grid sk-dps" id="dloading" aria-busy="true" aria-label="Loading"><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div></div>
+<div class="dps-list" id="dlist" role="list"></div>
+<button class="brick dark more-btn" type="button" id="dmore" hidden>Show more</button>
+<p class="empty" id="dnone" hidden>No unit matches that.</p>
+<p class="note">DPS comes from the game's unit stats, worked out the same way as <code>/dps</code> in Discord. It's damage against one target, so it doesn't show support, slows or stuns.</p>
+<section class="panel guide" aria-labelledby="guide-h"><h2 id="guide-h">How the DPS list works</h2><div class="guide-list"><div class="guide-q"><h3>Where does the DPS come from?</h3><p>From the game's own unit stats. Most units come with their base and max DPS from the game. For the rest, Bloombot works it out from damage, attack speed, projectiles, targets and damage over time, with every upgrade applied.</p></div><div class="guide-q"><h3>What do base and max DPS mean?</h3><p>Base DPS is the unit just placed, with no upgrades. Max DPS is the unit fully upgraded. The list is ranked by max DPS.</p></div><div class="guide-q"><h3>What is DPS per 1k cash?</h3><p>Max DPS for every 1,000 cash spent placing and fully upgrading the unit. A high number means a lot of damage for its price.</p></div><div class="guide-q"><h3>How often does it change?</h3><p>Every Saturday night. The ranking then stays the same for the week, and the arrows show how far each unit moved since last week. In Discord, /dps shows the same list.</p></div></div></section>
+</main>
+<script defer src="js/dps.js?v=cb658976"></script>
+<footer>
+<div class="wrap foot">
+<div class="foot-top">
+<div class="foot-brand">
+<a class="foot-mark" href="./"><img class="flower" src="img/flower.png" alt=""><img src="img/logo-sm.webp" alt="Bloombot home" width="126" height="20"></a>
+<p>The trading bot for Roblox Garden Tower Defense. Trade ads, live values, calculators and strategies, free in every server.</p>
+<div class="foot-cta"><a class="brick discord sm" href="https://discord.com/oauth2/authorize?client_id=1510660385517211820&permissions=1374926793824&integration_type=0&scope=bot+applications.commands"><img class="dc" src="img/discord_stud_white.png" alt="">Add to Discord</a><a class="brick dark sm" href="https://discord.gg/tGuXfcJxwf"><img src="img/envelope.png" alt="">Support</a></div>
+</div>
+<nav class="foot-cols" aria-label="Footer">
+<div><h2>Tools</h2><a href="values.html">Values</a><a href="dps.html">DPS list</a><a href="calculator.html">Trade calculator</a><a href="crates.html">Crate calculator</a><a href="farm.html">Farm calculator</a><a href="trades.html">Trade ads</a><a href="strategies.html">Strategies</a><a href="levels.html">Levels &amp; perks</a></div>
+<div><h2>Bot</h2><a href="./">Home</a><a href="features.html">Features &amp; commands</a><a href="news.html" data-new="2026-11-29">News</a><a href="gtd-news.html">GTD news</a><a href="dashboard.html">Server dashboard</a><a href="https://discord.com/oauth2/authorize?client_id=1510660385517211820&permissions=1374926793824&integration_type=0&scope=bot+applications.commands">Add to Discord</a><a href="https://discord.gg/tGuXfcJxwf">Support server</a></div>
+<div><h2>Legal</h2><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a><a href="privacy.html#cookies" data-cookies>Cookie settings</a></div>
+</nav>
+</div>
+<div class="foot-bottom">
+<p>Unit values come from the <a href="https://sites.google.com/view/garden-td-values/main-page" target="_blank" rel="noopener">official Garden TD value list</a>. Thanks to its team!</p>
+<p>&copy; 2026 Bloombot. A fan-made bot, not affiliated with Discord, Roblox, or the developers of Garden Tower Defense.</p>
+</div>
+</div>
+</footer>
+<a class="totop brick dark" href="#" aria-label="Back to top"><img src="img/up.png" alt=""></a>
+</body>
+</html>
