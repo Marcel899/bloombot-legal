@@ -5,7 +5,7 @@ import re
 VER = hashlib.md5(open("style.css", "rb").read()).hexdigest()[:8]
 SUPPORT = "https://discord.gg/tGuXfcJxwf"
 BASE = "https://bloombot-gtd.vercel.app/"
-UPDATED = "29 November 2026"
+UPDATED = "4 December 2026"
 CLIENT_ID = "1510660385517211820"
 # Bot permissions: view/send/history, embeds, files, reactions, external emojis, manage messages,
 # manage webhooks (trade ads), manage server (invite tracking), threads, timeout members.

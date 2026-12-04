@@ -1141,6 +1141,8 @@
     loadWishlist(s);
     listeners.forEach(fn => { try { fn(s); } catch (e) { console.error(e); } });
     if (s) checkAccount(s);
+    /* js/captcha.js: once per login, a browser check (risk-check); an unusual sign-in gets one captcha now */
+    if (s && window.BBCaptcha && window.BBCaptcha.checkSession) window.BBCaptcha.checkSession(() => BB.sb, C.key, s);
     if (s) robloxClaim(s);
     if (BB.loginError && !document.getElementById("loginerr")) {
       const t = BB.loginError;

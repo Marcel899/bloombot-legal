@@ -756,5 +756,8 @@ body.booting .snav,body.booting .botcard small{opacity:.55}
 .bbcap-err{color:#f08a8a!important;font-weight:700}
 .bbcap-err[hidden]{display:none}
 .bbcap-x{background:none;border:0;color:#9aa3b4;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline;padding:6px 10px}
+.bbcap-go{min-height:44px;padding:10px 22px;border:0;border-radius:12px;background:#4b8df8;color:#fff;font:inherit;font-weight:800;cursor:pointer;margin:0 0 6px}
+.bbcap-go:hover{background:#3a7ce6}
+.bbcap-go:focus-visible,.bbcap-x:focus-visible{outline:2px solid #9ec0ff;outline-offset:2px}
 [data-theme=light] .bbcap-box{background:#fff;color:#141b26;border-color:#e4e8f0}
 [data-theme=light] .bbcap-box p{color:#475467}

@@ -26,11 +26,11 @@
 <link rel="preconnect" href="https://rkzgsndfzzgezoltddvx.supabase.co" crossorigin>
 <link rel="preload" href="/fonts/nunito-latin-166202.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/fredoka-latin-9591ef.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=e1baae4f">
+<link rel="stylesheet" href="style.css?v=e6ec887d">
 <script src="js/theme.js?v=b9becc47"></script>
 <script defer src="js/supabase.js?v=2.45.4"></script>
-<script defer src="js/captcha.js?v=459943c3"></script>
-<script defer src="js/app.js?v=b6d71437"></script>
+<script defer src="js/captcha.js?v=f7a358d9"></script>
+<script defer src="js/app.js?v=f577a097"></script>
 <script defer src="js/site.js?v=a1945485"></script>
 <script defer src="js/giveaway.js?v=2bd59658"></script>
 <script defer src="js/consent.js?v=8ed0e46f"></script>
@@ -55,7 +55,7 @@
 <section class="hero">
 <div class="wrap hero-in">
 <h1 class="stud-title"><img class="hero-icon" src="img/shield.png" alt=""><img class="title-art" src="img/t_privacy.webp" alt="Privacy Policy" width="926" height="120" decoding="async"></h1>
-<p class="sub">Last updated 29 November 2026</p>
+<p class="sub">Last updated 4 December 2026</p>
 </div>
 </section>
 <main class="wrap doc" id="main">
@@ -110,20 +110,21 @@
 <p>Bloombot does not read, log or store any other messages.</p>
 <p><strong>Activity and levels.</strong> We store your XP, level and how many commands you have used, plus a log of commands used (command name, user ID, whether it worked, how long it took, and when) for statistics and troubleshooting.</p>
 <p><strong>Moderation.</strong> If staff take action against an account or server (for example a bot ban), we store the action, the IDs involved, the moderator and the reason.</p>
-<p><strong>Website login.</strong> When you log in on the Bloombot website with Discord, Discord gives us your Discord ID, username, display name, avatar and email address. If you log in with Google, Google gives us your Google account ID, name, email address and profile picture. Google logins are connected to your Discord account, because Bloombot accounts live in Discord. We use this to log you in and show your name. The only emails we send are alerts when someone messages you on the website, price alerts you set up yourself, and, while the advent calendar runs, a reminder every couple of days when you have opened a door but not today's. You can turn each off: message emails in Message settings (this also stops door reminder emails), price alerts on the alerts page, and door reminders (email and Discord DM) on the advent page or with the button in the DM. We only post a trade ad when you send one yourself, and it is stored and shown like any other trade ad.</p>
+<p><strong>Website login.</strong> When you log in on the Bloombot website with Discord, Discord gives us your Discord ID, username, display name, avatar and email address. If you log in with Google, Google gives us your Google account ID, name, email address and profile picture. Google logins are connected to your Discord account, because Bloombot accounts live in Discord. We use this to log you in and show your name. The only emails we send are alerts when someone messages you on the website, price alerts you set up yourself, a notice when a security detail of your account changes (a new device signs in, a login is linked or removed, your email or message key changes, or your account is deleted), and, while the advent calendar runs, a reminder every couple of days when you have opened a door but not today's. Security notices come by Discord DM, and also by email if message emails are on. You can turn each off: message emails in Message settings (this also stops door reminder emails), price alerts on the alerts page, and door reminders (email and Discord DM) on the advent page or with the button in the DM. We only post a trade ad when you send one yourself, and it is stored and shown like any other trade ad.</p>
 <p><strong>Website messages.</strong> When you message another trader on the website, we store the message, any picture you attach, who sent it, who it was for and when, so you both can read it. Pictures are re-saved in your browser before upload, which removes location and camera data, and only the two of you can open them. Messages that break the chat rules are kept for staff to review. A message that looks like a login cookie or token is never sent or stored, only a note that one was blocked. When someone reports a message, staff get a copy of it (and its picture, if any) with the reason and any details given, and that copy stays even if the sender unsends it. You can unsend your own messages, delete a chat for yourself, block people and turn off email alerts.</p>
 <p><strong>Server settings and dashboard.</strong> For servers that set up Bloombot we store channel and role IDs, webhook links Bloombot created, enabled features, and who completed the setup. When a server admin changes settings on the website dashboard, we log who changed what and when, so the server's admins can see it.</p>
 <p><strong>Technical data on the website.</strong> Like every website, our host (Vercel) and our login and database provider (Supabase) receive your IP address, browser type and the page or request you made, and keep short-lived server logs for security and to keep the service running. We don't use these logs to build profiles. Pictures such as Discord avatars, Roblox avatars and Google profile pictures load straight from Discord's, Roblox's or Google's servers, which then see your IP address. Google's "Sign in with Google" button is loaded from Google only when you open the login window.</p>
+<p><strong>Security checks on the website.</strong> To stop bots, spam and stolen logins, the website works out how risky a sensitive action is (for example deleting your account, changing a security setting, claiming rewards or sending lots of messages) from: how fast you are doing things, how new your login and Discord account are, whether your login session was signed out or is suddenly used from a different browser, your browser type and system, and a scrambled (hashed) summary of stable browser settings (time zone, languages, platform, processor cores, memory and touch support; never the settings themselves, your screen or a canvas image). Once per login, the type of network your IP address belongs to (home, mobile, business, hosting, VPN, proxy or Tor), its country and its network operator are looked up at proxycheck.io. We keep that result with a scrambled (hashed) copy of your IP address and its first three parts (like 203.0.113.x), never the full address. The network alone never causes a check. Most people never see one: when the risk is high, you are asked to solve a captcha from Cloudflare Turnstile, to log in again, or to wait a while. Every check happens on our servers, owners can see flagged activity, and an owner can sign a login out if it looks stolen.</p>
 <p><strong>Error and server logs.</strong> When an error happens, details of it (including the command, user ID and server name and ID) are sent to a private developer channel. We also log when Bloombot joins or leaves a server.</p>
 
 <h2 id="how-we-use-it" class="weld g-yellow"><span class="num">3</span><span>How we use it, and why we're allowed to</span><a class="anchor" href="#how-we-use-it" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><strong>To run the features you use</strong>: posting trade ads to other servers, profiles, trade checks, values, levels, wishlists, alerts, giveaways, website login and the server dashboard. Legal basis: providing the service you asked for (GDPR Art. 6(1)(b)).</li>
-<li><strong>To keep Bloombot safe</strong>: checking images and text for inappropriate content, preventing spam, scams, alt accounts and abuse, enforcing the Terms, and keeping moderation records. Legal basis: our legitimate interest, and yours, in a safe trading community (Art. 6(1)(f)).</li>
+<li><strong>To keep Bloombot safe</strong>: checking images and text for inappropriate content, preventing spam, scams, alt accounts, bots, stolen logins and abuse (including the website's security checks), enforcing the Terms, and keeping moderation records. Legal basis: our legitimate interest, and yours, in a safe trading community (Art. 6(1)(f)).</li>
 <li><strong>To show public statistics</strong> such as unit demand and leaderboards, and <strong>to fix bugs and improve Bloombot</strong> with command and error logs. Legal basis: our legitimate interest in a working, useful bot (Art. 6(1)(f)).</li>
 <li><strong>Optional browser storage and anonymous visit counts</strong> (see section 7). Legal basis: your consent (Art. 6(1)(a)), which you can withdraw any time in Cookie settings.</li>
 </ul>
-<p>We do not sell your data, use it for advertising, or share it with anyone except as described below. Automatic image and text checks can stop a single trade ad, strategy or profile change from being posted. They never decide anything else about you, and you can always ask staff to look at a decision.</p>
+<p>We do not sell your data, use it for advertising, or share it with anyone except as described below. Automatic image and text checks can stop a single trade ad, strategy or profile change from being posted, and the website's security checks can ask for a captcha, a fresh login or a short wait before an action. They never decide anything else about you, and you can always ask staff to look at a decision.</p>
 
 <h2 id="what-other-people-can-see" class="weld g-purple"><span class="num">4</span><span>What other people can see</span><a class="anchor" href="#what-other-people-can-see" aria-label="Link to this section">#</a></h2>
 <p>Trade ads, team finds, strategies, your profile (Roblox username, private server link, description, banner, avatar), levels and leaderboard positions are meant to be public. Trade ads are posted in every server that has opted into the global trade ad network. Live trade ads (the text, image, your Discord name and avatar, and your linked Roblox account) are also shown on the Bloombot website to anyone logged in. Strategies are shown publicly on the website with your Discord name and avatar. Giveaway winners may be announced with their Discord name.</p>
@@ -136,9 +137,11 @@
 <li><strong>Sightengine</strong> (France), which checks images attached to trade ads and profiles for inappropriate content. The image is sent to Sightengine for this check (<a href="https://sightengine.com/privacy">Sightengine Privacy Policy</a>).</li>
 <li><strong>Wispbyte</strong>, the hosting provider where the bot and its database run.</li>
 <li><strong>Supabase</strong>, which handles the website's Discord and Google login and stores the website's data (live trade ads, profiles, giveaways, values) on servers in Frankfurt, Germany (<a href="https://supabase.com/privacy">Supabase Privacy Policy</a>).</li>
+<li><strong>Cloudflare Turnstile</strong>, the captcha the website shows when an action looks risky. It only loads when a check is needed, and Cloudflare then sees your IP address and browser details to tell people from bots (<a href="https://www.cloudflare.com/turnstile-privacy-policy/">Turnstile Privacy Addendum</a>).</li>
+<li><strong>proxycheck.io</strong> (United Kingdom), which tells us once per login what type of network your IP address belongs to. Your IP address is sent to them for this (<a href="https://proxycheck.io/privacy/">proxycheck.io Privacy Policy</a>).</li>
 <li><strong>Vercel</strong>, which hosts this website (<a href="https://vercel.com/legal/privacy-policy">Vercel Privacy Policy</a>).</li>
 </ul>
-<p>These providers only handle data to run their part of Bloombot. Some of them (Discord, Google, Roblox, Vercel, and Supabase's parent company) are based in the USA, so your data may be processed there. Where a provider is certified under the EU-U.S. Data Privacy Framework, that covers the transfer; otherwise the provider uses the European Commission's standard contractual clauses.</p>
+<p>These providers only handle data to run their part of Bloombot. Some of them (Discord, Google, Roblox, Vercel, Cloudflare, and Supabase's parent company) are based in the USA, so your data may be processed there. Where a provider is certified under the EU-U.S. Data Privacy Framework, that covers the transfer; otherwise the provider uses the European Commission's standard contractual clauses.</p>
 <p>Bloombot also reads public game data (such as unit values and the Garden Tower Defense wiki). That involves no personal data.</p>
 
 <h2 id="storage-and-security" class="weld g-orange"><span class="num">6</span><span>Storage and security</span><a class="anchor" href="#storage-and-security" aria-label="Link to this section">#</a></h2>
@@ -147,7 +150,7 @@
 <h2 id="cookies" class="weld g-green"><span class="num">7</span><span>Cookies and local storage</span><a class="anchor" href="#cookies" aria-label="Link to this section">#</a></h2>
 <p>The website does not use advertising or tracking cookies, and no third-party analytics. It only saves small things in your browser (cookies and local storage) so the site works. The first time you visit, we ask you to choose:</p>
 <ul>
-<li><strong>Essential</strong> (always on): your login session, light or dark mode, your cookie choice, and things you save yourself, like your watchlist or a strategy draft. These are needed for features you ask for, so they don't need consent.</li>
+<li><strong>Essential</strong> (always on): your login session, a note that this login's security check already ran in this tab, light or dark mode, your cookie choice, and things you save yourself, like your watchlist or a strategy draft. These are needed for features you ask for, so they don't need consent.</li>
 <li><strong>Optional</strong> (only with Accept all): your recent searches, the newest news post you have seen (for the dot on the News bell), whether you closed popups such as the giveaway box, and an anonymous visit count. For the count, the site adds 1 to a total for the page, the hour, the website you came from, your device type (phone, tablet or computer) and your country. It also remembers the date of your last visit in your browser, so a visit counts once per day. No ID, cookie or IP address is saved with the count. To stop the same visit being counted many times, our database briefly keeps a scrambled (hashed) version of your IP address, which changes every day and is deleted within an hour.</li>
 </ul>
 <p>You can change your choice any time with <a href="#cookies" data-cookies>Cookie settings</a> (also at the bottom of every page). Picking Essential only removes the optional data straight away. Clearing your browser's site data removes everything.</p>
@@ -160,6 +163,7 @@
 <li>Command logs and trade ad history keep your user ID for 12 months. After that the ID is removed and only anonymous totals remain.</li>
 <li>Error reports are kept only as long as we need them to fix the problem.</li>
 <li>Database backups are deleted after 60 days.</li>
+<li>Website security records (flagged actions, login sessions and their checks) are deleted after 90 days, the list of devices and countries your account was used from after 180 days without use, network lookups after 2 days, and security notices after 30 days.</li>
 <li>Account, profile, website login, level, wishlist and other data is kept while you use Bloombot, or until you delete your account or ask us to delete it.</li>
 <li>Moderation records and giveaway blocks may be kept longer to keep banned users and cheaters from coming back.</li>
 </ul>

@@ -1511,18 +1511,26 @@
 
   // SECURITY (sql/admin-security.sql, sql/captcha.sql)
   const CAP_REASONS = { flagged: "flagged by an owner", new_account: "new login", reported: "reported by others", too_fast: "too many, too fast" };
-  const CAP_ACTIONS = { message: "Messages and offers", trade_ad: "Trade ads", strategy: "Strategies", advent: "Advent doors", report: "Message reports" };
+  const CAP_ACTIONS = { message: "Messages", offer: "Trade offers", vote: "Strategy votes", alert: "Price alerts", trade_ad_bump: "Trade ad bumps",
+    trade_ad: "Trade ads", strategy: "Strategies", advent: "Advent doors", report: "Message reports", reward: "Reward claims", profile: "Profile and sign-up",
+    server_settings: "Server dashboard", sec_vault: "Opening the message key", sec_alerts: "Notification settings", sec_roblox: "Roblox link",
+    sec_key: "Message key reset", delete_account: "Account deletion" };
   const secErr = (e) => ({
     "admin:mfa_first": "Turn on two-step for your own account first.",
     "captcha:test_first": "Press Test and solve the captcha once first (it counts for 30 minutes).",
     "captcha:bad_key": "That doesn't look like a Turnstile site key.",
     "captcha:bad_id": "Type a Discord user ID (15 to 22 digits).",
-  }[(String(e && e.message || e).match(/(admin|captcha):[a-z_]+/) || [""])[0]] || String(e && e.message || e));
+    "risk:bad_setting": "Pick relaxed, normal or strict.",
+  }[(String(e && e.message || e).match(/(admin|captcha|risk):[a-z_]+/) || [""])[0]] || String(e && e.message || e));
   const missingFn = (e) => /could not find the function|schema cache/i.test(String(e && e.message || e));
   R.security = async (v) => {
-    v.innerHTML = `<div class="phead"><div><h1>Security</h1><p>Two-step verification for owners, admin sign-ins, and the captcha for suspect traders.</p></div><div class="acts"><button class="btn g-dark" type="button" id="xref"><img src="img/clock.png" alt="">Refresh</button></div></div>
+    v.innerHTML = `<div class="phead"><div><h1>Security</h1><p>Two-step verification for owners, admin sign-ins, suspicious activity, and the captcha.</p></div><div class="acts"><button class="btn g-dark" type="button" id="xref"><img src="img/clock.png" alt="">Refresh</button></div></div>
       <div class="grid g2"><section class="card"><div class="ch"><h2><img src="img/shield.png" alt="">Two-step verification</h2></div><div id="xmfa">${skel(3)}</div></section>
         <section class="card"><div class="ch"><div class="hl"><h2><img src="img/task_user.png" alt="">Admin sign-ins</h2><p>Last 30. Not you? Log out everywhere in Discord and turn on two-step.</p></div></div><div id="xlog">${skel(4)}</div></section></div>
+      <section class="card mt"><div class="ch"><div class="hl"><h2><img src="img/warning.png" alt="">Suspicious activity</h2><p>Every protected action gets a risk score on the server. Most traders never see a check.</p></div><select class="sel" id="xrd" aria-label="Period"><option value="1">24 hours</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></div><div id="xrisk">${skel(4)}</div></section>
+      <div class="grid g2 mt"><section class="card"><div class="ch"><div class="hl"><h2><img src="img/task_user.png" alt="">Risky traders</h2><p>Highest score first. Sign out ends every login of theirs.</p></div></div><div id="xru">${skel(3)}</div></section>
+        <section class="card"><div class="ch"><div class="hl"><h2><img src="img/shield.png" alt="">Protected actions</h2><p>Higher tiers ask sooner. Hourly limits can't be passed with a captcha.</p></div></div><div id="xra">${skel(3)}</div></section></div>
+      <section class="card mt"><div class="ch"><div class="hl"><h2><img src="img/clock.png" alt="">Flagged activity</h2><p>Stopped or risky actions, unusual logins and security changes. IPs are shortened.</p></div></div><div id="xre">${skel(4)}</div></section>
       <section class="card mt"><div class="ch"><div class="hl"><h2><img src="img/verified_stud.png" alt="">Captcha</h2><p>Cloudflare Turnstile, asked before a risky action on the website. The bot is never asked.</p></div></div><div id="xcap">${skel(4)}</div></section>
       <div class="grid g2 mt"><section class="card"><div class="ch"><div class="hl"><h2><img src="img/warning.png" alt="">Flagged traders</h2><p>They solve a captcha before messages, ads, strategies, doors and reports.</p></div></div><div id="xflag">${skel(3)}</div></section>
         <section class="card"><div class="ch"><div class="hl"><h2><img src="img/clock.png" alt="">Recent checks</h2><p>Last 30 days</p></div></div><div id="xclog">${skel(4)}</div></section></div>`;
@@ -1574,6 +1582,8 @@
         { key: "ip", label: "IP", hide: true, render: (r) => esc(r.ip || "–") },
         { key: "agent", label: "Browser", hide: true, cls: "msg", nosort: true, render: (r) => esc(browserName(r.agent)) } ] });
     }, (e) => { if (here()) empty($("#xlog"), missingFn(e) ? "Setup not finished" : "Couldn't load", missingFn(e) ? "Run admin-security.sql in Supabase." : e.message); });
+    // ---- suspicious activity (sql/risk.sql) ----
+    loadRisk(v, here);
     // ---- captcha ----
     let cap;
     try { cap = await rpc("captcha_admin"); }
@@ -1591,7 +1601,7 @@
         <div class="row" style="flex-wrap:wrap"><button class="btn g-dark" type="button" id="xtest">Test</button><button class="btn g-blue" type="button" id="xsave">Save key</button><span class="sp grow"></span><b class="muted" id="xstate"></b><button class="tog" type="button" role="switch" id="xen" aria-label="Captcha on"></button></div>
         <p class="muted mt"><small>Turning it on needs a Test you solved in the last 30 minutes, so a wrong key can't lock traders out.</small></p></div>
       <div><div class="rows">
-        <div class="row"><div class="grow"><b>Who is asked</b><small>Flagged traders, logins less than a day old, traders 2 or more people reported this week, and anyone over these limits in 10 minutes:</small></div></div>
+        <div class="row"><div class="grow"><b>Who is asked</b><small>Whoever the risk score picks (see Suspicious activity above): flagged or reported traders, new or unusual logins, and anyone over these limits in 10 minutes. While the captcha is off, risky actions are only logged.</small></div></div>
         <div class="row"><div class="chips">${Object.entries(cap.limits || {}).map(([a, n]) => `<span class="chip">${esc(CAP_ACTIONS[a] || a)}: ${esc(n)}</span>`).join("")}</div></div>
         <div class="row"><div class="grow"><b>This week</b><small>${full(wk.passed || 0)} solved · ${full(wk.failed || 0)} failed · ${full(wk.throttled || 0)} blocked for too many tries</small></div></div></div></div></div>`;
     const key = $("#xkey"), en = $("#xen");
@@ -1637,6 +1647,89 @@
       { key: "outcome", label: "Result", render: (l) => `<span class="pill ${{ passed: "green", failed: "red", throttled: "yellow" }[l.outcome] || "gray"}">${esc(l.outcome)}</span>` },
       { key: "reason", label: "Why asked", hide: true, render: (l) => esc(CAP_REASONS[l.reason] || (l.reason ? l.reason : "test or speed")) } ] });
   };
+  const RISK_REASONS = {
+    too_fast: "too many, too fast", burst: "burst of actions", flagged: "flagged by an owner", reported: "reported by others",
+    new_login: "login under a day old", new_discord: "Discord account under 2 days old", young_discord: "Discord account under 2 weeks old",
+    captcha_fails: "failed captchas", recent_security_change: "security change just before", login_burst: "many logins in an hour",
+    automated_client: "script, not a browser", session_ended: "signed-out login", unusual_login: "unusual login",
+    device_changed: "browser changed mid-login", fingerprint_changed: "browser traits changed", session_unchecked: "browser not checked",
+    new_device: "new device", shared_device: "browser shared by 3+ accounts", ip_vpn: "VPN", ip_proxy: "proxy", ip_hosting: "hosting network",
+    ip_tor: "Tor", busy_ip: "IP shared by 5+ accounts", new_country: "new country",
+  };
+  const RISK_OUT = { allowed: ["let through", "gray"], captcha: ["captcha", "yellow"], reauth: ["log in again", "purple"], blocked: ["limit hit", "red"],
+    challenged: ["unusual login", "yellow"], event: ["change", "blue"] };
+  const RISK_TIER = { low: ["low", "gray", 0], medium: ["medium", "blue", 1], high: ["high", "yellow", 2], critical: ["critical", "red", 3] };
+  const RISK_EVENT = { login: "Sign-in", sessions_ended: "Sessions ended by an owner", fingerprint_changed: "Browser traits changed", delete_account: "Account deleted",
+    "sec:login_linked": "Login linked", "sec:login_unlinked": "Login removed", "sec:email_changed": "Email changed", "sec:sec_key": "Message key reset",
+    "sec:sec_roblox": "Roblox relinked", "sec:sec_alerts": "Notification settings", "sec:sec_vault": "Message key opened" };
+  const deviceName = (d) => { const [b, o] = String(d || "").split("|"); const cap = (x) => (x ? x[0].toUpperCase() + x.slice(1) : ""); return b ? cap(b) + (o && o !== "other" ? " on " + ({ ios: "iOS", macos: "macOS" }[o] || cap(o)) : "") : "–"; };
+  const reasonChips = (rs) => (rs || []).length ? (rs || []).map((r) => `<span class="chip">${esc(RISK_REASONS[r] || r)}</span>`).join(" ") : '<span class="muted">–</span>';
+  async function loadRisk(v, here) {
+    const sel = $("#xrd");
+    let data;
+    try { data = (await rpc("risk_admin", { p_days: +sel.value })) || {}; }
+    catch (e) {
+      if (!here()) return;
+      const t = missingFn(e) ? ["Setup not finished", "Run risk.sql in Supabase, then reload."] : ["Couldn't load", e.message];
+      empty($("#xrisk"), ...t); empty($("#xru"), ...t); empty($("#xra"), ...t); empty($("#xre"), ...t);
+      return;
+    }
+    if (!here()) return;
+    if (!sel.dataset.on) { sel.dataset.on = "1"; sel.addEventListener("change", () => loadRisk(v, here)); }
+    const cfg = data.config || {}, n = data.counts || {}, lg = data.logins || {};
+    const label = (a) => (data.actions || []).find((x) => x.action === a)?.label || RISK_EVENT[a] || a;
+    $("#xrisk").innerHTML = `<div class="kpis" id="xrk"></div>
+      <div class="grid g2 mt"><div class="rows">
+        <div class="row"><div class="grow"><b>How strict</b><small>Relaxed asks less often, strict asks sooner. Normal suits most sites.</small></div><select class="sel" id="xrs" aria-label="How strict"><option value="relaxed">Relaxed</option><option value="normal">Normal</option><option value="strict">Strict</option></select></div>
+        <div class="row"><div class="grow"><b>Fresh login for deleting an account</b><small>After a security change, or when the score is high, the login must be newer than this many minutes.</small></div><input class="inp" id="xrm" type="number" min="5" max="1440" step="5" style="width:84px" aria-label="Minutes"></div>
+        <div class="row"><div class="grow"><b>Network check</b><small>Once per login, proxycheck.io says whether the IP is a VPN, proxy, hosting or Tor. Alone it never causes a check.</small></div><button class="tog" type="button" role="switch" id="xrl" aria-label="Network check"></button></div>
+        <div class="row"><span class="sp grow"></span><button class="btn g-blue" type="button" id="xrsave">Save</button></div></div>
+        <div class="rows">
+        <div class="row"><div class="grow"><b>What raises the score</b><small>A login used from a different browser than the one that signed in, a signed-out login, an unusual sign-in, scripts, speed, very new Discord accounts, reports and flags, a security change just before deleting the account, and (capped) VPN, proxy or Tor networks.</small></div></div>
+        <div class="row"><div class="grow"><b>What happens</b><small>Low score: nothing. Higher: a captcha. A stolen-looking login changing security settings or deleting the account: log in again. Over the hourly limit: wait.</small></div></div>
+        <div class="row"><div class="grow"><b>Traders are told</b><small>By DM (and email if they allow it) when a new device signs in, a login is linked or removed, a security setting changes, or their sessions are ended.</small></div></div></div></div>`;
+    renderKpis($("#xrk"), [
+      kpi("Sign-ins", "task_user", full(lg.total || 0), null, null, null, null, full(lg.challenged || 0) + " looked unusual"),
+      kpi("Captchas asked", "verified_stud", full(n.captcha || 0), null, null, null, null, "before a risky action"),
+      kpi("Asked to log in again", "shield", full(n.reauth || 0), null, null, null, null, "stolen-looking or stale logins"),
+      kpi("Hourly limit hit", "warning", full(n.blocked || 0), null, null, null, null, "refused for a while"),
+    ]);
+    $("#xrs").value = cfg.sensitivity || "normal"; $("#xrm").value = cfg.reauth_minutes || 15;
+    const lk = $("#xrl"); lk.setAttribute("aria-checked", cfg.ip_lookup !== false);
+    lk.addEventListener("click", () => lk.setAttribute("aria-checked", lk.getAttribute("aria-checked") !== "true"));
+    $("#xrsave").addEventListener("click", async () => {
+      try { await rpc("risk_admin_set", { p_sensitivity: $("#xrs").value, p_reauth_minutes: +$("#xrm").value || 15, p_ip_lookup: lk.getAttribute("aria-checked") === "true" }); toast("Saved", "shield"); }
+      catch (e) { toast(secErr(e), "warning"); }
+    });
+    const users = (data.users || []).map((u) => ({ ...u, last: toDate(u.last) }));
+    table($("#xru"), { rows: () => users, sort: "top", dir: -1, per: 6, empty: "Nobody looks risky in this period.", cols: [
+      { key: "discord_id", label: "Trader", render: (u) => `<b>${esc(nameOf(u.discord_id))}</b><br><small class="muted">${esc((u.flagged ? u.flagged + " stopped · " : "") + ((u.reasons || []).map((r) => RISK_REASONS[r] || r).join(" · ") || "–"))}</small>` },
+      { key: "top", label: "Score", n: true, render: (u) => `<span class="pill ${u.top >= 60 ? "red" : u.top >= 30 ? "yellow" : "gray"}">${esc(u.top)}</span>` },
+      { key: "x", label: "", nosort: true, render: (u) => `<button class="btn g-red sm" type="button" data-end="${esc(u.discord_id)}" title="End every login of theirs">Sign out</button>` } ],
+      after: (h) => $$("[data-end]", h).forEach((b) => b.addEventListener("click", () => endSessions(b.dataset.end, v, here))) });
+    const acts = (data.actions || []).map((a) => ({ ...a, rank: (RISK_TIER[a.tier] || [0, 0, 0])[2] }));
+    table($("#xra"), { rows: () => acts, sort: "rank", dir: -1, per: 8, empty: "No actions set up.", cols: [
+      { key: "label", label: "Action" },
+      { key: "rank", label: "Tier", n: true, render: (a) => { const t = RISK_TIER[a.tier] || [a.tier, "gray"]; return `<span class="pill ${t[1]}">${esc(t[0])}</span>`; } },
+      { key: "per_10_min", label: "Captcha after", n: true, hide: true, render: (a) => (a.per_10_min ? esc(a.per_10_min) + " / 10 min" : "–") },
+      { key: "per_hour", label: "Hard limit", n: true, render: (a) => esc(a.per_hour) + " / h" } ] });
+    const evs = (data.events || []).map((e) => ({ ...e, at: toDate(e.at) }));
+    table($("#xre"), { rows: () => evs, sort: "at", dir: -1, per: 10, cls: "log", empty: "Nothing flagged in this period.", cols: [
+      { key: "at", label: "Time", render: (e) => fshort(e.at) + " " + ftime(e.at) },
+      { key: "discord_id", label: "Trader", render: (e) => esc(e.discord_id ? nameOf(e.discord_id) : "–") },
+      { key: "action", label: "Action", render: (e) => esc(label(e.action)) },
+      { key: "outcome", label: "Result", render: (e) => { const o = RISK_OUT[e.outcome] || [e.outcome, "gray"]; return `<span class="pill ${o[1]}">${esc(o[0])}</span>`; } },
+      { key: "score", label: "Score", n: true, hide: true },
+      { key: "reasons", label: "Why", nosort: true, hide: true, cls: "msg", render: (e) => reasonChips(e.reasons) },
+      { key: "device", label: "Device", hide: true, render: (e) => esc(deviceName(e.device)) },
+      { key: "ip", label: "IP", hide: true, render: (e) => esc(e.ip || "–") } ] });
+  }
+  async function endSessions(id, v, here) {
+    const ok = await confirmBox({ title: "End " + nameOf(id) + "'s sessions?", text: "Every login of theirs on the website is signed out. Protected actions stop at once, everything else within the hour. They are told by DM and can log in again.", ok: "End sessions", danger: true });
+    if (!ok) return;
+    try { const n = await rpc("risk_end_sessions", { p_discord_id: id }); toast(n ? "Signed out " + n + (n === 1 ? " login" : " logins") : "They had no open logins", "shield"); if (here()) loadRisk(v, here); }
+    catch (e) { toast(secErr(e), "warning"); }
+  }
   function browserName(ua) {
     ua = String(ua || "");
     if (!ua) return "–";

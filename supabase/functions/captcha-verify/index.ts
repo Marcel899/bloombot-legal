@@ -59,8 +59,10 @@ async function signingKey(kid: string): Promise<CryptoKey | null> {
   }
   return jwks.keys.get(kid) || null;
 }
-// The user id of a valid, unexpired login token, or null.
-async function userOf(jwt: string): Promise<string | null> {
+// The user and login session of a valid, unexpired login token, or null.
+type Login = { user: string; session: string | null };
+const sessionOf = (c: Record<string, unknown>) => typeof c.session_id === "string" ? c.session_id : null;
+async function userOf(jwt: string): Promise<Login | null> {
   const parts = jwt.split(".");
   if (parts.length !== 3 || jwt.length > 8192) return null;
   let head: Record<string, unknown>, claims: Record<string, unknown>;
@@ -77,7 +79,7 @@ async function userOf(jwt: string): Promise<string | null> {
       if (typeof claims.exp !== "number" || claims.exp * 1000 < Date.now()) return null;
       if (claims.role !== "authenticated" || typeof claims.sub !== "string") return null;
       if (typeof claims.iss === "string" && claims.iss !== SB_URL + "/auth/v1") return null;
-      return claims.sub;
+      return { user: claims.sub, session: sessionOf(claims) };
     }
   }
   // Older (HS256) tokens or a key we don't know: ask Supabase Auth.
@@ -87,7 +89,8 @@ async function userOf(jwt: string): Promise<string | null> {
     });
     if (!r.ok) return null;
     const u = await r.json();
-    return typeof u?.id === "string" ? u.id : null;
+    // Auth accepted the token, so its claims can be read as they are.
+    return typeof u?.id === "string" ? { user: u.id, session: sessionOf(claims) } : null;
   } catch { return null; }
 }
 
@@ -115,6 +118,17 @@ async function turnstileOk(token: string, action: string, ip: string): Promise<b
   }
 }
 
+async function rpc(fn: string, args: Record<string, unknown>): Promise<unknown> {
+  const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, {
+    method: "POST",
+    headers: { apikey: SERVICE, Authorization: "Bearer " + SERVICE, "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!r.ok) throw new Error(fn + " HTTP " + r.status + " " + (await r.text()).slice(0, 200));
+  return await r.json();
+}
+
 Deno.serve(async (req) => {
   const head = { ...cors(req), "Content-Type": "application/json" };
   const reply = (body: Record<string, unknown>, status = 200) => new Response(JSON.stringify(body), { status, headers: head });
@@ -135,23 +149,21 @@ Deno.serve(async (req) => {
   if (!token || token.length > 2048 || !ACTION.test(action)) return reply({ ok: false, error: "No captcha answer." }, 400);
 
   const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
-  const [user, ok] = await Promise.all([userOf(jwt), turnstileOk(token, action, ip)]);
-  if (!user) return reply({ ok: false, error: "Log in again and retry." }, 401);
+  const [login, ok] = await Promise.all([userOf(jwt), turnstileOk(token, action, ip)]);
+  if (!login) return reply({ ok: false, error: "Log in again and retry." }, 401);
+  const user = login.user;
   if (ok === null) return reply({ ok: false, error: "Couldn't reach the captcha service. Try again." }, 502);
 
-  let result = "";
+  let result: unknown = "";
   try {
-    const r = await fetch(SB_URL + "/rest/v1/rpc/captcha_passed", {
-      method: "POST",
-      headers: { apikey: SERVICE, Authorization: "Bearer " + SERVICE, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_user: user, p_ok: ok }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!r.ok) throw new Error("captcha_passed HTTP " + r.status + " " + (await r.text()).slice(0, 200));
-    result = await r.json();
+    result = await rpc("captcha_passed", { p_user: user, p_ok: ok });
   } catch (e) {
     console.error("captcha_passed", e);
     return reply({ ok: false, error: "Couldn't save that. Try again." }, 500);
+  }
+  // A solved check also clears an "unusual login" flag on this session (sql/risk.sql).
+  if (result === "passed" && login.session) {
+    await rpc("risk_captcha_cleared", { p_user: user, p_session: login.session }).catch((e) => console.warn("risk_captcha_cleared", e));
   }
   if (result === "throttled") return reply({ ok: false, error: "Too many tries. Wait an hour and try again." }, 429);
   return reply(result === "passed" ? { ok: true } : { ok: false, error: "That didn't work. Try again." });
