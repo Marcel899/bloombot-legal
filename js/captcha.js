@@ -61,6 +61,8 @@
       document.body.appendChild(wrap);
       box.focus();
       var widget = null, finished = false;
+      // Turnstile actions: 1-32 letters, digits, _ or -. The server checks the token was made for it.
+      var act = o.test ? "test" : (/^[A-Za-z0-9_-]{1,32}$/.test(o.action || "") ? o.action : "check");
       function finish(ok) {
         if (finished) return;
         finished = true;
@@ -81,14 +83,14 @@
         if (finished) return;
         widget = window.turnstile.render(slot, {
           sitekey: o.siteKey,
-          action: o.action || "check",
+          action: act,
           theme: document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark",
           callback: function (token) {
             err.hidden = true;
             fetch(SB + "/functions/v1/captcha-verify", {
               method: "POST",
               headers: { "Content-Type": "application/json", Authorization: "Bearer " + o.accessToken, apikey: o.apiKey },
-              body: JSON.stringify({ token: token }),
+              body: JSON.stringify({ token: token, action: act }),
             }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (j) {
               if (j && j.ok) finish(true);
               else { fail((j && j.error) || "That didn't work. Try again."); try { window.turnstile.reset(widget); } catch (e) { /* fine */ } }
@@ -111,8 +113,8 @@
         if (res.status !== 400 && res.status !== 500) return res;
         return res.clone().text().then(function (body) {
           if (body.indexOf("captcha:required") < 0) return res;
-          var reason = "";
-          try { reason = JSON.parse(body).details || ""; } catch (e) { /* plain text */ }
+          var reason = "", action = "";
+          try { var j = JSON.parse(body); reason = j.details || ""; action = j.hint || ""; } catch (e) { /* plain text */ }
           var sb = getClient();
           if (!sb) return res;
           return Promise.all([
@@ -120,7 +122,7 @@
             sb.auth.getSession().then(function (r) { return r.data && r.data.session ? r.data.session.access_token : null; }),
           ]).then(function (v) {
             if (!v[0] || !v[1]) return res;
-            return solve({ siteKey: v[0], accessToken: v[1], apiKey: apiKey, reason: reason }).then(function (ok) {
+            return solve({ siteKey: v[0], accessToken: v[1], apiKey: apiKey, reason: reason, action: action }).then(function (ok) {
               return ok ? base(input, init) : res; // the first try was rolled back, so sending it again is safe
             });
           });

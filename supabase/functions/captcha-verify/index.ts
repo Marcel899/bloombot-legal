@@ -5,13 +5,18 @@
 // Answers { ok: true } or { ok: false, error }.
 //
 // Secrets (Supabase dashboard > Edge Functions > Secrets):
-//   TURNSTILE_SECRET   required: the secret key of the Turnstile widget
+//   TURNSTILE_SECRET     required: the secret key of the Turnstile widget
+//   TURNSTILE_HOSTNAMES  optional: comma-separated hostnames a token may come from
+//                        (default bloombot-gtd.vercel.app)
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const SECRET = Deno.env.get("TURNSTILE_SECRET") || "";
 const ORIGINS = new Set(["https://bloombot-gtd.vercel.app"]);
-const HOSTS = new Set(["bloombot-gtd.vercel.app"]);
+const HOSTS = new Set((Deno.env.get("TURNSTILE_HOSTNAMES") || "bloombot-gtd.vercel.app")
+  .split(",").map((h) => h.trim().toLowerCase()).filter(Boolean));
+// Actions the site asks for (js/captcha.js): a plain check, the owner's test, and the gated actions.
+const ACTION = /^[A-Za-z0-9_-]{1,32}$/;
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -38,12 +43,15 @@ Deno.serve(async (req) => {
   const { data: who, error: authErr } = await sb.auth.getUser(jwt);
   if (authErr || !who?.user) return reply({ ok: false, error: "Log in again and retry." }, 401);
 
-  let token = "";
+  let token = "", action = "";
   try {
     const body = await req.json();
     token = typeof body?.token === "string" ? body.token : "";
+    action = typeof body?.action === "string" ? body.action : "";
   } catch { /* empty body */ }
-  if (!token || token.length > 4096) return reply({ ok: false, error: "No captcha answer." }, 400);
+  if (!token || token.length > 2048) return reply({ ok: false, error: "No captcha answer." }, 400);
+  if (!ACTION.test(action)) return reply({ ok: false, error: "No captcha answer." }, 400);
+  if (!HOSTS.size) return reply({ ok: false, error: "The captcha isn't set up yet." }, 503);
 
   let ok = false;
   try {
@@ -51,12 +59,16 @@ Deno.serve(async (req) => {
     const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
     if (ip) form.set("remoteip", ip);
     const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST", body: form, signal: AbortSignal.timeout(8000),
+      method: "POST", body: form, signal: AbortSignal.timeout(10_000),
     });
+    if (!r.ok) throw new Error("siteverify HTTP " + r.status);
     const out = await r.json().catch(() => ({}));
-    // A token from another site using the same key isn't ours.
-    ok = out.success === true && (!out.hostname || HOSTS.has(out.hostname));
-    if (!ok) console.warn("turnstile", out["error-codes"], out.hostname);
+    // Fail closed: the token must be good, from our site, and for the action the page asked for.
+    // Cloudflare refuses a token used twice (timeout-or-duplicate).
+    ok = out.success === true
+      && typeof out.hostname === "string" && HOSTS.has(out.hostname.toLowerCase())
+      && out.action === action;
+    if (!ok) console.warn("turnstile", out["error-codes"], out.hostname, out.action, action);
   } catch (e) {
     console.warn("turnstile unreachable", e);
     return reply({ ok: false, error: "Couldn't reach the captcha service. Try again." }, 502);

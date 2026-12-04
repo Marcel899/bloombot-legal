@@ -24,6 +24,8 @@ create table if not exists public.captcha_config (
   updated_at   timestamptz not null default now()
 );
 insert into public.captcha_config (id) values (true) on conflict do nothing;
+-- Bloombot's Turnstile widget (public site key). Still off until an owner tests it.
+update public.captcha_config set site_key = '0x4AAAAAAGgCa1KnyEf75q_d' where id and site_key is null;
 
 -- Most of one action in 10 minutes before a captcha.
 create table if not exists public.captcha_limits (
