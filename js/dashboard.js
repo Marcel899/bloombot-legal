@@ -1,4 +1,4 @@
-/* Server dashboard: owners and administrators change Bloombot's /config settings. */
+/* Server dashboard: owners and people with Administrator or Manage Server change Bloombot's /config settings. */
 (() => {
   const $ = id => document.getElementById(id);
   const { el } = BB;

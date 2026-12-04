@@ -1189,18 +1189,18 @@ open("messages.html", "w").write(page("Bloombot Messages", "Private messages bet
 
 # ── Server dashboard ─────────────────────────────────────────────────────
 JSVER["dashboard"] = hashlib.md5(open("js/dashboard.js", "rb").read()).hexdigest()[:8]
-dash_body = hero("gear", "Server dashboard", "Change Bloombot's settings for your server without typing a command. For server owners and administrators.", "t_dash") + f"""<main class="wrap dash" id="main">
+dash_body = hero("gear", "Server dashboard", "Change Bloombot's settings for your server without typing a command. For server owners and anyone with Manage Server.", "t_dash") + f"""<main class="wrap dash" id="main">
 <section class="panel login" id="dlogin" hidden>
 <img class="login-icon" src="img/shield.png" alt="">
 <h2>Log in to manage your servers</h2>
-<p>We check you're the owner or an administrator of a server before showing its settings.</p>
+<p>We check you're the owner of a server, or have Administrator or Manage Server there, before showing its settings.</p>
 <button class="brick green" type="button" data-login>Log in</button>
 </section>
 <div class="skel-grid sk-prof" id="dloading" aria-busy="true" aria-label="Loading"><div class="skel"><i></i><i></i><i></i></div></div>
 <section class="panel login" id="dempty" hidden>
 <img class="login-icon" src="img/envelope.png" alt="">
 <h2 id="dempty-t">No servers to manage yet</h2>
-<p>You'll see every server where you're the owner or an administrator and Bloombot is a member. New servers show up within a few minutes.</p>
+<p>You'll see every server where Bloombot is a member and you're the owner or have Administrator or Manage Server. New servers show up within a few minutes.</p>
 <a class="brick discord" href="{INVITE}">{DISCORD_SVG}Add Bloombot to a server</a>
 </section>
 <div class="dgrid" id="dmain" hidden>
