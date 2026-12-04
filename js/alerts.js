@@ -29,7 +29,7 @@
   BB.alertDialog = async (it, done) => {
     if (!it || !ready()) return;
     let data;
-    try { data = await rpc("alert_list"); }
+    try { data = (await rpc("alert_list")) || {}; }
     catch (e) {
       BB.toast(errText(e), "bad", codeOf(e) === "alert:profile" ? { title: "No account yet", action: { label: "Create it", run: () => { location.href = "profile.html#edit"; } } } : {});
       return;
@@ -193,7 +193,7 @@
   let values = [], byName = new Map();
   async function drawList() {
     let data;
-    try { data = await rpc("alert_list"); }
+    try { data = (await rpc("alert_list")) || {}; }
     catch (e) {
       page.replaceChildren(el("p", "hint", errText(e)));
       if (codeOf(e) === "alert:profile") { const a = el("a", "brick green sm", "Create your account"); a.href = "profile.html#edit"; page.append(a); }
