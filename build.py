@@ -62,9 +62,13 @@ HEAD = """<!doctype html>
 <meta name="color-scheme" content="dark">
 <meta name="darkreader-lock">
 <link rel="icon" href="img/favicon.png">
+<link rel="preconnect" href="https://rkzgsndfzzgezoltddvx.supabase.co" crossorigin>
+<link rel="preload" href="/fonts/nunito-latin-166202.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/fredoka-latin-9591ef.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v={ver}">
 <script src="js/theme.js?v={themever}"></script>
 <script defer src="js/supabase.js?v=2.45.4"></script>
+<script defer src="js/captcha.js?v={capver}"></script>
 <script defer src="js/app.js?v={appver}"></script>
 <script defer src="js/site.js?v={sitever}"></script>
 <script defer src="js/giveaway.js?v={gwver}"></script>
@@ -181,6 +185,7 @@ THEMEVER = hashlib.md5(open("js/theme.js", "rb").read()).hexdigest()[:8]
 GWVER = hashlib.md5(open("js/giveaway.js", "rb").read()).hexdigest()[:8]
 CKVER = hashlib.md5(open("js/consent.js", "rb").read()).hexdigest()[:8]
 TRVER = hashlib.md5(open("js/track.js", "rb").read()).hexdigest()[:8]
+CAPVER = hashlib.md5(open("js/captcha.js", "rb").read()).hexdigest()[:8]
 
 
 def _news_attr():
@@ -195,7 +200,7 @@ def page(title, desc, body, cur="", path="", index=True, ld="", kw=""):
     kw = kw or PAGE_KW.get(path, "")
     return (HEAD.format(title=title, desc=desc, support=SUPPORT, ver=VER, base=BASE, path=path,
                         invite=INVITE, dsvg=DISCORD_SVG, nav=nav, sburl=SUPABASE_URL, sbkey=SUPABASE_KEY,
-                        appver=APPVER, themever=THEMEVER, sitever=SITEVER, gwver=GWVER, ckver=CKVER, trver=TRVER,
+                        appver=APPVER, themever=THEMEVER, sitever=SITEVER, gwver=GWVER, ckver=CKVER, trver=TRVER, capver=CAPVER,
                         robots="index, follow, max-image-preview:large" if index else "noindex, follow",
                         ld=ld, keywords=(kw + ", " if kw else "") + KEYWORDS)
             + body + FOOT.replace('<a href="news.html">News</a>', f'<a href="news.html"{_news_attr()}>News</a>', 1).replace("{support}", SUPPORT).replace("{invite}", INVITE).replace("{dsvg}", DISCORD_SVG))
@@ -724,8 +729,8 @@ values_body = hero("dollar", "Values", "Every Garden Tower Defense unit and game
 <div class="chips vview" role="group" aria-label="Layout"><button class="chip on" type="button" data-view="grid" aria-label="Cards" title="Cards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span class="vv-t">Cards</span></button><button class="chip" type="button" data-view="list" aria-label="List" title="List"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zM4 10.5h16v3H4zM4 16h16v3H4z"/></svg><span class="vv-t">List</span></button></div>
 </section>
 <div class="vinfo"><span id="vcount"></span><span id="vupdated"></span></div>
-<div class="skel-grid sk-vals" id="vloading" aria-busy="true" aria-label="Loading"><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div></div>
 <p class="credit"><img src="img/dollar.png" alt="">Values come from the <a href="https://sites.google.com/view/garden-td-values/main-page" target="_blank" rel="noopener">official Garden TD value list</a>. Bloombot copies them every few minutes and adds trend charts.</p>
+<div class="skel-grid sk-vals" id="vloading" aria-busy="true" aria-label="Loading"><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div></div>
 <div class="vgrid" id="vgrid"></div>
 <button class="brick dark more-btn" type="button" id="vmore" hidden>Show more</button>
 <p class="empty" id="vnone" hidden>No unit matches that.</p>
@@ -1266,11 +1271,12 @@ ADMIN_HTML = f"""<!doctype html>
 <link rel="stylesheet" href="fonts/fonts.css?v=1">
 <link rel="stylesheet" href="admin.css?v={ADMVER['css']}">
 <script defer src="js/supabase.js?v=2.45.4"></script>
+<script defer src="js/captcha.js?v={CAPVER}"></script>
 <script defer src="js/admin-charts.js?v={ADMVER['charts']}"></script>
 <script defer src="js/admin.js?v={ADMVER['app']}"></script>
 </head>
 <body class="booting">
-<div class="gate" id="gate"><div class="gbox"><img class="gflower" src="img/flower.png" alt=""><h1 id="gtitle">Bloombot Admin</h1><p id="gtext">Checking your login…</p><div class="gload" id="gloading"><i></i><i></i><i></i></div><button class="brick" id="glogin" type="button" hidden>Log in with Discord</button><a class="gback" href="./">Back to the website</a></div></div>
+<div class="gate" id="gate"><div class="gbox"><img class="gflower" src="img/flower.png" alt=""><h1 id="gtitle">Bloombot Admin</h1><p id="gtext">Checking your login…</p><div class="gload" id="gloading"><i></i><i></i><i></i></div><form class="gmfa" id="gmfa" hidden autocomplete="off"><img class="gqr" id="gqr" alt="QR code to scan with your authenticator app" width="180" height="180" hidden><p class="gsecret" id="gsecret" hidden></p><label class="gcode-l" for="gcode">6-digit code from your authenticator app</label><input class="gcode" id="gcode" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required><p class="gerr" id="gerr" role="alert" hidden></p><div class="gacts"><button class="brick" type="submit" id="gok">Verify</button><button class="gskip" type="button" id="gskip" hidden>Skip for now</button></div></form><button class="brick" id="glogin" type="button" hidden>Log in with Discord</button><a class="gback" href="./">Back to the website</a></div></div>
 <div class="app">
 <aside class="side" aria-label="Admin menu">
 <a class="brand" href="#overview"><img class="flower" src="img/flower.png" alt=""><img class="word" src="img/logo.webp" alt="Bloombot"><span class="tag weld g-red">Admin</span></a>

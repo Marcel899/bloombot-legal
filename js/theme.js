@@ -23,6 +23,9 @@
   f.href = "/fonts/fonts.css?v=1";
   document.head.appendChild(f);
   apply(saved() === "light" ? "light" : "dark");
+  /* signed in or not, as far as this browser knows: pages size their loading
+     state for it so nothing below jumps when the real answer arrives */
+  try { root.setAttribute("data-auth", localStorage.getItem("sb-rkzgsndfzzgezoltddvx-auth-token") ? "in" : "out"); } catch (e) {}
   /* "Match my banner": the last banner colours, before the first paint (js/app.js checks them after sign-in) */
   try {
     var bt = localStorage.getItem("bb_bantheme") === "1" && localStorage.getItem("bb_bantheme_k");

@@ -185,6 +185,11 @@
   const T_TITLES = { ok: "Done", bad: "Something went wrong", info: "Heads up", wait: "Working on it" };
   const T_TIME = { ok: 3400, bad: 6500, info: 4200, wait: 0 };
   const T_MAX = 3;
+  /* Is this login a site owner at all (menu link, Owner rank)? am_site_owner from
+     sql/admin-security.sql ignores two-step verification, which only owner actions need;
+     before that SQL is run, is_site_owner answers. Every owner action is still checked
+     by Supabase itself. */
+  BB.ownerCheck = () => BB.sb.rpc("am_site_owner").then(({ data, error }) => (error ? BB.sb.rpc("is_site_owner").then((r) => r.data) : data));
   BB.toast = (text, kind = "ok", opts = {}) => {
     if (!T_ICONS[kind]) kind = "ok";
     let box = document.getElementById("toasts");
@@ -1085,7 +1090,7 @@
       link("dashboard.html", "shield", "Server dashboard"),
       out);
     /* owner-only link; Supabase also checks on every giveaway call */
-    BB.sb.rpc("is_site_owner").then(({ data }) => {
+    BB.ownerCheck().then((data) => {
       if (data !== true) return;
       const adm = link("admin.html", "admin_panel", "Admin panel");
       out.before(adm, sep());
@@ -1647,7 +1652,7 @@
       if (!ids) ids = new Set(BB.OWNER_IDS);
       if (k) {
         try {
-          const { data } = await BB.sb.rpc("is_site_owner");
+          const data = await BB.ownerCheck();
           if (data === true) ids.add(String(k)); else if (data === false) ids.delete(String(k));
         } catch (e) { /* keep what we have */ }
       }
@@ -2145,7 +2150,8 @@
       burger.setAttribute("aria-expanded", String(open));
     };
     if (!window.supabase || !C.url) { setSession(null); return; }
-    BB.sb = window.supabase.createClient(C.url, C.key);
+    /* js/captcha.js: a risky action Supabase stops with "captcha:required" gets a check, then goes through */
+    BB.sb = window.supabase.createClient(C.url, C.key, window.BBCaptcha ? { global: { fetch: window.BBCaptcha.wrapFetch(() => BB.sb, C.key) } } : undefined);
     BB.sb.auth.onAuthStateChange((event, s) => {
       if (event === "TOKEN_REFRESHED" && BB.ready) { BB.session = s; return; }
       setTimeout(() => setSession(s), 0);

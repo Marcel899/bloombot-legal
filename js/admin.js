@@ -50,7 +50,8 @@
     const { data, error } = await sb.rpc(fn, args || {});
     if (error) throw new Error(error.message || "Request failed");
     if (data && data.error) {
-      if (/session|not logged|not an owner/.test(data.error)) gate(data.error);
+      if (data.error === "two-step needed") { if (!locked) lock("Enter a new two-step code"); }
+      else if (/session|not logged|not an owner/.test(data.error)) gate(data.error);
       throw new Error(data.error);
     }
     return data;
@@ -323,7 +324,7 @@
   const NAV = [
     ["Dashboard", [["overview", "Overview", "gem"], ["analytics", "Analytics", "chart_up"], ["users", "Users", "task_user"]]],
     ["Bot", [["ads", "Trade ads", "swap"], ["commands", "Commands", "lightning"], ["moderation", "Moderation", "shield"], ["servers", "Servers", "discord_stud_white"], ["values", "Values & demand", "dollar"], ["giveaways", "Giveaways", "gift"], ["advent", "Advent prizes", "gift"]]],
-    ["Site & system", [["website", "Website", "task_about"], ["logs", "Activity log", "task_addbot"], ["system", "System health", "lightning"], ["dms", "Message reports", "report"], ["reports", "Reports", "calculator"]]],
+    ["Site & system", [["website", "Website", "task_about"], ["logs", "Activity log", "task_addbot"], ["system", "System health", "lightning"], ["security", "Security", "shield"], ["dms", "Message reports", "report"], ["reports", "Reports", "calculator"]]],
     ["Open on the website", [["x-values", "Value list", "dollar", "values.html"], ["x-trades", "Trade ads", "swap", "trades.html"], ["x-strat", "Strategies", "bullseye", "strategies.html"], ["x-dash", "Server dashboard", "gear", "dashboard.html"]]],
   ];
   const PAGES = {};
@@ -1486,14 +1487,14 @@
     v.innerHTML = `<div class="phead"><div><h1>System health</h1><p>Bot uptime, data freshness, errors and response times.</p></div><div class="acts"><button class="btn g-dark" type="button" id="sref"><img src="img/clock.png" alt="">Refresh</button></div></div>
       <section class="card"><div class="row"><span class="st ${on.state === "good" ? "good live" : on.state === "crit" ? "crit" : "warn"}"><i></i></span><div class="grow"><b>${on.state === "good" ? "Bloombot is running" : on.state === "crit" ? "Bloombot isn't checking in" : on.state === "unknown" ? "No data from the bot yet" : "Bloombot is starting"}</b><small class="muted">${st ? "Last check-in " + ago(toDate(st.updated_at)) : NO_BOT[1]}</small></div></div></section>
       <div id="sk" class="mt"></div>
-      <div class="grid g-21 mt"><section class="card"><div class="ch"><div class="hl"><h2><img src="img/lightning.png" alt="">Command response time, 30 days</h2><p>Average per day</p></div></div><div id="slat"></div></section>
+      <div class="grid g-21 mt"><section class="card"><div class="ch"><div class="hl"><h2><img src="img/lightning.png" alt="">Command response time, 30 days</h2><p>Average time until a reply shows, per day (before 5 Dec 2026: until the command finished)</p></div></div><div id="slat"></div></section>
         <section class="card"><div class="ch"><h2><img src="img/shield.png" alt="">Services</h2></div><div id="ssv"></div></section></div>
       <div class="grid g2 mt"><section class="card"><div class="ch"><h2><img src="img/warning.png" alt="">Command errors, 30 days</h2></div><div id="serc"></div></section>
         <section class="card"><div class="ch"><div class="hl"><h2><img src="img/warning.png" alt="">Latest errors</h2><p>Since the bot last started</p></div></div><div id="serr"></div></section></div>`;
     const err24 = ev.filter((e) => Date.now() - toDate(e.at) < DAY).length;
     renderKpis($("#sk"), [
       kpi("Running for", "clock", uptimeText(), null, null, null, null, st && st.data.started_at ? "since " + fdate(toDate(st.data.started_at)) + " " + ftime(toDate(st.data.started_at)) : ""),
-      kpi("Avg. response, today", "lightning", D.cmdMs[D.N - 1] ? full(D.cmdMs[D.N - 1]) + " ms" : "–", null, null, D.cmdMs.slice(-30), "#3987e5", "slash commands"),
+      kpi("Avg. response, today", "lightning", D.cmdMs[D.N - 1] ? full(D.cmdMs[D.N - 1]) + " ms" : "–", null, null, D.cmdMs.slice(-30), "#3987e5", "until the first reply shows"),
       kpi("Errors, 24h", "warning", full(err24), null, null, null, null, "reported to the dev log"),
       kpi("Version", "gear", st ? esc(st.data.version || "–") : "–", null, null, null, null, st ? "Python " + esc(st.data.python || "") + " · discord.py " + esc(st.data.discord_py || "") : ""),
     ]);
@@ -1507,6 +1508,142 @@
     } else empty($("#serr"), "No errors", st ? "Nothing went wrong since the bot last started." : NO_BOT[1]);
     $("#sref").addEventListener("click", () => refresh(true));
   };
+
+  // SECURITY (sql/admin-security.sql, sql/captcha.sql)
+  const CAP_REASONS = { flagged: "flagged by an owner", new_account: "new login", reported: "reported by others", too_fast: "too many, too fast" };
+  const CAP_ACTIONS = { message: "Messages and offers", trade_ad: "Trade ads", strategy: "Strategies", advent: "Advent doors", report: "Message reports" };
+  const secErr = (e) => ({
+    "admin:mfa_first": "Turn on two-step for your own account first.",
+    "captcha:test_first": "Press Test and solve the captcha once first (it counts for 30 minutes).",
+    "captcha:bad_key": "That doesn't look like a Turnstile site key.",
+    "captcha:bad_id": "Type a Discord user ID (15 to 22 digits).",
+  }[(String(e && e.message || e).match(/(admin|captcha):[a-z_]+/) || [""])[0]] || String(e && e.message || e));
+  const missingFn = (e) => /could not find the function|schema cache/i.test(String(e && e.message || e));
+  R.security = async (v) => {
+    v.innerHTML = `<div class="phead"><div><h1>Security</h1><p>Two-step verification for owners, admin sign-ins, and the captcha for suspect traders.</p></div><div class="acts"><button class="btn g-dark" type="button" id="xref"><img src="img/clock.png" alt="">Refresh</button></div></div>
+      <div class="grid g2"><section class="card"><div class="ch"><h2><img src="img/shield.png" alt="">Two-step verification</h2></div><div id="xmfa">${skel(3)}</div></section>
+        <section class="card"><div class="ch"><div class="hl"><h2><img src="img/task_user.png" alt="">Admin sign-ins</h2><p>Last 30. Not you? Log out everywhere in Discord and turn on two-step.</p></div></div><div id="xlog">${skel(4)}</div></section></div>
+      <section class="card mt"><div class="ch"><div class="hl"><h2><img src="img/verified_stud.png" alt="">Captcha</h2><p>Cloudflare Turnstile, asked before a risky action on the website. The bot is never asked.</p></div></div><div id="xcap">${skel(4)}</div></section>
+      <div class="grid g2 mt"><section class="card"><div class="ch"><div class="hl"><h2><img src="img/warning.png" alt="">Flagged traders</h2><p>They solve a captcha before messages, ads, strategies, doors and reports.</p></div></div><div id="xflag">${skel(3)}</div></section>
+        <section class="card"><div class="ch"><div class="hl"><h2><img src="img/clock.png" alt="">Recent checks</h2><p>Last 30 days</p></div></div><div id="xclog">${skel(4)}</div></section></div>`;
+    $("#xref").addEventListener("click", () => R.security(v));
+    const here = () => location.hash === "#security";
+    // ---- two-step ----
+    let sec = S.sec || {}, factor = null;
+    try { sec = (await rpc("owner_security")) || {}; S.sec = sec; factor = await verifiedFactor(); }
+    catch (e) { if (!here()) return; empty($("#xmfa"), missingFn(e) ? "Setup not finished" : "Couldn't load", missingFn(e) ? "Run admin-security.sql in Supabase, then reload." : e.message); }
+    if (!here()) return;
+    if (sec.owner) {
+      const hrs = sec.fresh_hours || 12;
+      $("#xmfa").innerHTML = `<div class="rows">
+        <div class="row"><span class="st ${factor ? "good" : "warn"}"><i></i></span><div class="grow"><b>${factor ? "On for your account" : "Off for your account"}</b><small>${factor ? esc("Authenticator added " + fdate(toDate(factor.created_at)) + ". Owner powers on the website need a code from the last " + hrs + " hours.") : "Anyone who gets into your Discord account could use the admin panel."}</small></div>${factor ? '<button class="btn g-dark sm" type="button" id="xoff">Remove</button>' : '<button class="btn g-green sm" type="button" id="xon">Set up</button>'}</div>
+        <div class="row"><div class="grow"><b>Require it for every owner</b><small>Owners without it can't open this panel or use owner powers until they set it up.</small></div><button class="tog" type="button" role="switch" id="xreq" aria-checked="${!!sec.required}" aria-label="Require two-step for every owner"></button></div>
+        <div class="row"><div class="grow"><b>Idle lock</b><small>After 30 minutes without use this panel locks and asks for a code${factor ? "" : " (or a fresh Discord login)"}.</small></div><span class="pill green">On</span></div></div>`;
+      const on = $("#xon"), off = $("#xoff");
+      if (on) on.addEventListener("click", async () => {
+        let ok = false;
+        try { ok = await mfaEnroll(false); } catch (e) { toast("Couldn't set it up: " + e.message, "warning"); }
+        codeDone();
+        document.body.classList.remove("gated"); $("#gate").hidden = true;
+        if (ok) R.security(v);
+      });
+      if (off) off.addEventListener("click", async () => {
+        if (sec.required) { toast("Turn off “Require it for every owner” first.", "warning"); return; }
+        const r = await confirmBox({ title: "Remove two-step verification?", text: "Your account goes back to Discord login only. You can set it up again any time.", ok: "Remove", danger: true });
+        if (!r) return;
+        const { error } = await sb.auth.mfa.unenroll({ factorId: factor.id });
+        if (error) { toast("Not removed: " + error.message, "warning"); return; }
+        await sb.auth.refreshSession().catch(() => {});
+        toast("Two-step verification removed", "shield");
+        R.security(v);
+      });
+      $("#xreq").addEventListener("click", async (e) => {
+        const b = e.currentTarget, want = b.getAttribute("aria-checked") !== "true";
+        try { await rpc("owner_require_mfa", { p_on: want }); b.setAttribute("aria-checked", want); sec.required = want; toast(want ? "Two-step is now required for owners" : "Two-step is optional again", "shield"); }
+        catch (er) { toast(secErr(er), "warning"); }
+      });
+    }
+    // ---- sign-in log ----
+    rpc("admin_access_list").then((rows) => {
+      if (!here()) return;
+      const list = (rows || []).map((r) => ({ ...r, at: toDate(r.at) }));
+      table($("#xlog"), { rows: () => list, sort: "at", dir: -1, per: 8, cls: "log", empty: "No sign-ins logged yet.", cols: [
+        { key: "at", label: "Time", render: (r) => fshort(r.at) + " " + ftime(r.at) },
+        { key: "discord_id", label: "Owner", render: (r) => esc(nameOf(r.discord_id)) },
+        { key: "aal", label: "Two-step", render: (r) => (r.aal === "aal2" ? '<span class="pill green">yes</span>' : '<span class="pill gray">no</span>') },
+        { key: "ip", label: "IP", hide: true, render: (r) => esc(r.ip || "–") },
+        { key: "agent", label: "Browser", hide: true, cls: "msg", nosort: true, render: (r) => esc(browserName(r.agent)) } ] });
+    }, (e) => { if (here()) empty($("#xlog"), missingFn(e) ? "Setup not finished" : "Couldn't load", missingFn(e) ? "Run admin-security.sql in Supabase." : e.message); });
+    // ---- captcha ----
+    let cap;
+    try { cap = await rpc("captcha_admin"); }
+    catch (e) {
+      if (!here()) return;
+      const t = missingFn(e) ? ["Setup not finished", "Run captcha.sql in Supabase, then reload."] : ["Couldn't load", e.message];
+      empty($("#xcap"), ...t); empty($("#xflag"), ...t); empty($("#xclog"), ...t);
+      return;
+    }
+    if (!here()) return;
+    const cfg = cap.config || {}, wk = cap.week || {};
+    $("#xcap").innerHTML = `<div class="grid g2"><div>
+        <div class="field"><label for="xkey">Turnstile site key</label><input class="inp" id="xkey" autocomplete="off" spellcheck="false" placeholder="0x4AAAAAAA…"><small>Cloudflare dashboard › Turnstile › your widget. The secret key goes in the edge function's secrets, never here.</small></div>
+        <div class="field"><label for="xmin">One solve counts for (minutes)</label><input class="inp" id="xmin" type="number" min="5" max="1440" step="5"></div>
+        <div class="row" style="flex-wrap:wrap"><button class="btn g-dark" type="button" id="xtest">Test</button><button class="btn g-blue" type="button" id="xsave">Save key</button><span class="sp grow"></span><b class="muted" id="xstate"></b><button class="tog" type="button" role="switch" id="xen" aria-label="Captcha on"></button></div>
+        <p class="muted mt"><small>Turning it on needs a Test you solved in the last 30 minutes, so a wrong key can't lock traders out.</small></p></div>
+      <div><div class="rows">
+        <div class="row"><div class="grow"><b>Who is asked</b><small>Flagged traders, logins less than a day old, traders 2 or more people reported this week, and anyone over these limits in 10 minutes:</small></div></div>
+        <div class="row"><div class="chips">${Object.entries(cap.limits || {}).map(([a, n]) => `<span class="chip">${esc(CAP_ACTIONS[a] || a)}: ${esc(n)}</span>`).join("")}</div></div>
+        <div class="row"><div class="grow"><b>This week</b><small>${full(wk.passed || 0)} solved · ${full(wk.failed || 0)} failed · ${full(wk.throttled || 0)} blocked for too many tries</small></div></div></div></div></div>`;
+    const key = $("#xkey"), en = $("#xen");
+    key.value = cfg.site_key || ""; $("#xmin").value = cfg.pass_minutes || 60;
+    const showState = (c) => { en.setAttribute("aria-checked", !!c.enabled); $("#xstate").textContent = c.enabled ? "On" : "Off"; };
+    showState(cfg);
+    const save = async (enabled) => {
+      try { const c = await rpc("captcha_admin_set", { p_enabled: enabled, p_site_key: key.value.trim() || null, p_pass_minutes: +$("#xmin").value || 60 }); Object.assign(cfg, c); showState(c); return true; }
+      catch (e) { toast(secErr(e), "warning"); return false; }
+    };
+    $("#xsave").addEventListener("click", async () => { if (await save(!!cfg.enabled && !!key.value.trim())) toast("Saved", "verified_stud"); });
+    en.addEventListener("click", async () => { const want = !cfg.enabled; if (await save(want)) toast(want ? "Captcha is on" : "Captcha is off", "shield"); });
+    $("#xtest").addEventListener("click", async () => {
+      if (!window.BBCaptcha) { toast("The captcha script didn't load. Reload the page.", "warning"); return; }
+      if ((key.value.trim() || null) !== (cfg.site_key || null)) { if (!(await save(false))) return; }
+      if (!cfg.site_key) { toast("Add the site key first.", "warning"); return; }
+      const { data } = await sb.auth.getSession();
+      const ok = await window.BBCaptcha.solve({ siteKey: cfg.site_key, accessToken: data.session && data.session.access_token, apiKey: SB_KEY, test: true });
+      toast(ok ? "It works. You can turn the captcha on now." : "Test not finished", ok ? "verified_stud" : "warning");
+    });
+    // ---- flags ----
+    const flags = (cap.flags || []).map((f) => ({ ...f, at: toDate(f.at), until: toDate(f.until) }));
+    $("#xflag").innerHTML = `<form class="filters" id="xff"><input class="inp" id="xfid" inputmode="numeric" placeholder="Discord user ID" aria-label="Discord user ID" style="flex:1;min-width:150px"><input class="inp" id="xfr" maxlength="200" placeholder="Reason (optional)" aria-label="Reason" style="flex:1;min-width:130px"><select class="sel" id="xfh" aria-label="How long"><option value="24">1 day</option><option value="168" selected>7 days</option><option value="720">30 days</option><option value="">Until removed</option></select><button class="btn g-red sm" type="submit">Flag</button></form><div id="xft"></div>`;
+    table($("#xft"), { rows: () => flags, per: 8, empty: "Nobody is flagged.", cols: [
+      { key: "discord_id", label: "Trader", render: (f) => esc(nameOf(f.discord_id)) },
+      { key: "reason", label: "Reason", cls: "msg", render: (f) => esc(f.reason || "–"), hide: true },
+      { key: "until", label: "Until", render: (f) => (f.until ? fdate(f.until) : "removed") },
+      { key: "x", label: "", nosort: true, render: (f) => `<button class="btn g-dark sm" type="button" data-unflag="${esc(f.discord_id)}">Remove</button>` } ],
+      after: (h) => $$("[data-unflag]", h).forEach((b) => b.addEventListener("click", async () => {
+        try { await rpc("captcha_flag", { p_discord_id: b.dataset.unflag, p_on: false }); toast("Flag removed", "verified_stud"); R.security(v); } catch (e) { toast(secErr(e), "warning"); }
+      })) });
+    $("#xff").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = $("#xfid").value.trim(), h = $("#xfh").value;
+      try { await rpc("captcha_flag", { p_discord_id: id, p_on: true, p_reason: $("#xfr").value.trim() || null, p_hours: h ? +h : null }); toast("Flagged " + nameOf(id), "shield"); R.security(v); }
+      catch (er) { toast(secErr(er), "warning"); }
+    });
+    // ---- log ----
+    const clog = (cap.log || []).map((l) => ({ ...l, at: toDate(l.at) }));
+    table($("#xclog"), { rows: () => clog, sort: "at", dir: -1, per: 8, cls: "log", empty: "No captchas solved or failed yet.", cols: [
+      { key: "at", label: "Time", render: (l) => fshort(l.at) + " " + ftime(l.at) },
+      { key: "discord_id", label: "Trader", render: (l) => esc(l.discord_id ? nameOf(l.discord_id) : "–") },
+      { key: "outcome", label: "Result", render: (l) => `<span class="pill ${{ passed: "green", failed: "red", throttled: "yellow" }[l.outcome] || "gray"}">${esc(l.outcome)}</span>` },
+      { key: "reason", label: "Why asked", hide: true, render: (l) => esc(CAP_REASONS[l.reason] || (l.reason ? l.reason : "test or speed")) } ] });
+  };
+  function browserName(ua) {
+    ua = String(ua || "");
+    if (!ua) return "–";
+    const b = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
+    const os = /Windows/.test(ua) ? "Windows" : /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Mac OS/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "";
+    return b + (os ? " on " + os : "");
+  }
 
   // REPORTS
   R.reports = (v) => {
@@ -1669,7 +1806,8 @@
 
   // ---------- login gate + loading ----------
   function gate(reason) {
-    S.D = null;
+    if (reason !== "__mfa") S.D = null;
+    $("#gmfa").hidden = reason !== "__mfa";
     document.body.classList.remove("booting");
     document.body.classList.add("gated");
     const g = $("#gate");
@@ -1680,6 +1818,7 @@
       "session too old": ["Please log in again", "For safety, admin logins last 7 days. Log out and back in to continue."],
       "session not found": ["Please log in again", "Your login session ended. Log in again to continue."],
       "rate limited": ["Slow down", "Too many requests in a minute. Wait a moment and reload."],
+      "two-step needed": ["Two-step needed", "Reload the page and enter the code from your authenticator app."],
     }[reason] || (/could not find the function|schema cache/i.test(reason || "") ? ["Setup not finished", "The admin database functions are missing. Run site-admin.sql in Supabase, then reload."] : ["Couldn't open the dashboard", reason || "Something went wrong."]);
     $("#gtitle").textContent = why[0];
     $("#gtext").textContent = why[1];
@@ -1719,6 +1858,116 @@
       $$("#view .chart.busy").forEach((c) => c.classList.remove("busy"));
     }
   }
+  // ---------- two-step verification (sql/admin-security.sql) ----------
+  /* The code form on the gate screen. Resolves with the code typed, or null for "Skip for now". */
+  function askCode({ title, text, qr, secret, skip, button, error }) {
+    gate("__mfa");
+    $("#gtitle").textContent = title;
+    $("#gtext").textContent = text;
+    $("#glogin").hidden = true;
+    const f = $("#gmfa"), inp = $("#gcode");
+    f.hidden = false;
+    $("#gqr").hidden = !qr; if (qr) $("#gqr").src = qr;
+    $("#gsecret").hidden = !secret; $("#gsecret").textContent = secret ? "Or type this key: " + secret : "";
+    $("#gskip").hidden = !skip;
+    $("#gok").textContent = button || "Verify";
+    $("#gerr").hidden = !error; $("#gerr").textContent = error || "";
+    inp.value = "";
+    setTimeout(() => inp.focus(), 50);
+    return new Promise((done) => {
+      f.onsubmit = (e) => { e.preventDefault(); const c = inp.value.replace(/\D/g, ""); if (c.length === 6) done(c); else codeError("Type the 6 digits your app shows."); };
+      $("#gskip").onclick = () => done(null);
+    });
+  }
+  function codeError(msg) { const e = $("#gerr"); e.textContent = msg; e.hidden = false; $("#gcode").select(); }
+  function codeDone() { $("#gmfa").hidden = true; $("#gmfa").onsubmit = null; }
+  async function verifiedFactor() {
+    const { data, error } = await sb.auth.mfa.listFactors();
+    if (error) throw error;
+    return ((data && data.totp) || []).find((f) => f.status === "verified") || null;
+  }
+  /* Ask for a code until it's right. */
+  async function mfaVerify(factor, why) {
+    let err = null;
+    for (;;) {
+      const code = await askCode({ title: why || "Two-step verification", text: "Open your authenticator app and type the code for Bloombot.", error: err });
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+      if (!error) { codeDone(); return true; }
+      err = /invalid|expired|code/i.test(error.message || "") ? "That code didn't work. Wait for the next one and try again." : error.message;
+    }
+  }
+  /* Add an authenticator: scan the QR code, type a code. Returns false when skipped. */
+  async function mfaEnroll(required) {
+    const { data: list } = await sb.auth.mfa.listFactors();
+    for (const f of ((list && list.all) || []).filter((x) => x.status !== "verified")) await sb.auth.mfa.unenroll({ factorId: f.id }); // a half-finished earlier try
+    const { data, error } = await sb.auth.mfa.enroll({ factorType: "totp", friendlyName: "Bloombot admin " + new Date().toISOString().slice(0, 10) });
+    if (error) throw error;
+    let err = null;
+    for (;;) {
+      const code = await askCode({
+        error: err,
+        title: "Set up two-step verification",
+        text: (required ? "Owners must use two-step verification. " : "Protect the admin panel even if your Discord login is stolen. ") + "Scan this with an authenticator app (Google Authenticator, Authy, 1Password…), then type the code it shows.",
+        qr: data.totp.qr_code, secret: data.totp.secret, skip: !required, button: "Turn on",
+      });
+      if (code === null) { await sb.auth.mfa.unenroll({ factorId: data.id }).catch(() => {}); codeDone(); return false; }
+      const { error: bad } = await sb.auth.mfa.challengeAndVerify({ factorId: data.id, code });
+      if (!bad) { codeDone(); toast("Two-step verification is on", "shield"); return true; }
+      err = "That code didn't work. Check the time on your phone and try the next one.";
+    }
+  }
+  /* Before anything else loads: owner, and two-step done when it's set up or required.
+     Returns the owner_security() answer, or {} when that SQL hasn't been run yet. */
+  async function securityCheck() {
+    let sec;
+    try { sec = await rpc("owner_security"); } catch (e) { if (/could not find the function|schema cache/i.test(e.message)) return {}; throw e; }
+    if (!sec || !sec.owner) { gate("not an owner"); return null; }
+    if (sec.mfa && !sec.fresh) {
+      const f = await verifiedFactor();
+      if (f) await mfaVerify(f);
+    } else if (!sec.mfa && sec.required) {
+      if (!(await mfaEnroll(true))) return null;
+    } else if (!sec.mfa) {
+      let asked = 0;
+      try { asked = +localStorage.getItem("bb_admin_mfa_asked") || 0; } catch (e) { /* storage off */ }
+      if (Date.now() - asked > 3 * 864e5) { // offered every 3 days until it's on
+        try { localStorage.setItem("bb_admin_mfa_asked", String(Date.now())); } catch (e) { /* storage off */ }
+        await mfaEnroll(false);
+      }
+    }
+    document.body.classList.remove("gated");
+    return (await rpc("owner_security").catch(() => sec)) || sec;
+  }
+
+  // ---------- idle lock ----------
+  const IDLE_MS = 30 * 60e3;
+  let lastInput = Date.now(), locked = false;
+  function watchIdle() {
+    ["pointerdown", "keydown", "wheel", "touchstart", "mousemove"].forEach((ev) => addEventListener(ev, () => { if (!locked) lastInput = Date.now(); }, { passive: true, capture: true }));
+    setInterval(() => { if (!locked && Date.now() - lastInput > IDLE_MS) lock(); }, 30e3);
+  }
+  async function lock(why) {
+    if (locked) return;
+    locked = true;
+    closeModal(); closeDrawer();
+    $("#view").innerHTML = "";
+    S.D = null;
+    const factor = await verifiedFactor().catch(() => null);
+    if (!factor) {
+      gate("__locked");
+      $("#gtitle").textContent = "Locked";
+      $("#gtext").textContent = "The admin panel locked after 30 minutes without use. Log in again to continue.";
+      $("#glogin").hidden = false; $("#glogin").textContent = "Log in again";
+      return;
+    }
+    await mfaVerify(factor, why || "Locked after 30 minutes idle");
+    locked = false; lastInput = Date.now();
+    document.body.classList.remove("gated");
+    $("#gate").hidden = true;
+    await refresh(false);
+    go();
+  }
+
   async function boot() {
     buildNav();
     initTop();
@@ -1735,17 +1984,23 @@
     const nm = (meta.custom_claims && meta.custom_claims.global_name) || meta.full_name || meta.name || "Owner";
     $("#mename").textContent = nm; $("#mepop .ph b").textContent = nm;
     if (/^https:\/\//.test(meta.avatar_url || "")) $("#meav").src = meta.avatar_url;
+    try { S.sec = await securityCheck(); } catch (e) { gate(e.message); return; }
+    if (!S.sec) return;
+    document.body.classList.add("gated");
+    $("#gtitle").textContent = "Bloombot Admin"; $("#gtext").textContent = "Loading…"; $("#gloading").hidden = false;
     let me;
     try { me = await rpc("admin_me"); } catch (e) { gate(e.message); return; }
     if (!me || !me.ok) { gate((me && me.reason) || "not an owner"); return; }
+    rpc("admin_seen").catch(() => {}); // sign-in log (Security page)
     await refresh(false);
     if (!S.D) return;
+    watchIdle();
     document.body.classList.remove("gated", "booting");
     $("#gate").hidden = true;
     addEventListener("hashchange", go);
     go();
     // status refresh every 2 minutes while the tab is open
-    setInterval(() => { if (!document.hidden) refresh(false).then(() => { const p = (location.hash || "#overview").slice(1); if (["overview", "system"].includes(p) && !$("#drawer").classList.contains("on") && !$("#modal").classList.contains("on")) go(); }); }, 120e3);
+    setInterval(() => { if (!document.hidden && !locked) refresh(false).then(() => { const p = (location.hash || "#overview").slice(1); if (["overview", "system"].includes(p) && !$("#drawer").classList.contains("on") && !$("#modal").classList.contains("on")) go(); }); }, 120e3);
     sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") location.reload(); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();

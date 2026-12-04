@@ -692,6 +692,7 @@
 
   function show(session) {
     $("loading").hidden = true;
+    document.documentElement.setAttribute("data-auth", session ? "in" : "out");
     if (BB.loginError) { $("loginerr").hidden = false; $("loginerr").textContent = "Login failed: " + BB.loginError; }
     if (!session) {
       $("login").hidden = false; $("board").hidden = true;
