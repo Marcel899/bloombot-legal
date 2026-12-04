@@ -209,6 +209,9 @@
           if (!kind) return res;
           var j = null, reason = "", action = "";
           try { j = JSON.parse(body); reason = j.details || ""; action = j.hint || ""; } catch (e) { /* plain text */ }
+          // The server sends the site key with "captcha:required", so no extra round trip is needed.
+          var sent = /captcha:required (0x[A-Za-z0-9_-]{10,100})/.exec(body);
+          if (sent) siteKey = sent[1];
           report(action);
           if (kind === "rate") return plain(res, j, MSG.rate);
           if (kind === "reauth") { reauth(String(reason).split(",")); return plain(res, j, MSG.reauth); }

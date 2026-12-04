@@ -424,7 +424,8 @@ begin
   elsif need = 'reauth' then
     raise exception 'reauth:required' using detail = array_to_string(array(select jsonb_array_elements_text(r -> 'reasons')), ','), hint = p_action;
   elsif need = 'captcha' then
-    raise exception 'captcha:required'
+    -- the site key rides along, so the site can open the check without asking for it first
+    raise exception '%', trim('captcha:required ' || coalesce((select c.site_key from public.captcha_config c), ''))
       using detail = coalesce((select x from jsonb_array_elements_text(r -> 'reasons') x limit 1), 'check'), hint = p_action;
   end if;
   insert into public.captcha_events (user_id, action) values (me, p_action);

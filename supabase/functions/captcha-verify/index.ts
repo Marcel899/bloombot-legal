@@ -155,16 +155,17 @@ Deno.serve(async (req) => {
   if (ok === null) return reply({ ok: false, error: "Couldn't reach the captcha service. Try again." }, 502);
 
   let result: unknown = "";
+  // A solved check also clears an "unusual login" flag on this session (sql/risk.sql); both at once.
+  const cleared = ok && login.session
+    ? rpc("risk_captcha_cleared", { p_user: user, p_session: login.session }).catch((e) => console.warn("risk_captcha_cleared", e))
+    : null;
   try {
     result = await rpc("captcha_passed", { p_user: user, p_ok: ok });
   } catch (e) {
     console.error("captcha_passed", e);
     return reply({ ok: false, error: "Couldn't save that. Try again." }, 500);
   }
-  // A solved check also clears an "unusual login" flag on this session (sql/risk.sql).
-  if (result === "passed" && login.session) {
-    await rpc("risk_captcha_cleared", { p_user: user, p_session: login.session }).catch((e) => console.warn("risk_captcha_cleared", e));
-  }
+  await cleared;
   if (result === "throttled") return reply({ ok: false, error: "Too many tries. Wait an hour and try again." }, 429);
   return reply(result === "passed" ? { ok: true } : { ok: false, error: "That didn't work. Try again." });
 });
