@@ -8,6 +8,7 @@
     ["trade_ad_submit", "Global Trade Ad Channel", "Messages here become trade ads and go out to every server.", "envelope", false, false],
     ["team_finds", "Team Finder", "Where global team listings are posted.", "bullseye", false, true],
     ["value_updates", "Value Updates", "Where item value changes are announced.", "chart_up", false, true],
+    ["ai_support", "AI Support", "Members ask about GTD here and Bloombot answers. No ping needed.", "news_chat", false, false],
   ];
   const FEATURES = [
     ["trade_ads", "Trade Ads", "Show global trade ads in this server."],
