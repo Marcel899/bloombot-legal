@@ -123,7 +123,8 @@
       try { await v.play(); v.pause(); } catch (e) { /* fine on desktop */ }
       const dur = v.duration, W = v.videoWidth, H = v.videoHeight;
       if (!(dur > 0) || !isFinite(dur) || !W || !H) throw new Error("video");
-      const sw = 64, sh = Math.max(8, Math.round(64 * H / W));
+      /* a small grey copy of each sampled moment: enough to see how far the list scrolled */
+      const sw = 160, sh = Math.max(16, Math.round(160 * H / W));
       const sc = document.createElement("canvas");
       sc.width = sw; sc.height = sh;
       const sx = sc.getContext("2d", { willReadFrequently: true });
@@ -137,44 +138,113 @@
         return g;
       };
       const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
-      /* 1. a tiny grey copy every quarter second (at most 180 of them) */
-      const every = Math.max(0.25, dur / 180), S = [];
+      /* How far the list moved from a to b, in rows of the small copy (+ = scrolled down), or
+         null when b doesn't look like a scrolled a. Only the pixels that changed take part, so
+         the still parts of the screen (buttons, the game behind) don't pull it to 0. */
+      const shiftOf = (a, b) => {
+        const ch = new Uint8Array(sw * sh);
+        let n = 0;
+        for (let i = 0; i < ch.length; i++) if (Math.abs(a[i] - b[i]) > 14) { ch[i] = 1; n++; }
+        if (n < ch.length * 0.004) return { s: 0, n };
+        const R = Math.round(sh * 0.7);
+        let best = Infinity, bs = 0, at0 = 0;
+        for (let s = -R; s <= R; s++) {
+          let e = 0, k = 0;
+          for (let y = Math.max(0, -s); y < sh && y + s < sh; y++) {
+            const ro = y * sw, ra = (y + s) * sw;
+            for (let x = 0; x < sw; x++) if (ch[ro + x]) { e += Math.abs(a[ra + x] - b[ro + x]); k++; }
+          }
+          if (k < n * 0.25) continue;
+          e /= k;
+          if (s === 0) at0 = e;
+          if (e < best) { best = e; bs = s; }
+        }
+        /* a clear match only: much better than not moving at all */
+        return best < 30 && best < at0 * 0.55 ? { s: bs, n, ch } : { s: null, n, ch };
+      };
+      /* 1. small copies along the whole video (more when the list moved too far between two) */
+      const every = Math.max(0.2, dur / 240), S = [];
+      const sample = async t => { await seek(t); px.drawImage(v, 0, 0, pv.width, pv.height); return { t, g: grey() }; };
       for (let t = Math.min(0.05, dur / 2); t < dur; t += every) {
-        await seek(t);
-        px.drawImage(v, 0, 0, pv.width, pv.height);
-        S.push({ t, g: grey() });
-        tick(Math.min(1, t / dur) * 0.8, pv, t, dur);
+        S.push(await sample(t));
+        tick(Math.min(1, t / dur) * 0.7, pv, t, dur);
       }
       if (!S.length) throw new Error("video");
+      for (let i = 1; i < S.length; i++) { S[i].mv = shiftOf(S[i - 1].g, S[i].g); S[i].mv.from = S[i - 1].t; }
+      /* the scrolling part of the screen: rows that keep changing */
+      const rowHits = new Float32Array(sh);
+      let moving = 0;
+      for (let i = 1; i < S.length; i++) {
+        const m = S[i].mv;
+        if (!m.ch || !m.s) continue;
+        moving++;
+        for (let y = 0; y < sh; y++) { let k = 0; for (let x = 0; x < sw; x++) k += m.ch[y * sw + x]; if (k > sw * 0.15) rowHits[y]++; }
+      }
+      let band = 0;
+      for (let y = 0; y < sh; y++) if (rowHits[y] >= Math.max(1, moving * 0.25)) band++;
+      if (band < sh * 0.15) band = sh * 0.5;
+      /* the most the list may move between two chosen moments: every row of tiles is then
+         wholly on the screen in at least one of them */
+      const GAP = band * 0.5;
+      /* too far between two samples (a fast flick): look in between too */
+      let extra = 0;
+      for (let pass = 0; pass < 2 && extra < 160; pass++) {
+        const add = [];
+        for (let i = 1; i < S.length; i++) {
+          const m = S[i].mv;
+          if (m.s != null && Math.abs(m.s) <= GAP * 0.8) continue;
+          if (m.s == null && m.n < band * sw * 0.3) continue;   // a small change that didn't match (slowing down): not a jump
+          const t0 = S[i - 1].t, t1 = S[i].t, k = m.s == null ? 3 : Math.min(4, Math.ceil(Math.abs(m.s) / (GAP * 0.6)));
+          for (let j = 1; j < k && extra < 160; j++) { add.push(t0 + (t1 - t0) * j / k); extra++; }
+        }
+        if (!add.length) break;
+        for (const t of add) S.push(await sample(t));
+        S.sort((a, b) => a.t - b.t);
+        for (let i = 1; i < S.length; i++) if (S[i].mv && S[i - 1].t !== S[i].mv.from) S[i].mv = null;
+        for (let i = 1; i < S.length; i++) if (!S[i].mv) { S[i].mv = shiftOf(S[i - 1].g, S[i].g); S[i].mv.from = S[i - 1].t; }
+        tick(0.7 + 0.2 * (pass + 1) / 2, pv, dur, dur);
+      }
       for (let i = 0; i < S.length; i++) {
         const a = S[i - 1], b = S[i + 1];
         S[i].m = Math.max(a ? diff(a.g, S[i].g) : 0, b ? diff(S[i].g, b.g) : 0);
+        /* how far the list has moved since the start (a jump that can't be measured counts as a
+           whole screen, so moments on both sides of it are read) */
+        const mv = S[i].mv;
+        S[i].c = i ? S[i - 1].c + (mv.s == null ? (mv.n < band * sw * 0.3 ? 0 : band) : Math.abs(mv.s)) : 0;
       }
-      /* 2. still moments: the stillest sample of each still stretch, when it shows something new */
+      /* 2. the moments to read: walking through the video, whenever the list would move more
+         than GAP past the last chosen moment, the stillest moment before that is chosen */
+      const picks = [];
+      const pickIn = (lo, hi) => { let b = lo; for (let j = lo; j <= hi; j++) if (S[j].m < S[b].m) b = j; picks.push(S[b]); return b; };
+      let first = 0;
+      while (first + 1 < S.length && S[first + 1].c <= GAP * 0.5) first++;
+      let last = pickIn(0, first);
+      for (let i = last + 1; i < S.length; i++) {
+        if (S[i].c - S[last].c <= GAP) continue;
+        /* the stillest of the moments in the second half of the way */
+        let lo = last + 1;
+        while (lo < i - 1 && S[lo].c - S[last].c < GAP * 0.5) lo++;
+        last = i - 1 >= lo ? pickIn(lo, i - 1) : pickIn(i, i);
+        i = last;
+      }
+      if (last < S.length - 1 && S[S.length - 1].c - S[last].c > GAP * 0.1) pickIn(last + 1, S.length - 1);
+      /* still moments that show the list somewhere new are always worth a read too */
       const ms = S.map(x => x.m).sort((a, b) => a - b);
       const still = Math.max(2.5, ms[Math.floor(ms.length * 0.2)] * 1.6);
-      const picks = [];
-      let runBest = null;
-      const close = () => { if (runBest) picks.push(runBest); runBest = null; };
-      for (const x of S) {
-        if (x.m <= still) { if (!runBest || x.m < runBest.m) runBest = x; }
-        else close();
+      for (let i = 0; i < S.length; i++) {
+        if (S[i].m > still || (S[i - 1] && S[i - 1].m < S[i].m) || (S[i + 1] && S[i + 1].m < S[i].m)) continue;
+        if (!picks.some(p => Math.abs(p.c - S[i].c) < GAP * 0.35)) picks.push(S[i]);
       }
-      close();
-      /* never stops scrolling: take the calmest moment of every second instead */
-      if (picks.length < 2 && S.length > 4) {
-        picks.length = 0;
-        let grp = [];
-        for (const x of S) { grp.push(x); if (x.t - grp[0].t >= 1) { picks.push(grp.reduce((a, b) => (b.m < a.m ? b : a))); grp = []; } }
-        if (grp.length) picks.push(grp.reduce((a, b) => (b.m < a.m ? b : a)));
-      }
+      picks.sort((a, b) => a.t - b.t);
       const keep = [];
-      for (const x of picks) if (!keep.length || diff(keep[keep.length - 1].g, x.g) > 4) keep.push(x);
-      const use = keep.length > 40 ? keep.filter((x, i) => i % Math.ceil(keep.length / 40) === 0) : keep;
+      for (const x of picks) if (!keep.length || keep[keep.length - 1] !== x) keep.push(x);
+      const MAXN = 120;
+      const use = keep.length > MAXN ? keep.filter((x, i) => i % Math.ceil(keep.length / MAXN) === 0) : keep;
       tick(1, pv, dur, dur, use.length);
       /* 3. each moment at full size, one at a time (a phone can't hold them all) */
       return {
         count: use.length,
+        times: use.map(x => +x.t.toFixed(2)),
         frame: async i => {
           await seek(use[i].t);
           return pixels(v, W, H, ...fit(W, H), true);   // one draw: a video frame is costly to convert
@@ -199,12 +269,13 @@
       const here = new Map();
       for (const t of s.tiles) {
         const k = t.name + (t.equipped ? "\u0001e" : "");
-        const h = here.get(k) || { qty: 0, tiles: [], conf: 1, badge: true, full: true };
+        const h = here.get(k) || { qty: 0, tiles: [], conf: 1, badge: true, full: true, small: false };
         h.qty += t.qty;
         h.tiles.push(t);
         h.conf = Math.min(h.conf, t.qtyConf);
         h.badge = h.badge && t.badge;
         h.full = h.full && (t.full || t.qtySeen);
+        h.small = h.small || (t.small && !t.badge);
         here.set(k, h);
       }
       for (const [k, h] of here) {
@@ -222,12 +293,17 @@
       const votes = new Map();
       for (const o of b.obs) votes.set(o.qty, (votes.get(o.qty) || 0) + (o.badge ? 1 : 0.3) * (o.full ? 1 : 0.5) * Math.max(0.05, o.conf));
       const qty = [...votes].sort((x, y) => y[1] - x[1] || y[0] - x[0])[0][0];
+      /* sure of the amount when a clear sighting (whole tile, badge read or clearly none) backs
+         it and no clear sighting says otherwise; a video sees each tile many times, and a blurry
+         look that disagrees shouldn't ask you to check */
+      const clear = b.obs.filter(o => o.full && o.conf >= QSURE && !o.small);
+      const unsure = !clear.some(o => o.qty === qty) || clear.some(o => o.qty !== qty);
       const name = k.split("\u0001")[0];
-      const r = by.get(name) || { name, qty: 0, tiles: [], twice: false, split: false };
+      const r = by.get(name) || { name, qty: 0, tiles: [], twice: false, unsure: false };
       r.qty += qty;
       r.tiles.push(...b.tiles);
       r.twice = r.twice || b.twice;
-      r.split = r.split || votes.size > 1;
+      r.unsure = r.unsure || unsure;
       by.set(name, r);
     }
     const out = [];
@@ -242,7 +318,7 @@
       const item = match(r.name);
       const flags = [];
       if (conf < SURE || r.twice) flags.push("name");
-      if (r.split || (full.length ? full : r.tiles).some(t => t.qtyConf < QSURE || (t.small && !t.badge) || (t.cutTop && !t.qtySeen))) flags.push("qty");
+      if (r.unsure) flags.push("qty");
       if (!full.length) flags.push("cut");
       const alts = [];
       for (const c of top.cands || []) {
@@ -486,11 +562,12 @@
     const found = () => { const n = merge(shots, match).filter(r => r.item).length; so.textContent = n === 1 ? "1 unit found" : n + " units found"; };
 
     /* one picture: the tiles light up as they're read */
-    async function readPicture(pic, base, part) {
+    async function readPicture(pic, base, part, grid) {
       preview(pic.c);
       pvi.classList.add("scan");
       let boxes = [];
       const res = await BB.invScan.scan(pic.data, {
+        grid,
         onTiles: ts => {
           if (!ts.length) return;
           /* zoom in on the inventory */
@@ -533,7 +610,7 @@
         tiles.push(tile);
         seq.push({ name: t.name, gold: !!t.gold, sure: !!t.full && t.conf >= 0.8 && !t.byOrder && !t.offOrder });
       }
-      return { tiles, seq, sorted: !!res.sorted, small, none: !res.tiles.length };
+      return { tiles, seq, sorted: !!res.sorted, small, none: !res.tiles.length, grid: res.fromGrid ? null : res.grid, whole: res.tiles.filter(t => t.full && !t.skip).length };
     }
 
     /* read new files, then show everything found so far */
@@ -585,14 +662,39 @@
           }
           let any = false;
           try {
+            /* the grid a clear moment shows helps read the blurrier ones (the columns don't move);
+               moments read before it was known get a second look */
+            let grid = null;
+            const again = [];
+            const one = async (k, fb, fp) => {
+              let shot;
+              try { shot = await readPicture(await vid.frame(k), fb, fp, grid); } catch (e) { return null; }
+              /* the list's edges don't move: keep the widest seen; the columns from the clearest moment */
+              if (shot.grid) {
+                const g = { ...shot.grid, whole: shot.whole };
+                grid = !grid ? g : { ...(g.whole > grid.whole ? g : grid), top: Math.min(grid.top, g.top), bottom: Math.max(grid.bottom, g.bottom) };
+              }
+              return shot;
+            };
             for (let k = 0; k < vid.count; k++) {
               if (!busy) return;
               step.textContent = "Reading part " + (k + 1) + " of " + vid.count + (many ? " · file " + (f + 1) + " of " + files.length : "");
               const fb = base + part * (0.35 + 0.65 * k / vid.count), fp = part * 0.65 / vid.count;
-              let shot;
-              try { shot = await readPicture(await vid.frame(k), fb, fp); } catch (e) { continue; }
+              const hadGrid = !!grid, shot = await one(k, fb, fp);
+              if (!shot) continue;
+              if (!hadGrid && shot.whole < 4) { again.push([k, shot]); continue; }
               if (shot.tiles.length) { shots.push(shot); any = true; found(); }
               if (shot.small) notes.push("The video is quite small, so some amounts may be off. Check them, or record at full size.");
+            }
+            for (const [k, first] of again) {
+              if (!busy) return;
+              let shot = first;
+              if (grid) {
+                step.textContent = "Another look at part " + (k + 1);
+                const s2 = await one(k, base + part * 0.99, part * 0.01);
+                if (s2 && s2.tiles.length >= first.tiles.length) shot = s2;
+              }
+              if (shot.tiles.length) { shots.push(shot); any = true; found(); }
             }
           } finally { vid.close(); }
           if (!any) notes.push("No inventory found in " + label + ". Open your inventory and scroll slowly while recording.");

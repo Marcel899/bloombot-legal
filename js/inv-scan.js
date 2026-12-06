@@ -130,18 +130,113 @@
     if ((mx - mn) * 2.5 < mx) return false;
     return b >= r && b >= g ? mx >= 140 : mx >= 172;   // purple frames are darker than gold ones
   };
-  async function findTiles(px, W, H) {
-    const m = new Uint8Array(W * H);
-    for (let y = 0; y < H; y++) {
-      if (now() >= until) await pause();
-      for (let i = y * W, e = i + W, o = i * 4; i < e; i++, o += 4) if (isFrameSoft(px[o], px[o + 1], px[o + 2])) m[i] = 1;
+  /* The frames of a video (or a heavily squashed picture) can bleed into each other or break
+     up, so few rings close: look again with the frames as they are, and in a video use the grid
+     an earlier, clearer moment showed (the columns stay put, only the rows scroll). */
+  async function findTiles(px, W, H, grid) {
+    const n = r => r.tiles.filter(t => t.full).length;
+    const tries = [];
+    for (const mode of [0, 1]) {
+      const r = await findTilesWith(px, W, H, mode);
+      tries.push(r);
+      if (n(r) >= 4 && (!grid || n(r) >= grid.xs.length * 2 || Math.abs(r.size - grid.size) <= grid.size * 0.07)) break;
     }
-    const d = new Uint8Array(W * H);
+    if (grid) {
+      const g = await fromGrid(px, W, H, grid);
+      /* tiles of another size than the video's own are something else (the side buttons) */
+      const same = tries.filter(r => Math.abs(r.size - grid.size) <= grid.size * 0.07);
+      if (g) same.push(g);
+      return same.sort((x, y) => n(y) - n(x))[0] || { size: grid.size, tiles: [] };
+    }
+    return tries.sort((x, y) => n(y) - n(x))[0];
+  }
+  /* tiles where a known grid puts them: the columns as they were, the rows at the scroll
+     position whose boxes have the most frame on their edges */
+  async function fromGrid(px, W, H, G) {
+    const { size, xs, step, top, bottom } = G;
+    if (!(step > size) || bottom - top < size * 0.5) return null;
+    const on = (x, y) => {
+      if (x < 0 || y < 0 || x >= W || y >= H) return 0;
+      const o = ((y | 0) * W + (x | 0)) * 4;
+      return isFrameSoft(px[o], px[o + 1], px[o + 2]) ? 1 : 0;
+    };
+    /* share of a box's edge where a frame line sits (any of 3 pixels) with the dark gap just
+       outside it, looking only at the part inside the list */
+    const gap = Math.max(3, Math.round((step - size) / 2));
+    const edge = (x, y) => {
+      let k = 0, n = 0;
+      const y0 = Math.max(y, top), y1 = Math.min(y + size, bottom);
+      if (y1 - y0 < size * 0.3) return 0;
+      for (let v = y0 + 4; v < y1 - 4; v += 2) {
+        n += 2;
+        if ((on(x, v) || on(x + 1, v) || on(x + 2, v)) && !on(x - gap, v)) k++;
+        if ((on(x + size - 1, v) || on(x + size - 2, v) || on(x + size - 3, v)) && !on(x + size - 1 + gap, v)) k++;
+      }
+      for (const [yy, out] of [[y, y - gap], [y + size - 3, y + size - 1 + gap]]) {
+        if (yy < top || yy + 3 > bottom || out < top || out >= bottom) continue;
+        for (let u = 4; u < size - 4; u += 2) { n++; if ((on(x + u, yy) || on(x + u, yy + 1) || on(x + u, yy + 2)) && !on(x + u, out)) k++; }
+      }
+      return n ? k / n : 0;
+    };
+    let best = -1, phase = 0;
+    const all = [];
+    for (let p = 0; p < step; p++) {
+      let sc = 0, m = 0;
+      for (let y = top - size + p - step * Math.ceil((top - size) / step); y < bottom; y += step) {
+        if (y + size < top + size * 0.3 || y > bottom - size * 0.3) continue;
+        for (const x of xs) { sc += edge(x, y); m++; }
+      }
+      const v = m ? sc / m : 0;
+      all.push(v);
+      if (v > best) { best = v; phase = p; }
+      if (now() >= until) await pause();
+    }
+    /* only a clear answer: well above the other scroll positions */
+    const med = all.slice().sort((a, b) => a - b)[all.length >> 1];
+    if (best < 0.45 || best < med * 1.4) return null;
+    const tiles = [];
+    for (let y = top - size + phase - step * Math.ceil((top - size) / step); y < bottom; y += step) {
+      const y0 = Math.max(y, top), y1 = Math.min(y + size, bottom), h = y1 - y0;
+      if (h < size * 0.3) continue;
+      for (const x of xs) {
+        if (edge(x, y) < best * 0.4) continue;   // no frame there: an empty slot, or not a tile
+        const full = y >= top - 3 && y + size <= bottom + 3;
+        const t = { x, y: full ? y : y0, w: size, h: full ? size : h, full, grid: true };
+        if (!full) { t.cutTop = y < top; t.vis = h / size; t.top = y0; t.y = y; t.h = size; }
+        tiles.push(t);
+      }
+    }
+    tiles.sort((a, b) => (Math.abs(a.y - b.y) > size * 0.3 ? a.y - b.y : a.x - b.x));
+    return { size, tiles, fromGrid: true };
+  }
+  async function findTilesWith(px, W, H, mode) {
+    const m = new Uint8Array(W * H);
+    const test = mode === 3 ? isFrame : isFrameSoft;
     for (let y = 0; y < H; y++) {
       if (now() >= until) await pause();
-      for (let x = 0; x < W; x++) {
-        const i = y * W + x;
-        if (m[i] || (x > 0 && m[i - 1]) || (x < W - 1 && m[i + 1]) || (y > 0 && m[i - W]) || (y < H - 1 && m[i + W])) d[i] = 1;
+      for (let i = y * W, e = i + W, o = i * 4; i < e; i++, o += 4) if (test(px[o], px[o + 1], px[o + 2])) m[i] = 1;
+    }
+    /* video: the colour of a frame bleeds a pixel into the dark gap next to it, and these thin
+       lines join the tiles of a row. Drop frame pixels that are only one pixel thick. */
+    if (mode === 2) {
+      const t = new Uint8Array(W * H);
+      for (let y = 1; y < H - 1; y++) {
+        if (now() >= until) await pause();
+        for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) if (m[i] && (m[i - W] || m[i + W]) && (m[i - 1] || m[i + 1])) t[i] = 1;
+      }
+      m.set(t);
+    }
+    /* 0, 2: grown by one pixel so frames blurred by scaling or JPEG still close into rings;
+       1, 3: as they are, for frames that bled into their neighbours */
+    let d = m;
+    if (mode === 0 || mode === 2) {
+      d = new Uint8Array(W * H);
+      for (let y = 0; y < H; y++) {
+        if (now() >= until) await pause();
+        for (let x = 0; x < W; x++) {
+          const i = y * W + x;
+          if (m[i] || (x > 0 && m[i - 1]) || (x < W - 1 && m[i + 1]) || (y > 0 && m[i - W]) || (y < H - 1 && m[i + W])) d[i] = 1;
+        }
       }
     }
     const min = Math.max(24, Math.min(W, H) * 0.05), max = Math.min(W, H) * 0.6;
@@ -274,6 +369,7 @@
       t.cutTop = !rowFrame(d, W, t.x, t.w, t.y + 2);
       t.vis = t.h / size;
       t.top = t.y;                       // first row of it that is on the screen
+      t.bot = t.y + t.h;                 // and the last
       /* rebuild the whole tile box from what is visible */
       if (t.cutTop) t.y = t.y + t.h - size;
       t.h = size;
@@ -1200,7 +1296,7 @@
     await loadFont(opts.base);
     const { data: px, width: W, height: H } = imageData;
     until = now() + SLICE;
-    const found = await findTiles(px, W, H);
+    const found = await findTiles(px, W, H, opts.grid);
     /* a copy of the picture to draw small tiles bigger from (badges) */
     let src = null;
     if (found.size && found.size < 110 && typeof document !== "undefined") {
@@ -1297,7 +1393,19 @@
       }
     }
     if (opts.onProgress) opts.onProgress(found.tiles.length, found.tiles.length);
-    return { size: found.size, sorted, tiles: out };
+    /* the grid of this picture, for the next moments of the same video */
+    let grid = null;
+    const fulls = found.tiles.filter(t => t.full);
+    if (found.fromGrid) grid = opts.grid;
+    else if (fulls.length >= 6) {
+      const xs = [];
+      for (const t of fulls.slice().sort((a, b) => a.x - b.x)) if (!xs.length || t.x - xs[xs.length - 1] > found.size * 0.5) xs.push(t.x);
+      const ys = [...new Set(fulls.map(t => t.y))].sort((a, b) => a - b), d = [];
+      for (let k = 1; k < ys.length; k++) { const g = ys[k] - ys[k - 1]; if (g > found.size && g < found.size * 1.5) d.push(g); }
+      const vis = found.tiles.map(t => [t.top != null ? t.top : t.y, t.bot != null ? t.bot : t.y + t.h]);
+      if (d.length && xs.length >= 2) grid = { size: found.size, xs, step: d.sort((a, b) => a - b)[d.length >> 1], top: Math.min(...vis.map(v => v[0])), bottom: Math.max(...vis.map(v => v[1])) };
+    }
+    return { size: found.size, sorted, tiles: out, grid, fromGrid: !!found.fromGrid };
   }
 
   /* get everything ready (refs, font, names) without holding up the page */
