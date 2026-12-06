@@ -11,8 +11,8 @@ summary: Classic Mode reward units, special effects for units and enemies, profi
 
 ## New limiteds
 
-- :wish_star: **Luminalily**: 10,449 stock, available in Seeds.
-- :wish_star: **Terrawood**: 8,249 stock, available in Seeds.
+- **Luminalily**: 10,449 stock, available in Seeds.
+- **Terrawood**: 8,249 stock, available in Seeds.
 
 ## Free codes
 
@@ -29,66 +29,66 @@ Redeem them in the **Codes** menu in Garden Tower Defense. Codes stop working af
 
 ## New features
 
-- :medal_gold: **Classic Mode rewards**: 3 new Classic Mode units to unlock in Farm Frenzy, Dojo Dynasty and Maze Massacre Classic Mode!
-- :lightning: **VFX overhaul**: units and enemies now have special effects!
-- :task_user: **Profile customization**: profile bio, order 10 featured units and new profile skins!
-- :seeds: Unlock profile skins with Seeds!
-- :trophy: Unlock map profile skins by winning on maps and reaching Gold Rank in PvP Mode!
-- :floating_island: Classic Mode and Survival Mode maps now show in the Index UI!
-- :bullseye: Preview map layouts, enemies and starting cash per level!
-- :chart_up: Track victories, speed runs, endless wave records, KOs, bosses KO'd, time played and more!
-- :gem: Ability icons now show in the unit UI during waves!
-- :gem: Hover over ability icons to preview their range!
-- :warning: Warning indicators before enemies use abilities!
-- :heart: Chickens, bunnies, crows and more now live in the lobby!
-- :wish_star: New 10,449 low stock **Luminalily** limited unit, available in Seeds!
-- :wish_star: New 8,249 low stock **Terrawood** limited unit, available in Seeds!
-- :gift: **Invite your friends** to Garden Tower Defense: they get 1,000 Seeds free the first time they join!
+- **Classic Mode rewards**: 3 new Classic Mode units to unlock in Farm Frenzy, Dojo Dynasty and Maze Massacre Classic Mode!
+- **VFX overhaul**: units and enemies now have special effects!
+- **Profile customization**: profile bio, order 10 featured units and new profile skins!
+- Unlock profile skins with Seeds!
+- Unlock map profile skins by winning on maps and reaching Gold Rank in PvP Mode!
+- Classic Mode and Survival Mode maps now show in the Index UI!
+- Preview map layouts, enemies and starting cash per level!
+- Track victories, speed runs, endless wave records, KOs, bosses KO'd, time played and more!
+- Ability icons now show in the unit UI during waves!
+- Hover over ability icons to preview their range!
+- Warning indicators before enemies use abilities!
+- Chickens, bunnies, crows and more now live in the lobby!
+- New 10,449 low stock **Luminalily** limited unit, available in Seeds!
+- New 8,249 low stock **Terrawood** limited unit, available in Seeds!
+- **Invite your friends** to Garden Tower Defense: they get 1,000 Seeds free the first time they join!
 
 ## Quality of life
 
-- :lightning: Performance improvements.
-- :sun: Lobby improvements.
-- :swirl: New effects for the lobby, units and more.
-- :bell: New sounds for units, enemies and more.
-- :shield: Known exploits patched.
+- Performance improvements.
+- Lobby improvements.
+- New effects for the lobby, units and more.
+- New sounds for units, enemies and more.
+- Known exploits patched.
 
 ## Gameplay
 
-- :gear: General gameplay improvements.
+- General gameplay improvements.
 
 ## UI improvements
 
-- :gear: General UI improvements.
+- General UI improvements.
 
 ## Balancing changes
 
-- :floating_island: Map difficulty balancing changes.
-- :scale: Unit balancing changes.
+- Map difficulty balancing changes.
+- Unit balancing changes.
 
 The exact balancing changes will be posted in the official GTD Discord soon.
 
 ## Bug fixes
 
-- :sleep: AFK Zen Garden clan quest issues fixed.
-- :trophy: 2 vs 2 PvP Mode rank visual issues fixed.
-- :warning: Survival Mode exploits fixed.
-- :report: More unit bugs fixed.
-- :report: More UI bugs fixed.
-- :swap: More trade issues fixed.
-- :gear: More memory leaks fixed.
-- :report: More general bugs fixed.
+- AFK Zen Garden clan quest issues fixed.
+- 2 vs 2 PvP Mode rank visual issues fixed.
+- Survival Mode exploits fixed.
+- More unit bugs fixed.
+- More UI bugs fixed.
+- More trade issues fixed.
+- More memory leaks fixed.
+- More general bugs fixed.
 
 ## Coming soon
 
-- :gift: **Festive Frenzy**, the countdown is on! (next week)
-- :warning: Survival Mode overhaul!
-- :lightning: Attack combinations!
-- :swap: Trade Chat overhaul!
-- :clock: Speed running leaderboards!
-- :shield: Clan units!
-- :shield: Clan Wars!
-- :wish_star: More!
+- **Festive Frenzy**, the countdown is on! (next week)
+- Survival Mode overhaul!
+- Attack combinations!
+- Trade Chat overhaul!
+- Speed running leaderboards!
+- Clan units!
+- Clan Wars!
+- More!
 
 Values often move after an update. Check the [value list](values.html) before you trade.
 
