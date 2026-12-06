@@ -7047,7 +7047,7 @@ body:not(.col-on-inv) .col-bar{display:none}
 .u-read li{margin:0}
 
 /* ── Match my banner: more of the site follows your colours ── */
-:root[data-bt] :is(.tile,.hcard):hover{border-color:rgba(var(--btr),.6);box-shadow:0 16px 30px -18px rgba(var(--btr),.85),inset 0 2px 0 rgba(255,255,255,.05)}
+:root[data-bt] :is(.tile,.hcard):not(.tool,.nw-row):hover{border-color:rgba(var(--btr),.6);box-shadow:0 16px 30px -18px rgba(var(--btr),.85),inset 0 2px 0 rgba(255,255,255,.05)}
 :root[data-bt] :is(select,.search,textarea):focus{border-color:rgba(var(--btr),.85);box-shadow:0 0 0 3px rgba(var(--btr),.25)}
 :root[data-bt] .totop{background:var(--bt-fill);border-color:rgba(0,0,0,.55);color:#fff;box-shadow:0 6px 18px -6px rgba(var(--btr),.85)}
 :root[data-bt] .brick.more-btn{--gl:var(--btr)}
@@ -7833,18 +7833,15 @@ html[data-auth=in] main.trades #loading:not([hidden]){min-height:120vh}
 /* ── Home v6 (2026-12-06): one tools grid, news + strategies side by side, How it works inside the Discord panel ── */
 /* tools: 4 across on desktop, a compact launcher on phones */
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:8px}
-.tool{display:flex;align-items:center;gap:12px;padding:12px 14px;text-decoration:none;color:var(--text);transition:transform .18s cubic-bezier(.2,.8,.2,1),border-color .18s,box-shadow .18s}
-.tool:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.16);box-shadow:0 14px 26px -18px rgba(0,0,0,.9)}
+.tool{display:flex;align-items:center;gap:12px;padding:12px 14px;text-decoration:none;color:var(--text)}
 .tool:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 .tl-ic{flex:none;display:grid;place-items:center;padding:7px;border-radius:12px;background:var(--bg);border:3px solid var(--bd);box-shadow:inset 0 3px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.12),0 0 10px rgba(var(--gl),.3)}
 .tl-ic img{display:block;width:28px;height:28px;object-fit:contain}
 .tl-b{display:flex;flex-direction:column;gap:2px;min-width:0}
 .tl-h{display:flex;align-items:center;gap:3px;font:800 1rem/1.25 "Nunito",sans-serif;color:var(--text)}
 .tl-h .tgo{width:15px;height:15px;flex:none;color:var(--muted);transition:transform .15s,color .15s}
-.tool:hover .tgo{transform:translateX(3px);color:var(--text)}
 .tl-p{color:var(--muted);font-size:.85rem;line-height:1.4}
 .tl-s{display:none}
-[data-theme=light] .tool:hover{border-color:var(--line-2)}
 @media (max-width:980px){
   .tools{gap:10px}
   .tool{flex-direction:column;justify-content:center;gap:8px;padding:12px 4px 10px;text-align:center}
@@ -7865,7 +7862,6 @@ html[data-auth=in] main.trades #loading:not([hidden]){min-height:120vh}
   .tl-s{font-size:.78rem}
 }
 @media (max-width:359px){.tl-s{font-size:.7rem}}
-@media (prefers-reduced-motion:reduce){.tool,.tool:hover{transition:none;transform:none}}
 
 /* news + new strategies: two lists side by side */
 .hduo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
@@ -7899,3 +7895,30 @@ html[data-auth=in] main.trades #loading:not([hidden]){min-height:120vh}
 @media (max-width:560px){.hduo .nw-row .nw-ct{-webkit-line-clamp:2}}
 /* the icon box sits static (so the New badge anchors to the row), which let its weld texture spread over the whole row: keep it off */
 .nw-row .nw-band::before{display:none}
+
+/* Home tiles hover v2 (2026-12-06): rows pop the icon image, not .nw-band (a transform there would re-anchor the New badge).
+   hover never adds a shadow or glow (resting shadow stays as it is). The tile lifts with a small spring,
+   the icon pops, a light sweep crosses the tool tiles, and a press sinks the tile back down. Only transform/opacity animate. */
+.tool,.hduo .nw-row{transition:transform .32s cubic-bezier(.34,1.56,.64,1),border-color .2s}
+.tool{overflow:hidden}
+.tool::after{content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.09) 48%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.09) 52%,transparent 65%);transform:translateX(-110%);opacity:0}
+[data-theme=light] .tool::after{background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 48%,rgba(255,255,255,.9) 50%,rgba(255,255,255,.55) 52%,transparent 65%)}
+.tl-ic,.hduo .nw-row .nw-band>img{transition:transform .38s cubic-bezier(.34,1.56,.64,1)}
+.tl-h .tgo,.hduo .nw-row .nw-go{transition:transform .25s cubic-bezier(.34,1.56,.64,1),color .15s}
+.tool:hover,.hduo .nw-row:hover{transform:none}
+.tool:hover,.hduo .nw-row:hover{border-color:rgba(255,255,255,.2)}
+[data-theme=light] .tool:hover,[data-theme=light] .hduo .nw-row:hover{border-color:var(--line-2)}
+:root[data-bt] .tool:hover,:root[data-bt] .hduo .nw-row:hover{border-color:rgba(var(--btr),.6)}
+.tool:hover .tgo,.hduo .nw-row:hover .nw-go{color:var(--text)}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+  .tool:hover,.hduo .nw-row:hover{transform:translateY(-3px)}
+  .tool:hover .tl-ic{transform:translateY(-1px) rotate(-7deg) scale(1.1)}
+  .hduo .nw-row:hover .nw-band>img{transform:rotate(-8deg) scale(1.12)}
+  .tool:hover .tgo,.hduo .nw-row:hover .nw-go{transform:translateX(4px)}
+  .tool:hover::after{opacity:1;transform:translateX(110%);transition:transform .7s cubic-bezier(.3,.6,.3,1),opacity .15s}
+}
+@media (prefers-reduced-motion:no-preference){
+  .tool:active,.hduo .nw-row:active{transform:translateY(0) scale(.97);transition-duration:.08s}
+  .tool:active .tl-ic{transform:scale(.94);transition-duration:.08s}
+}
+@media (prefers-reduced-motion:reduce){.tool,.hduo .nw-row,.tl-ic,.hduo .nw-row .nw-band>img,.tl-h .tgo,.hduo .nw-row .nw-go{transition:none!important;transform:none!important}.tool::after{display:none}}
