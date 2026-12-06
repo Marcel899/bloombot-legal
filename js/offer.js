@@ -67,7 +67,14 @@
       return { have: units(t.slice(0, lf)), want: units(w), haveText: t.slice(0, lf), wantText: w, lf: true };
     }
     const m = t.match(/^(.*?)\s+for\s+(.*)$/is);
-    if (m) return { have: units(m[1]), want: units(m[2]), haveText: m[1], wantText: m[2] };
+    if (m) {
+      const have = units(m[1]), want = units(m[2]);
+      /* "Trading silver burrow for push, terrawood, grapes": a "Trading …" ad whose first part
+         names no unit we know is listing what they trade away, so those units are theirs. */
+      if (!have.length && want.length && /^\s*(?:i'?m\s+)?(?:trading|selling|offering|ft)\b/i.test(m[1]))
+        return { have: units(t), want: [], haveText: t, wantText: "" };
+      return { have, want, haveText: m[1], wantText: m[2] };
+    }
     return { have: units(t), want: [], haveText: t, wantText: "" };
   }
 
