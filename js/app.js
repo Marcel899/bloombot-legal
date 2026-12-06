@@ -925,6 +925,27 @@
     } catch (e) { return; }
     if (list.length) showWins(list);
   }
+  /* The 4 claim steps from the bot's winner DM, with the same block emojis. */
+  BB.CLAIM_INVITE = "https://discord.gg/bloombot-support-1510747115872325684";
+  BB.CLAIM_TICKET = "https://discord.com/channels/1510747115872325684/1510765857368838235";
+  BB.claimSteps = function () {
+    const el = BB.el, ol = el("ol", "claim-steps");
+    const link = (t, href) => { const a = el("a", null, t); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; };
+    [["Join the ", link("Bloombot server", BB.CLAIM_INVITE)],
+     ["Open a ticket in the ", link("ticket channel", BB.CLAIM_TICKET)],
+     ["Show the DM and your claim code as proof that you won"],
+     ["Wait for the Bloombot team's instructions"]].forEach((parts, i) => {
+      const li = el("li"), ic = el("img"), sp = el("span");
+      ic.src = "img/num_" + (i + 1) + ".png"; ic.alt = String(i + 1);
+      sp.append(...parts); li.append(ic, sp); ol.append(li);
+    });
+    return ol;
+  };
+  BB.claimNote = function (src, text) {
+    const p = BB.el("p", "claim-note"), ic = BB.el("img");
+    ic.src = src; ic.alt = ""; p.append(ic, BB.el("span", null, text));
+    return p;
+  };
   function showWins(list) {
     const el = BB.el;
     const { box, close } = modal("gww-h");
@@ -944,20 +965,26 @@
       li.append(el("b", null, BB.plain(w.prize) || "A prize"), el("small", null, where(w) + when(w) + (w.entries ? " · beat " + Math.max(0, w.entries - 1).toLocaleString() + " others" : "")));
       ul.append(li);
     }
-    /* website giveaways are claimed with the 8-digit code from the bot's DM (bot/prize_claims.py) */
+    /* website giveaways are claimed with the 8-digit code from the bot's DM (bot/prize_claims.py):
+       same steps, icons and limits as that DM */
     const web = list.some(w => w.source !== "discord");
-    const how = el("p", "hint", web
-      ? "Bloombot sent you a DM (and an email, if your account has one) with an 8-digit claim code. Join the Bloombot server, open a ticket and show the DM, then wait for the team's instructions. Claims can take up to 72 hours; no ticket within 7 days voids the prize."
-      : "Check your Discord DMs from Bloombot: they say how to get your prize. Keep your DMs open so the team can reach you.");
-    const dc = el("a", "brick dark sm", web ? "Join the Bloombot server" : "Bloombot Discord");
-    dc.href = web ? "https://discord.gg/bloombot-support-1510747115872325684" : "https://discord.gg/tGuXfcJxwf";
+    const how = [];
+    if (web) {
+      how.push(el("p", "gww-h3", "How to claim it"), BB.claimSteps(),
+        BB.claimNote("img/clock.png", "Open your ticket within 7 days or the prize is voided. Claims can take up to 72 hours."),
+        BB.claimNote("img/shield.png", "Is the DM real? Type !claim in the Bloombot server. We never ask for passwords or payments."));
+    } else {
+      how.push(el("p", "hint", "Check your Discord DMs from Bloombot: they say how to get your prize. Keep your DMs open so the team can reach you."));
+    }
+    const dc = el("a", "brick dark sm", web ? "Open a ticket" : "Bloombot Discord");
+    dc.href = web ? BB.CLAIM_TICKET : "https://discord.gg/tGuXfcJxwf";
     dc.target = "_blank"; dc.rel = "noopener";
     const ok = el("button", "brick green", "Awesome!");
     ok.type = "button";
     ok.onclick = close;
     const acts = el("div", "post-actions");
     acts.append(dc, ok);
-    box.append(pic, h, ul, how, acts);
+    box.append(pic, h, ul, ...how, acts);
     setTimeout(() => ok.focus(), 50);
     if (BB.confetti) setTimeout(() => BB.confetti(140), 150);
     /* shown: don't show it again, even if the popup is closed with Escape */

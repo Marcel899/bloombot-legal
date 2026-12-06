@@ -7922,3 +7922,17 @@ html[data-auth=in] main.trades #loading:not([hidden]){min-height:120vh}
   .tool:active .tl-ic{transform:scale(.94);transition-duration:.08s}
 }
 @media (prefers-reduced-motion:reduce){.tool,.hduo .nw-row,.tl-ic,.hduo .nw-row .nw-band>img,.tl-h .tgo,.hduo .nw-row .nw-go{transition:none!important;transform:none!important}.tool::after{display:none}}
+/* Giveaway claim steps (same as the bot's winner DM): BB.claimSteps / BB.claimNote in js/app.js */
+.claim-steps{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:6px;text-align:left}
+.claim-steps li{display:flex;align-items:center;gap:10px;margin:0;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.06);font-size:.9rem;line-height:1.35}
+.claim-steps img,.claim-note img{flex:none;width:26px;height:26px;object-fit:contain;image-rendering:pixelated}
+.claim-steps a{color:var(--link,#7aa7ff);font-weight:800}
+.claim-note{display:flex;align-items:center;gap:8px;margin:0;width:100%;text-align:left;font-size:.84rem;line-height:1.4;opacity:.85}
+.claim-note img{width:22px;height:22px}
+.gww .gww-h3{margin:4px 0 0;width:100%;text-align:left;font:700 .95rem "Fredoka",sans-serif;color:#ffd24a}
+.xm-win .claim-steps{margin:0 0 10px}
+.xm-win .claim-steps li{background:rgba(0,0,0,.22);font-size:.86rem}
+.xm-win .claim-note{margin:0 0 14px;color:rgba(255,255,255,.85)}
+.xm-win .xm-wnote{margin:0 0 12px}
+[data-theme=light] .claim-steps li{background:rgba(20,32,52,.06)}
+[data-theme=light] .gww .gww-h3{color:#b8860b}
