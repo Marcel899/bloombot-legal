@@ -152,14 +152,16 @@
     const body = el("div", "tr-units");
     const give = s ? tiles(s.have, s.haveText) : [], get = s ? tiles(s.want, s.wantText) : [];
     if (give.length || get.length) {
-      if (!give.length && s && s.lf) give.push(lfTile());
+      /* "LF X": LF emoji, then what they want; no swap arrow (nothing on the "has" side). */
+      const lfOnly = !give.length && s && s.lf;
+      if (lfOnly) give.push(lfTile());
       const sw = el("span", "ut swap");
       sw.setAttribute("aria-label", "for");
       const si = el("img"); si.src = "img/swap.png"; si.alt = ""; si.width = si.height = 28;
       sw.append(si);
       const any = el("span", "ut word"); any.title = "Open to offers";
       const ai = el("img"); ai.src = "img/offer.png"; ai.alt = "Offers"; ai.loading = "lazy"; ai.width = ai.height = 48; any.append(ai);
-      body.append(...give, sw, ...(get.length ? get : [any]));
+      body.append(...give, ...(lfOnly ? [] : [sw]), ...(get.length ? get : [any]));
     } else {
       body.classList.add("txt");
       body.append(adText(a.content));

@@ -7713,3 +7713,27 @@ html[data-auth=in] main.trades #loading:not([hidden]){min-height:120vh}
 .adws{display:inline-flex;align-items:center;gap:1px;vertical-align:middle;white-space:nowrap}
 .adw{height:1.9em;width:auto;margin:-.35em 0;image-rendering:auto;vertical-align:middle}
 .had-t .adw{height:1.6em}
+
+/* Trade ads, light mode: the in-game "All Trades" panel colours
+   (cream diamond board, dark green header, beige rows, green swap tile). */
+[data-theme=light] .tboard,[data-theme=light] .tview{--tb-cream:#e4ddcc;--tb-cream-2:#d8d0bd;--tb-green:#386a30;--tb-ink:#2b2518;background-color:var(--tb-cream);background-image:linear-gradient(45deg,rgba(80,65,35,.07) 1px,transparent 1px),linear-gradient(-45deg,rgba(80,65,35,.07) 1px,transparent 1px);background-size:34px 34px;border:3px solid #3a3326;box-shadow:0 0 0 3px #f3eee2,0 12px 30px -14px rgba(60,45,20,.5);color:var(--tb-ink)}
+[data-theme=light] .tb-head,[data-theme=light] .tv-head{background:linear-gradient(180deg,#3f7536,#33622c);border-bottom:3px solid #23411e;box-shadow:inset 0 2px 0 rgba(255,255,255,.14)}
+[data-theme=light] .tb-head::before,[data-theme=light] .tv-head::before{opacity:.22}
+[data-theme=light] .tb-head h2,[data-theme=light] .tv-head h2{color:#fff;text-shadow:-1px -1px 0 #1a2e16,1px -1px 0 #1a2e16,-1px 1px 0 #1a2e16,1px 1px 0 #1a2e16,0 2px 0 #1a2e16}
+[data-theme=light] .tb-head .count-pill{background:rgba(0,0,0,.25);color:#e8f5e2}
+[data-theme=light] .tb-filters{background:var(--tb-cream-2);border-bottom-color:rgba(60,45,20,.25)}
+[data-theme=light] .trow{background:var(--tb-cream);border-bottom:1px solid rgba(60,45,20,.12)}
+[data-theme=light] .trow:nth-child(even){background:var(--tb-cream-2)}
+[data-theme=light] .trow:hover{background:#efe9da}
+[data-theme=light] .tr-names strong{color:var(--tb-ink)}
+[data-theme=light] .tr-names span{color:#5c5240}
+[data-theme=light] .tr-time{color:#3a3326}
+[data-theme=light] .tr-units.txt,[data-theme=light] .tv-text,[data-theme=light] .tv-side h3{color:var(--tb-ink)}
+[data-theme=light] .tv-none{color:#6b604b}
+[data-theme=light] .tv-sides{border-bottom-color:rgba(60,45,20,.25)}
+[data-theme=light] .tv-side+.tv-side{border-left-color:rgba(60,45,20,.25);background:rgba(60,45,20,.05)}
+[data-theme=light] .tv-foot{border-color:rgba(60,45,20,.2)}
+[data-theme=light] .ut{border-color:#2b2518}
+[data-theme=light] .ut.word,[data-theme=light] .ut.more,[data-theme=light] .ut.lf{--rc:#5a5446}
+[data-theme=light] .ut.swap{--rc:#3f7a35;border-color:#23411e}
+[data-theme=light] .ut.swap img{filter:sepia(1) saturate(5) hue-rotate(5deg) brightness(1.25) drop-shadow(0 1px 0 rgba(0,0,0,.4))}
