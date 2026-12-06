@@ -221,7 +221,7 @@
         for (let yy = y + size * 0.15; yy < y + size * 0.85; yy += st) for (let xx = x + size * 0.15; xx < x + size * 0.85; xx += st) {
           const o = ((yy | 0) * W + (xx | 0)) * 4, r = px[o], g = px[o + 1], b = px[o + 2];
           n++;
-          if (b > 60 && b >= r && b > g * 1.5) on++;
+          if (b > 60 && b >= r && b > g * 1.5 && r > g * 1.1) on++;   // purple, not the blue buttons
         }
         return n ? on / n : 0;
       };
@@ -242,6 +242,7 @@
          ring (blurry or JPEG pictures) is still found when it shows a frame all round */
       const out1 = (cl, st) => (st ? [Math.round(Math.min(...cl) - st), Math.round(Math.max(...cl) + st)] : []);
       const gx = span(cx, sx), gy = span(cy, sy), ox = new Set(out1(cx, sx));
+      const edgeAdd = [];
       for (const X of gx.concat([...ox])) for (const Y of gy) {
         if (X < 0 || Y < 0 || X + size > W || Y + size > H) continue;
         const edge = ox.has(X);
@@ -255,12 +256,17 @@
           tiles.push({ x: X, y: Y, w: size, h: size, full: true, filled: true });
           continue;
         }
-        if (edge) { if (ring(X, Y) >= 0.65 && (purple(X, Y) >= 0.25 || goldBg(X, Y) >= 0.5)) tiles.push({ x: X, y: Y, w: size, h: size, full: true, filled: true }); continue; }
+        if (edge) { if (ring(X, Y) >= 0.65 && (purple(X, Y) >= 0.25 || goldBg(X, Y) >= 0.5)) edgeAdd.push({ x: X, y: Y, w: size, h: size, full: true, filled: true }); continue; }
         /* a tile drawn with a dimmer frame (selected, hovered): a gap between two tiles of a row
            that is filled with the purple tile background */
         const row = tiles.filter(t => t.full && Math.abs(t.y - Y) < size * 0.3);
         const between = row.some(t => t.x < X) && row.some(t => t.x > X);
         if (ring(X, Y) >= 0.4 || (between && purple(X, Y) >= 0.25)) tiles.push({ x: X, y: Y, w: size, h: size, full: true, filled: true });
+      }
+      /* an extra column only counts with two tiles in it (side buttons stack up one by one) */
+      for (const X of ox) {
+        const add = edgeAdd.filter(t => t.x === X);
+        if (add.length && add.length + tiles.filter(t => Math.abs(t.x - X) < size * 0.3).length >= 2) tiles.push(...add);
       }
     }
     for (const t of tiles) {
