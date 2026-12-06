@@ -7737,3 +7737,6 @@ html[data-auth=in] main.trades #loading:not([hidden]){min-height:120vh}
 [data-theme=light] .ut.word,[data-theme=light] .ut.more,[data-theme=light] .ut.lf{--rc:#5a5446}
 [data-theme=light] .ut.swap{--rc:#3f7a35;border-color:#23411e}
 [data-theme=light] .ut.swap img{filter:sepia(1) saturate(5) hue-rotate(5deg) brightness(1.25) drop-shadow(0 1px 0 rgba(0,0,0,.4))}
+/* Light trade ads: welds on the beige rows and panel areas too. */
+[data-theme=light] .trow::before,[data-theme=light] .tb-filters::before,[data-theme=light] .tv-sides::before,[data-theme=light] .tv-more::before,[data-theme=light] .tv-foot::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/weld.png) 0 0/45px 45px repeat;filter:grayscale(100%) sepia(.35);opacity:.13;pointer-events:none}
+[data-theme=light] .tv-more,[data-theme=light] .tv-foot{position:relative;isolation:isolate}
