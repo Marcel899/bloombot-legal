@@ -450,16 +450,21 @@ doc("terms", "scale", "Terms of Service", f"Last updated {UPDATED}",
 doc("intents", "gear", "How Bloombot uses intents", "How Bloombot uses the Message Content and Server Members intents, with screenshots",
     "Bloombot Intent Use Cases", "Screenshots showing how Bloombot uses the Message Content and Server Members intents.", "", "t_intents")
 
-FEATURES = [
-    ("trading", "Global trade ads", "Post once and your ad reaches every server running Bloombot.", "trades.html", "green"),
-    ("dollar", "Live values", "Every unit's value, demand and 30-day trend, with price charts.", "values.html", "blue"),
-    ("calculator", "Trade calculator", "See right away if a trade is a win, fair, or a loss.", "calculator.html", "yellow"),
-    ("crate", "Crate calculator", "Your real chance per crate, and how much to save first.", "crates.html", "orange"),
-    ("bullseye", "Strategies", "Loadouts and map guides from the community. Share your own.", "strategies.html", "purple"),
-    ("medal_gold", "Levels & perks", "Earn XP for trading and helping out. Unlock ranks and banners.", "levels.html", "red"),
+# Home tools grid: icon, title, short label (phones), one line, page, icon colour
+TOOLS = [
+    ("trading", "Trade ads", "Trade ads", "Post once, reach every server.", "trades.html", "green"),
+    ("dollar", "Values", "Values", "Live value, demand and trend.", "values.html", "blue"),
+    ("calculator", "Trade calculator", "Calculator", "Win, fair or loss in seconds.", "calculator.html", "yellow"),
+    ("collection", "My collection", "Collection", "Track your units and their worth.", "collection.html", "red"),
+    ("bullseye", "Strategies", "Strategies", "Loadouts and map guides.", "strategies.html", "purple"),
+    ("crate", "Crate calculator", "Crates", "Your real odds per crate.", "crates.html", "orange"),
+    ("lightning", "DPS list", "DPS list", "Every unit ranked by damage.", "dps.html", "blue"),
+    ("medal_gold", "Levels & perks", "Levels", "Earn XP, unlock ranks and banners.", "levels.html", "green"),
 ]
 TILE_GO = '<svg class="tgo" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>'
-tiles = "".join(f'<a class="tile tlink" href="{u}"><div class="weld g-{c}"><img src="img/{i}.png" alt=""><h3>{h.replace("&", "&amp;")}</h3>{TILE_GO}</div><p>{p}</p></a>' for i, h, p, u, c in FEATURES)
+tiles = "".join(f'<a class="tile tool" href="{u}"><span class="tl-ic g-{c}"><img src="img/{i}.png" alt="" width="28" height="28"></span>'
+                f'<span class="tl-b"><strong class="tl-h">{h.replace("&", "&amp;")}{TILE_GO}</strong><span class="tl-s" aria-hidden="true">{sh}</span><span class="tl-p">{p}</span></span></a>'
+                for i, h, sh, p, u, c in TOOLS)
 
 
 def dc_msg(body, time="Today at 17:13"):
@@ -516,6 +521,7 @@ def xmas_card():
 
 
 home_news = ('<section class="hnews"><div class="sec-head"><h2>Latest news</h2><a href="news.html">All news &rarr;</a></div><div class="nw-rows">' + "".join(news_row(p) for p in POSTS[:3]) + "</div></section>\n") if POSTS else ""
+HS_SKEL = "".join('<span class="tile nw-row hsk" aria-hidden="true"></span>' for _ in range(3))
 home = f"""<section class="hero big">
 <div class="wrap hero-in">
 <h1 class="hero-mark"><img class="hero-flower shine" id="hflower" src="img/flower-hero.webp" data-shine="img/flower-shine.webp" alt="" width="240" height="240" fetchpriority="high"><img class="hero-logo" src="img/logo.webp" alt="Bloombot, the Garden Tower Defense trading bot"></h1>
@@ -535,7 +541,7 @@ home = f"""<section class="hero big">
 </div>
 </section>
 <main class="wrap home" id="main">
-{xmas_card()}<section class="tiles six">{tiles}</section>
+{xmas_card()}<section class="tools" aria-label="Tools">{tiles}</section>
 <section class="watch" id="watch" hidden>
 <div class="sec-head"><h2>Your wishlist</h2><a href="values.html#watchlist">Edit &rarr;</a></div>
 <div class="panel wl" id="wl"></div>
@@ -547,11 +553,13 @@ home = f"""<section class="hero big">
 <div class="panel mv-col" id="mv-box" hidden><div class="mv-head"><h3><img src="img/chart_up.png" alt="">Biggest moves</h3><div class="mv-tabs" role="tablist"><button type="button" class="on" data-m="up" aria-selected="true">Up</button><button type="button" data-m="down" aria-selected="false">Down</button></div></div><div id="mv-up"></div><div id="mv-down" hidden></div><a class="mv-all" href="values.html">All values &rarr;</a></div>
 </div>
 </section>
-<section class="hstrats" id="hstrats" hidden>
+<div class="hduo">
+{home_news}<section class="hnews hstrats" id="hstrats">
 <div class="sec-head"><h2>New strategies</h2><a href="strategies.html">All strategies &rarr;</a></div>
-<div class="hs-list" id="hs-list"></div>
+<div class="nw-rows" id="hs-list">{HS_SKEL}</div>
 </section>
-{home_news}<section class="demo">
+</div>
+<section class="demo">
 <div class="demo-text">
 <h2>Right inside your Discord</h2>
 <p>Bloombot does the busy work, so you can focus on the trade.</p>
@@ -559,13 +567,13 @@ home = f"""<section class="hero big">
 <p class="demo-hint" id="demo-hint">Your ad goes to every server running Bloombot, not just one.</p>
 </div>
 <div class="demo-shot" aria-label="Example Bloombot messages in Discord">{demo_panes}</div>
-</section>
-<section class="how">
-<div class="sec-head"><h2>How it works</h2><a href="features.html">All features &rarr;</a></div>
-<div class="steps">
-<div class="step"><img src="img/num_1.png" alt="1"><div><h3>Make your account</h3><p>Log in here with Discord or Google and connect your Roblox account, or run <code>/link</code> in Discord.</p></div></div>
-<div class="step"><img src="img/num_2.png" alt="2"><div><h3>Post a trade ad</h3><p>Post it on this site or in a Global Trade Ad Channel. It reaches every server running Bloombot.</p></div></div>
-<div class="step"><img src="img/num_3.png" alt="3"><div><h3>Get offers</h3><p>Traders DM you, and Bloombot DMs you when a unit on your wishlist is offered.</p></div></div>
+<div class="dsteps">
+<h3 class="dsteps-h">How it works <a href="features.html">All features &rarr;</a></h3>
+<ol>
+<li><img src="img/num_1.png" alt="" width="34" height="34"><div><b>Make your account</b><span>Log in with Discord or Google, then link Roblox here or with <code>/link</code>.</span></div></li>
+<li><img src="img/num_2.png" alt="" width="34" height="34"><div><b>Post a trade ad</b><span>Here or in a Global Trade Ad Channel. It reaches every server.</span></div></li>
+<li><img src="img/num_3.png" alt="" width="34" height="34"><div><b>Get offers</b><span>Traders DM you, and Bloombot DMs you when a wishlist unit shows up.</span></div></li>
+</ol>
 </div>
 </section>
 </main>

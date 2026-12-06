@@ -130,19 +130,42 @@
       $("hads-box").hidden = false;
       $("now").hidden = false;
     });
-    const { data: strats } = await BB.sb.from("strategies").select("id,title,category,author_name").order("id", { ascending: false }).limit(3);
+    /* new strategies: rows like the news rows next to them; the column goes away if there are none */
+    const CATS = { "meta-units": ["Meta units", "purple"], "map-specific": ["Map-specific", "blue"], "general": ["General", "green"] };
+    const svg = (cls, d) => {
+      const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      s.setAttribute("class", cls);
+      s.setAttribute("viewBox", "0 0 24 24");
+      s.setAttribute("aria-hidden", "true");
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      for (const [k, v] of Object.entries({ fill: "none", stroke: "currentColor", "stroke-width": "3", "stroke-linecap": "round", "stroke-linejoin": "round", d })) p.setAttribute(k, v);
+      s.append(p);
+      return s;
+    };
+    let strats = null;
+    try { ({ data: strats } = await BB.sb.from("strategies").select("id,title,category,author_name").order("id", { ascending: false }).limit(3)); } catch (e) { /* offline */ }
     if (strats && strats.length) {
       $("hs-list").replaceChildren(...strats.map(s => {
-        const a = el("a", "hs");
+        const [cat, col] = CATS[s.category] || ["Strategy", "orange"];
+        const a = el("a", "tile nw-card nw-row hsr");
         a.href = "strategies.html#s-" + s.id;
-        const t = el("strong");
+        const band = el("span", "nw-band weld g-" + col);
+        const ic = el("img");
+        ic.src = "img/bullseye.png";
+        ic.alt = "";
+        band.append(ic);
+        const cb = el("span", "nw-cb");
+        const t = el("strong", "nw-ct");
         BB.mdInline(t, s.title.replace(/^#{1,3} /, ""));
-        const CATS = { "meta-units": "Meta units", "map-specific": "Map-specific", "general": "General" };
-        if (CATS[s.category]) a.append(el("span", "stag c-" + s.category, CATS[s.category]));
-        a.append(t, el("span", "hs-by", (s.author_name || "Bloombot player")));
+        const by = el("span", "nw-when");
+        by.append(el("span", null, cat), el("span", null, "·"), el("span", "hsr-by", s.author_name || "Bloombot player"));
+        by.children[1].setAttribute("aria-hidden", "true");
+        cb.append(t, by);
+        a.append(band, cb, svg("nw-go", "m9 5 7 7-7 7"));
         return a;
       }));
-      $("hstrats").hidden = false;
+    } else {
+      $("hstrats").hidden = true;
     }
   });
 
