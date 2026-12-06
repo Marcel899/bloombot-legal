@@ -237,7 +237,13 @@ def _md_inline(t):
 
     def ico(m):
         n = m.group(1)
-        return f'<img class="nw-ico" src="img/{n}.png" alt="">' if n == "trading" or os.path.exists(f"img/{n}.png") else m.group(0)
+        if n == "trading" or os.path.exists(f"img/{n}.png"):
+            return f'<img class="nw-ico" src="img/{n}.png" alt="">'
+        # also the site's webp emojis: :luck: (img/luck.webp), :tickets: (img/cur/tickets-2.webp), :drop: (img/e/drop.webp)
+        for f in (f"img/{n}.webp", f"img/cur/{n}.webp", f"img/cur/{n}-2.webp", f"img/e/{n}.webp"):
+            if os.path.exists(f):
+                return f'<img class="nw-ico" src="{f}" alt="">'
+        return m.group(0)
     t = re.sub(r":([a-z0-9_]+):", ico, t)
     return re.sub(r"\x00(\d+)\x00", lambda m: f"<code>{codes[int(m.group(1))]}</code>", t)
 
@@ -339,7 +345,8 @@ NEWS_SECS = {
 # section bar with beige rows. The colour follows what the section is about.
 UL_KINDS = [
     (r"code", "purple", "news_codes"), (r"new units?|limited", "pink", "wish_star"), (r"boost", "orange", "lightning"),
-    (r"coming|next week|soon", "teal", "clock"), (r"fix|other|changes?$|heads up|what (?:happened|the team)|quality|balanc", "brown", "gear"),
+    (r"coming|next week|soon", "teal", "clock"), (r"fix", "brown", "report"), (r"quality", "brown", "gear"), (r"gameplay", "brown", "dollar"), (r"ui improve", "brown", "calculator"),
+    (r"balanc", "brown", "scale"), (r"other|changes?$|heads up|what (?:happened|the team)", "brown", "gear"),
 ]
 
 
