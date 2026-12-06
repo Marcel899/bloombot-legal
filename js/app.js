@@ -890,10 +890,14 @@
       li.append(el("b", null, BB.plain(w.prize) || "A prize"), el("small", null, where(w) + when(w) + (w.entries ? " · beat " + Math.max(0, w.entries - 1).toLocaleString() + " others" : "")));
       ul.append(li);
     }
+    /* website giveaways are claimed with the 8-digit code from the bot's DM (bot/prize_claims.py) */
     const web = list.some(w => w.source !== "discord");
-    const how = el("p", "hint", (web ? "Someone from the Bloombot team will DM you on Discord to hand over your prize." : "The giveaway's host will contact you on Discord to hand over your prize.") + " Keep your DMs open so they can reach you.");
-    const dc = el("a", "brick dark sm", "Bloombot Discord");
-    dc.href = "https://discord.gg/tGuXfcJxwf"; dc.target = "_blank"; dc.rel = "noopener";
+    const how = el("p", "hint", web
+      ? "Bloombot sent you a DM (and an email, if your account has one) with an 8-digit claim code. Join the Bloombot server, open a ticket and show the DM, then wait for the team's instructions. Claims can take up to 72 hours; no ticket within 7 days voids the prize."
+      : "Check your Discord DMs from Bloombot: they say how to get your prize. Keep your DMs open so the team can reach you.");
+    const dc = el("a", "brick dark sm", web ? "Join the Bloombot server" : "Bloombot Discord");
+    dc.href = web ? "https://discord.gg/bloombot-support-1510747115872325684" : "https://discord.gg/tGuXfcJxwf";
+    dc.target = "_blank"; dc.rel = "noopener";
     const ok = el("button", "brick green", "Awesome!");
     ok.type = "button";
     ok.onclick = close;
