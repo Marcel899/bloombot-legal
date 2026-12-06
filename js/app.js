@@ -933,8 +933,8 @@
     const link = (t, href) => { const a = el("a", null, t); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; };
     [["Join the ", link("Bloombot server", BB.CLAIM_INVITE)],
      ["Open a ticket in the ", link("ticket channel", BB.CLAIM_TICKET)],
-     ["Show the DM and your claim code as proof that you won"],
-     ["Wait for the Bloombot team's instructions"]].forEach((parts, i) => {
+     ["Show the DM and your claim code"],
+     ["Follow the team's instructions"]].forEach((parts, i) => {
       const li = el("li"), ic = el("img"), sp = el("span");
       ic.src = "img/num_" + (i + 1) + ".png"; ic.alt = String(i + 1);
       sp.append(...parts); li.append(ic, sp); ol.append(li);
@@ -972,7 +972,7 @@
     if (web) {
       how.push(el("p", "gww-h3", "How to claim it"), BB.claimSteps(),
         BB.claimNote("img/clock.png", "Open your ticket within 7 days or the prize is voided. Claims can take up to 72 hours."),
-        BB.claimNote("img/verified.png", "Is the DM real? Type !claim in the Bloombot server. We never ask for passwords or payments."));
+        BB.claimNote("img/verified.png", "Not sure the DM is real? Type !claim in the Bloombot server. We never ask for your password or a payment."));
     } else {
       how.push(el("p", "hint", "Check your Discord DMs from Bloombot: they say how to get your prize. Keep your DMs open so the team can reach you."));
     }
