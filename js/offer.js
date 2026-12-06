@@ -191,7 +191,7 @@
           c.append(x, pic, el("span", "ocard-n", r.item.name), q);
           return c;
         }));
-        if (!sides[key].length) list.append(el("p", "of-empty", key === "give" ? "Add what you'll give" : "Add what you want from " + who));
+        if (!sides[key].length) list.append(el("p", "of-empty", (key === "give" ? "Add what you'll give" : "Add what you want from " + who) + ", or leave it empty to decide in DMs"));
         sum.textContent = sides[key].length ? "≈ " + BB.fmt(total(sides[key])) : "";
       };
       return col;
@@ -205,8 +205,11 @@
       if (v) {
         const i = el("img"); i.src = "img/" + v.kind + ".png"; i.alt = "";
         vbox.append(i, el("strong", null, v.text), el("span", null, BB.fmt(total(sides.give)) + " for " + BB.fmt(total(sides.get))));
-      } else vbox.append(el("span", null, "Add units to both sides to see if it's fair."));
-      send.disabled = !sides.give.length || !sides.get.length;
+      } else vbox.append(el("span", null, !sides.give.length && !sides.get.length
+        ? "Empty offer: you'll work out the trade together in DMs."
+        : "Add units to both sides to see if it's fair, or leave one empty to decide in DMs."));
+      /* Either side may stay empty: "we'll decide in DMs" (sql/empty-offers.sql). */
+      send.disabled = false;
     };
     box.onsubmit = async e => {
       e.preventDefault();
@@ -249,13 +252,14 @@
         const s = el("div", "of-cs");
         s.append(el("em", null, title));
         const l = el("div", "of-cl");
+        if (!rows.length) l.append(el("span", "of-cu of-open", "Open: decide in DMs"));
         rows.forEach(r => {
           const u = el("span", "of-cu");
           u.title = r.item.name + (r.qty > 1 ? " ×" + r.qty : "");
           u.append(BB.itemImg(r.item, null), el("span", null, (r.qty > 1 ? r.qty + "× " : "") + r.item.name));
           l.append(u);
         });
-        s.append(l, el("b", null, BB.fmt(total(rows))));
+        s.append(l, el("b", null, rows.length ? BB.fmt(total(rows)) : ""));
         return s;
       };
       const body = el("div", "of-cb");

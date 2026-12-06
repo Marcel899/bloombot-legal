@@ -7762,3 +7762,4 @@ html[data-auth=in] main.trades #loading:not([hidden]){min-height:120vh}
 [data-theme=light] .tv-nlf{border-top-color:rgba(60,45,20,.25)}
 [data-theme=light] .tv-sides .tv-nlf{background:rgba(200,60,40,.06)}
 [data-theme=light] .tc-imgl .tc-img{background:rgba(60,45,20,.1)}
+.of-cu.of-open{color:var(--muted);font-style:italic;font-weight:800}

@@ -14,12 +14,12 @@ alter table public.dm_messages add column if not exists offer jsonb;
 create index if not exists dm_offer_idx on public.dm_messages ((offer->>'status')) where offer is not null;
 
 -- One side of an offer, checked and tidied: names on the value list, 1–999 each,
--- 1–15 different units. Raises dm:bad_offer otherwise.
+-- 0–15 different units (empty = "we'll decide in DMs"). Raises dm:bad_offer otherwise.
 create or replace function public.dm_offer_side(p jsonb)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare out jsonb := '[]'::jsonb; e jsonb; n text; q integer; seen text[] := '{}';
 begin
-  if p is null or jsonb_typeof(p) <> 'array' or jsonb_array_length(p) = 0 or jsonb_array_length(p) > 15 then
+  if p is null or jsonb_typeof(p) <> 'array' or jsonb_array_length(p) > 15 then
     raise exception 'dm:bad_offer';
   end if;
   for e in select * from jsonb_array_elements(p) loop
@@ -38,7 +38,8 @@ end $$;
 -- "2x Grim Gardener + Witchleaf"
 create or replace function public.dm_offer_text(p jsonb)
 returns text language sql immutable set search_path = '' as $$
-  select string_agg(case when (e->>'qty')::int > 1 then (e->>'qty') || 'x ' else '' end || (e->>'name'), ' + ')
+  select coalesce(string_agg(case when (e->>'qty')::int > 1 then (e->>'qty') || 'x ' else '' end || (e->>'name'), ' + '),
+                  'open (decide in DMs)')
   from jsonb_array_elements(p) e
 $$;
 
