@@ -506,13 +506,16 @@
       out.push(chips);
     }
     const steps = el("ol", "xm-steps");
-    [["img/discord_stud.png", "Bloombot sends you a DM on Discord."],
-     ["img/rbx_stud.png", "The Bloombot team trades the " + unit + " to your verified Roblox account."],
-     ["img/envelope.png", "Keep your Discord DMs open so they can reach you."]]
+    [["img/envelope.png", "Bloombot sends you a DM (and an email, if your account has one) with your 8-digit claim code."],
+     ["img/discord_stud.png", "Join the Bloombot server and open a ticket."],
+     ["img/rbx_stud.png", "Show the DM as proof that you won, then wait for the team's instructions."]]
       .forEach(([src, t]) => { const li = el("li"); li.append(icon(src), el("span", null, t)); steps.append(li); });
-    out.push(el("p", "xm-steps-h", "What happens now"), steps);
-    const b = el("button", "brick green", "Yay!"); b.type = "button"; b.onclick = () => d.close();
-    out.push(b);
+    out.push(el("p", "xm-steps-h", "How to claim it"), steps,
+      el("p", "xm-wnote", "Claims can take up to 72 hours. Open your ticket within 7 days, or the prize is voided."));
+    const join = el("a", "brick green", "Join the Bloombot server");
+    join.href = "https://discord.gg/bloombot-support-1510747115872325684"; join.target = "_blank"; join.rel = "noopener";
+    const b = el("button", "brick dark", "Close"); b.type = "button"; b.onclick = () => d.close();
+    out.push(join, b);
     d.append(...out);
     document.body.append(d);
     d.showModal();

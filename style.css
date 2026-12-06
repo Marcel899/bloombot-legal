@@ -5232,6 +5232,9 @@ body:has(.pedit.dirty:not([hidden])) .toasts{bottom:96px}
 .xm-steps{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:6px;text-align:left}
 .xm-steps li{display:flex;align-items:center;gap:10px;margin:0;padding:8px 10px;border-radius:12px;background:rgba(0,0,0,.22);font-size:.86rem;line-height:1.35}
 .xm-steps img{flex:none;width:26px;height:26px;object-fit:contain}
+.xm-win .xm-wnote{margin:-6px 0 14px;font-size:.84rem;line-height:1.4;color:rgba(255,255,255,.85)}
+.xm-win .brick+.brick{margin-top:8px}
+.xm-rules a{color:var(--link,#7aa7ff);font-weight:800}
 /* how it works: numbered steps */
 .xm-rules ol{margin:10px 0 0;padding-left:22px;color:var(--soft);line-height:1.6}
 .xm-rules li+li{margin-top:4px}
