@@ -972,7 +972,7 @@
     if (web) {
       how.push(el("p", "gww-h3", "How to claim it"), BB.claimSteps(),
         BB.claimNote("img/clock.png", "Open your ticket within 7 days or the prize is voided. Claims can take up to 72 hours."),
-        BB.claimNote("img/shield.png", "Is the DM real? Type !claim in the Bloombot server. We never ask for passwords or payments."));
+        BB.claimNote("img/verified.png", "Is the DM real? Type !claim in the Bloombot server. We never ask for passwords or payments."));
     } else {
       how.push(el("p", "hint", "Check your Discord DMs from Bloombot: they say how to get your prize. Keep your DMs open so the team can reach you."));
     }
