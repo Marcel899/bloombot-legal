@@ -16,13 +16,35 @@
 
   /* the value-list entry for a name the reader found (the game and the list spell a few differently) */
   const norm = s => String(s).toLowerCase().replace(/[^a-z0-9+]/g, "");
+  /* one unit, several names: the game's label, GTDCDN's name and the value list's can differ
+     (a unit renamed after release, a test build). Any one of a group finds the others. */
+  const NAME_ALIASES = [
+    ["Luminabell", "Luminalily"],
+    ["Soulshard", "Soulshard Stem"],
+    ["Coffinroot", "Coffin Plant"],
+    ["Vitalily", "Vitality"],
+    ["Headless Harvester", "Headless"],
+  ];
+  const ALIAS = new Map();
+  for (const g of NAME_ALIASES) for (const n of g) ALIAS.set(norm(n), g);
   function matcher(values) {
     const by = new Map();
     for (const v of values) if (!by.has(norm(v.name))) by.set(norm(v.name), v);
-    return n => {
+    const one = n => {
       for (const t of [n, n.replace(/^Gold /, "Golden "), n.replace(/ Gift$/i, ""), n + " Gift", n.replace(/Chili/, "Chilly")]) {
         const v = by.get(norm(t));
         if (v) return v;
+      }
+      return null;
+    };
+    return n => {
+      const v = one(n);
+      if (v) return v;
+      /* "Gold Luminalily" -> "Gold Luminabell" too */
+      const m = /^((?:Gold|Golden|Silver|Bronze|Glass) )?(.*)$/.exec(n), pre = m[1] || "";
+      for (const a of ALIAS.get(norm(m[2])) || []) {
+        const w = one(pre + a);
+        if (w) return w;
       }
       return null;
     };
@@ -182,7 +204,7 @@
         h.tiles.push(t);
         h.conf = Math.min(h.conf, t.qtyConf);
         h.badge = h.badge && t.badge;
-        h.full = h.full && t.full && !t.cutTop;
+        h.full = h.full && (t.full || t.qtySeen);
         here.set(k, h);
       }
       for (const [k, h] of here) {
@@ -211,7 +233,8 @@
     const out = [];
     out.cut = 0;
     for (const r of by.values()) {
-      const full = r.tiles.filter(t => t.full);
+      /* a tile cut off a little at the top still shows its whole name label */
+      const full = r.tiles.filter(t => t.full || t.whole);
       const top = (full.length ? full : r.tiles).slice().sort((a, b) => b.conf - a.conf)[0];
       const conf = top.conf;
       /* only part of the tile is on the screen and the reader isn't sure: leave it out */
@@ -219,7 +242,7 @@
       const item = match(r.name);
       const flags = [];
       if (conf < SURE || r.twice) flags.push("name");
-      if (r.split || (full.length ? full : r.tiles).some(t => t.qtyConf < QSURE || (t.small && !t.badge) || t.cutTop)) flags.push("qty");
+      if (r.split || (full.length ? full : r.tiles).some(t => t.qtyConf < QSURE || (t.small && !t.badge) || (t.cutTop && !t.qtySeen))) flags.push("qty");
       if (!full.length) flags.push("cut");
       const alts = [];
       for (const c of top.cands || []) {
@@ -504,7 +527,8 @@
         if (t.skip || !t.name) { seq.push(null); continue; }
         const tile = {
           name: t.name, conf: t.conf, qty: t.qty || 1, qtyConf: t.qtyConf || 0, badge: !!t.badge, equipped: !!t.equipped,
-          full: !!t.full, cutTop: !!t.cutTop, small, cands: t.cands, thumb: crop(pic.c, t),
+          full: !!t.full, cutTop: !!t.cutTop, qtySeen: !!t.qtySeen, whole: !!t.full || (!!t.cutTop && t.vis >= 0.85),
+          small, cands: t.cands, thumb: crop(pic.c, t),
         };
         tiles.push(tile);
         seq.push({ name: t.name, gold: !!t.gold, sure: !!t.full && t.conf >= 0.8 && !t.byOrder && !t.offOrder });
@@ -577,7 +601,12 @@
         step.textContent = many ? "Reading screenshot " + (f + 1) + " of " + files.length : "Reading your screenshot";
         let pic, shot;
         try { pic = await picture(fl); }
-        catch (e) { notes.push("Couldn't open " + label + "."); continue; }
+        catch (e) {
+          notes.push(/hei[cf]/i.test((fl.type || "") + " " + (fl.name || ""))
+            ? "Couldn't open " + label + ": this browser can't read HEIC photos. Use a screenshot (PNG or JPG) instead."
+            : "Couldn't open " + label + ". Use a PNG or JPG screenshot.");
+          continue;
+        }
         try { shot = await readPicture(pic, base, part); }
         catch (e) { notes.push("Couldn't read " + label + "."); continue; }
         if (shot.none) notes.push("No inventory found in " + label + ". Open your inventory and screenshot the whole screen.");
@@ -629,6 +658,8 @@
       try { await names(); } catch (e) { gameNames = new Map(); }
       stage("rev");
       draw();
+      /* some files gave nothing (or a warning) while others worked: say so, once */
+      if (notes.length) { BB.toast([...new Set(notes)].join(" "), "info"); notes.length = 0; }
     }
 
     /* saved units that aren't in any row */

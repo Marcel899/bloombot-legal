@@ -145,8 +145,16 @@
       }
     }
     const min = Math.max(24, Math.min(W, H) * 0.05), max = Math.min(W, H) * 0.6;
-    const ps = (await partsOf(d, W, H))
-      .filter(p => p.w >= min && p.w <= max && p.h >= p.w * 0.25 && p.h <= p.w * 1.12 && p.n < p.w * p.h * 0.55);
+    const all = await partsOf(d, W, H);
+    const ps = all.filter(p => p.w >= min && p.w <= max && p.h >= p.w * 0.25 && p.h <= p.w * 1.12 && p.n < p.w * p.h * 0.55);
+    /* share of a box's 3-pixel border that is frame */
+    const ringBox = (x, y, w, h) => {
+      let on = 0, n = 0;
+      const add = (X, Y) => { if (X < 0 || Y < 0 || X >= W || Y >= H) return; n++; if (d[Y * W + X]) on++; };
+      for (let k = 0; k < w; k += 2) for (let b = 0; b < 3; b++) { add(x + k, y + b); add(x + k, y + h - 1 - b); }
+      for (let k = 0; k < h; k += 2) for (let b = 0; b < 3; b++) { add(x + b, y + k); add(x + w - 1 - b, y + k); }
+      return n ? on / n : 0;
+    };
     const sq = ps.filter(p => p.h >= p.w * 0.9 && p.n > p.w * 0.25);
     if (!sq.length) return { size: 0, tiles: [] };
     let best = null;
@@ -185,6 +193,15 @@
     const colN = x => full.filter(t => Math.abs(t.x - x) <= size * 0.06).length;
     const most = Math.max(...tiles.map(t => colN(t.x)));
     if (most >= 3) tiles = tiles.filter(t => colN(t.x) >= 2 || !t.full);
+    /* a unit drawn in the frame's own colours (the blue Glass units) fills its ring in solid:
+       still a tile when it sits on the grid, is the right size and its border is frame all round */
+    for (const p of all) {
+      if (Math.abs(p.w - size) > size * 0.07 || p.h < p.w * 0.25 || p.h > p.w * 1.12 || p.n < p.w * p.h * 0.55) continue;
+      const full = p.h >= size * 0.93;
+      if (!okX(p.x) || (full && !okY(p.y))) continue;
+      if (tiles.some(t => Math.abs(t.x - p.x) < size * 0.3 && Math.abs(t.y - p.y) < size * 0.3)) continue;
+      if (ringBox(p.x, p.y, p.w, p.h) >= 0.7) tiles.push({ x: p.x, y: p.y, w: p.w, h: p.h, full, dense: true });
+    }
     /* fill holes in the grid: a tile whose frame was too blurry to close into a ring */
     const fx = tiles.filter(t => t.full);
     if (fx.length >= 4) {
@@ -208,9 +225,37 @@
         }
         return n ? on / n : 0;
       };
-      for (const X of span(cx, sx)) for (const Y of span(cy, sy)) {
+      /* share of a box's corners (inside the frame, around the round emblem) in the gift tiles' gold */
+      const goldBg = (x, y) => {
+        let on = 0, n = 0;
+        const st = Math.max(1, Math.round(size / 48));
+        for (const [cx0, cy0] of [[0.07, 0.07], [0.83, 0.07], [0.07, 0.83], [0.83, 0.83]]) {
+          for (let a = 0; a < size * 0.1; a += st) for (let b = 0; b < size * 0.1; b += st) {
+            const o = (((y + cy0 * size + b) | 0) * W + ((x + cx0 * size + a) | 0)) * 4, r = px[o], g = px[o + 1], bl = px[o + 2];
+            n++;
+            if (r > 90 && g > 70 && bl < r * 0.6 && g < r * 1.15) on++;
+          }
+        }
+        return n ? on / n : 0;
+      };
+      /* the grid, plus one more column on each side: a column whose tiles all lost their
+         ring (blurry or JPEG pictures) is still found when it shows a frame all round */
+      const out1 = (cl, st) => (st ? [Math.round(Math.min(...cl) - st), Math.round(Math.max(...cl) + st)] : []);
+      const gx = span(cx, sx), gy = span(cy, sy), ox = new Set(out1(cx, sx));
+      for (const X of gx.concat([...ox])) for (const Y of gy) {
         if (X < 0 || Y < 0 || X + size > W || Y + size > H) continue;
-        if (tiles.some(t => Math.abs(t.x - X) < size * 0.3 && Math.abs(t.y - Y) < size * 0.3)) continue;
+        const edge = ox.has(X);
+        /* pieces of a tile whose ring broke apart (read as a cut-off tile) in the middle of the
+           grid: one whole tile instead when its frame goes all round */
+        const near = tiles.filter(t => Math.abs(t.x - X) < size * 0.3 && t.y > Y - size * 0.3 && t.y < Y + size * 0.7);
+        if (near.some(t => t.full)) continue;
+        if (near.length) {
+          if (edge || ring(X, Y) < 0.55) continue;
+          tiles = tiles.filter(t => !near.includes(t));
+          tiles.push({ x: X, y: Y, w: size, h: size, full: true, filled: true });
+          continue;
+        }
+        if (edge) { if (ring(X, Y) >= 0.65 && (purple(X, Y) >= 0.25 || goldBg(X, Y) >= 0.5)) tiles.push({ x: X, y: Y, w: size, h: size, full: true, filled: true }); continue; }
         /* a tile drawn with a dimmer frame (selected, hovered): a gap between two tiles of a row
            that is filled with the purple tile background */
         const row = tiles.filter(t => t.full && Math.abs(t.y - Y) < size * 0.3);
@@ -222,6 +267,7 @@
       if (t.full) continue;
       t.cutTop = !rowFrame(d, W, t.x, t.w, t.y + 2);
       t.vis = t.h / size;
+      t.top = t.y;                       // first row of it that is on the screen
       /* rebuild the whole tile box from what is visible */
       if (t.cutTop) t.y = t.y + t.h - size;
       t.h = size;
@@ -1022,7 +1068,38 @@
     if (!digs.length || digs.length > 4) return { qty: 1, conf: 0.4, seen: false };
     const qty = parseInt(digs.map(d => d.ch).join(""), 10);
     if (!(qty > 0)) return { qty: 1, conf: 0.3, seen: false };
-    return { qty, conf: Math.max(0, Math.min(1, Math.min(...digs.map(d => d.s)))), seen: true };
+    return { qty, conf: Math.max(0, Math.min(1, Math.min(...digs.map(d => d.s)))), seen: true, top: Math.min(...run.map(p => p.y)) };
+  }
+
+  /* Small tiles (a laptop or a small phone): the badge digits are only a few pixels high and
+     blur into each other. Read them from the tile drawn bigger (smoothly), where the outline
+     and the gaps between digits come back. */
+  const BIG = 150;
+  function readBadgeAny(src, px, W, H, t) {
+    if (t.w >= 110 || !src) return readBadge(px, W, H, t);
+    const f = BIG / t.w, m = Math.round(t.w * 0.1);
+    const x0 = Math.max(0, Math.round(t.x - m)), y0 = Math.max(0, Math.round(t.y - m));
+    const x1 = Math.min(W, Math.round(t.x + t.w + m)), y1 = Math.min(H, Math.round(t.y + t.h + m));
+    const cw = Math.round((x1 - x0) * f), ch = Math.round((y1 - y0) * f);
+    if (cw < 8 || ch < 8) return readBadge(px, W, H, t);
+    const c = document.createElement("canvas");
+    c.width = cw; c.height = ch;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+    x.drawImage(src, x0, y0, x1 - x0, y1 - y0, 0, 0, cw, ch);
+    const big = x.getImageData(0, 0, cw, ch).data;
+    const T = { x: (t.x - x0) * f, y: (t.y - y0) * f, w: t.w * f, h: t.h * f };
+    const q = readBadge(big, cw, ch, T);
+    if (q.top != null) q.top = q.top / f + y0;
+    /* the small read too. Both found a badge but disagree: a lost digit is likelier than an
+       added one, so the longer number, and not sure */
+    const s = readBadge(px, W, H, t);
+    if (!s.seen) return q;
+    if (!q.seen) return s;
+    if (s.qty === q.qty) return s.conf >= q.conf ? s : q;
+    const a = String(s.qty).length, b = String(q.qty).length;
+    const pick = a !== b ? (a > b ? s : q) : (s.conf >= q.conf ? s : q);
+    return { ...pick, conf: Math.min(pick.conf, 0.5) };
   }
 
   /* ── all together ───────────────────────────────────────── */
@@ -1118,6 +1195,13 @@
     const { data: px, width: W, height: H } = imageData;
     until = now() + SLICE;
     const found = await findTiles(px, W, H);
+    /* a copy of the picture to draw small tiles bigger from (badges) */
+    let src = null;
+    if (found.size && found.size < 110 && typeof document !== "undefined") {
+      src = document.createElement("canvas");
+      src.width = W; src.height = H;
+      src.getContext("2d").putImageData(imageData, 0, 0);
+    }
     if (opts.onTiles) opts.onTiles(found.tiles.map(t => ({ x: t.x, y: t.y, w: t.w, h: t.h, full: t.full })), found.size);
     const out = [], ctxs = [];
     const topFull = Math.min(Infinity, ...found.tiles.filter(t => t.full).map(t => t.y));
@@ -1127,7 +1211,7 @@
       i++;
       const b = breathe();
       if (b) await b;
-      const r = { x: t.x, y: t.y, w: t.w, h: t.h, full: t.full, vis: t.vis || 1, cutTop: !!t.cutTop };
+      const r = { x: t.x, y: t.y, w: t.w, h: t.h, full: t.full, vis: t.vis || 1, cutTop: !!t.cutTop, top: t.top == null ? t.y : t.top };
       out.push(r);
       if (!t.full && t.vis < 0.55) { r.skip = "cut"; continue; }
       /* cut off at the bottom: its name label is hidden, and the picture alone is too often a
@@ -1149,9 +1233,17 @@
       r.lines = lab ? lab.lines.length : 0;
       ctxs.push(ctx);
       if (!t.cutTop) {
-        const q = readBadge(px, W, H, t);
+        const q = readBadgeAny(src, px, W, H, t);
         r.qty = q.qty; r.qtyConf = +q.conf.toFixed(2); r.badge = q.seen;
-      } else { r.qty = 1; r.qtyConf = 0; r.badge = false; }
+      } else {
+        /* cut off at the top (the first row of a scrolled list): the "x4" badge is often still
+           on the screen. Use it when all of it is below the cut. */
+        const q = readBadgeAny(src, px, W, H, t), cut = (t.top - t.y) / t.w;
+        if (q.seen && q.top >= t.top + 1) { r.qty = q.qty; r.qtyConf = +Math.min(q.conf, 0.95).toFixed(2); r.badge = true; r.qtySeen = true; }
+        /* the badge's digits start about 12% down the tile: a smaller cut leaves all of it on show */
+        else if (!q.seen && cut <= 0.1) { r.qty = 1; r.qtyConf = 0.7; r.badge = false; r.qtySeen = true; }
+        else { r.qty = 1; r.qtyConf = 0; r.badge = false; }
+      }
     }
     /* The game lists units A to Z by default. When the sure tiles are in that order,
        an unsure tile must fall between its sure neighbours: re-read it among only those names. */

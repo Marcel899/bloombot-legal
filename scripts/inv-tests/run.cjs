@@ -1,6 +1,8 @@
 // Checks the screenshot importer (js/inv-scan.js) on real inventory screenshots.
 //
 //   node scripts/inv-tests/run.cjs            (needs Playwright with Chromium)
+//   node scripts/inv-tests/run.cjs 1,0.75,j70 (also smaller and JPEG-squashed copies: 0.75 = 75%
+//                                              size, j70 = JPEG quality 70; only "1" must be all right)
 //
 // truth.json lists, per screenshot, the units of each fully visible row of tiles, left to
 // right (a row cut off at the top counts when its names are readable). Add new screenshots
@@ -33,18 +35,27 @@ const server = http.createServer((req, res) => {
   await page.goto(base);
   await page.addScriptTag({ url: base + "js/inv-scan.js" });
   await page.evaluate(async b => { await BB.invScan.prepare({ refs: b + "data/inv-refs.json", base: b }); await document.fonts.ready; }, base);
+  let failed = false;
+  for (const v of (process.argv[2] || "1").split(",")) {
   let ok = 0, n = 0, ms = 0;
+  if (v !== "1") console.log(`\n── ${v[0] === "j" ? "JPEG quality " + v.slice(1) : Math.round(v * 100) + "% size"} ──`);
   for (const [file, rows] of Object.entries(truth)) {
-    const r = await page.evaluate(async src => {
+    const r = await page.evaluate(async ([src, v]) => {
       const img = await new Promise((done, fail) => { const i = new Image(); i.onload = () => done(i); i.onerror = fail; i.src = src; });
+      const s = v[0] === "j" ? 1 : +v;
       const c = document.createElement("canvas");
-      c.width = img.width; c.height = img.height;
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
       const x = c.getContext("2d");
-      x.drawImage(img, 0, 0);
+      x.imageSmoothingQuality = "high";
+      x.drawImage(img, 0, 0, c.width, c.height);
+      if (v[0] === "j") {
+        const b = await new Promise(r => c.toBlob(r, "image/jpeg", +v.slice(1) / 100));
+        x.drawImage(await createImageBitmap(b), 0, 0);
+      }
       const t0 = performance.now();
       const res = await BB.invScan.scan(x.getImageData(0, 0, c.width, c.height), {});
       return { ms: performance.now() - t0, size: res.size, tiles: res.tiles.map(t => ({ x: t.x, y: t.y, skip: t.skip, name: t.name, conf: t.conf, cands: (t.cands || []).slice(0, 3).map(c => c.name) })) };
-    }, base + "scripts/inv-tests/" + file);
+    }, [base + "scripts/inv-tests/" + file, v]);
     ms += r.ms;
     /* rows of tiles, top to bottom; only rows with something read */
     const lines = [];
@@ -68,7 +79,9 @@ const server = http.createServer((req, res) => {
     bad.forEach(l => console.log(l));
   }
   console.log(`\n${ok}/${n} right, ${Math.round(ms)} ms in all`);
+  if (v === "1" && ok !== n) failed = true;
+  }
   await browser.close();
   server.close();
-  process.exitCode = ok === n ? 0 : 1;
+  process.exitCode = failed ? 1 : 0;
 })();

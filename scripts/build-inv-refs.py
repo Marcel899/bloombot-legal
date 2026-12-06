@@ -49,6 +49,12 @@ GIFT_LABELS = {
     "x3 Game Speed Gift": "x3 Game Speed GIFT",
 }
 
+# names the game shows on a tile that differ from GTDCDN's: the same picture under that name too,
+# so the label reads. js/inv-import.js maps them back to the value-list name (NAME_ALIASES there).
+GAME_NAMES = {
+    "Luminabell": ["Luminalily"],   # the tester build (2026-12-04) labels it Luminalily
+}
+
 
 def cells(path):
     im = Image.open(path).convert("RGBA")
@@ -104,6 +110,16 @@ def main():
             if f.lower().endswith(".png"):
                 name = re.sub(r"_V\d+$", "", f[:-4], flags=re.I).replace("_", " ")
                 add(name, "u", os.path.join(local, f))
+
+    for name, alts in GAME_NAMES.items():
+        for i, it in enumerate(list(items)):
+            if it["n"] == name and it["k"] == "u":
+                px = bytes(data[i * G * G * 4:(i + 1) * G * G * 4])
+                for alt in alts:
+                    if (alt, px) not in seen:
+                        seen.add((alt, px))
+                        items.append({"n": alt, "k": "u"})
+                        data.extend(px)
 
     out = {"v": 1, "g": G, "items": items, "px": base64.b64encode(bytes(data)).decode()}
     path = os.path.join(ROOT, "data", "inv-refs.json")
