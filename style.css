@@ -7820,3 +7820,12 @@ html[data-auth=in] main.trades #loading:not([hidden]){min-height:120vh}
 .nw-art.ulog .ul-sec h2::before{content:"";position:absolute;inset:0;z-index:-1;display:block;width:auto;height:auto;margin:0;border-radius:0;background:url(img/studs.png) 0 0/60px 60px;opacity:.22}
 .ul-rows li:has(>.nw-ico:first-child){padding-left:48px}
 .ul-rows li>.nw-ico:first-child{left:12px;top:50%;width:26px;height:26px;transform:translateY(-50%)}
+/* Update Log: welds on the inner rows and boxes, like the game */
+.ul-rows,.ul-intro,.ulog .nw-toc{position:relative;isolation:isolate}
+.ul-rows::before,.ul-intro::before,.ulog .nw-toc::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/weld-light.png) 0 0/45px 45px repeat;opacity:.06;pointer-events:none}
+.ul-rows li:nth-child(even){background:color-mix(in srgb,var(--ul-row2) 80%,transparent)}
+[data-theme=light] .ul-rows::before,[data-theme=light] .ul-intro::before,[data-theme=light] .ulog .nw-toc::before{background-image:url(img/weld.png);filter:grayscale(100%) sepia(.35);opacity:.13}
+.ul-rows li{position:relative;z-index:0}
+.ul-rows li.ul-code:nth-child(even){background:none}
+.ul-rows::before,.ul-intro::before,.ulog .nw-toc::before{opacity:.09}
+[data-theme=light] .ul-rows::before,[data-theme=light] .ul-intro::before,[data-theme=light] .ulog .nw-toc::before{opacity:.13}
