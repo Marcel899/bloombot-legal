@@ -53,18 +53,25 @@
     return [...got.values()];
   }
   /* A trade ad's two sides: what the poster has (you'd get) and what they want (you'd give).
-     "Trading X for Y", "X for offers", "Trading X LF Y NLF Z" (NLF is ignored). */
+     "Trading X for Y", "X for offers", "Trading X LF Y NLF Z" (NLF units come back as `nlf`). */
   BB.adSides = async content => { await load(); return sidesOf(content); };
   /* Same, without waiting: null until the value list is in (BB.offerLoad()). */
   BB.adSidesNow = content => vals ? sidesOf(content) : null;
+  /* "NLF: tesla" / "not looking for tesla" up to the next LF or line end: units they won't take. */
+  const NLF_RE = /\b(?:NLF|not\s+looking\s+for)\b:?([^\n]*?)(?=\b(?:LF|looking\s+for)\b|\n|$)/gi;
   function sidesOf(content) {
-    const t = String(content || "").replace(/\*\*|__/g, "");
+    const raw = String(content || "").replace(/\*\*|__/g, "");
+    let nlfText = "";
+    const t = raw.replace(NLF_RE, (m, g) => { nlfText += " " + g; return " "; });
+    const s = sides(t);
+    s.nlf = nlfText.trim() ? units(nlfText) : [];
+    return s;
+  }
+  function sides(t) {
     const lf = t.search(/\b(?:LF|looking for)\b/i);
     if (lf >= 0) {
       const after = t.slice(lf).replace(/^\S+(?:\s+for)?/i, "");
-      const nlf = after.search(/\bNLF\b/i);
-      const w = nlf >= 0 ? after.slice(0, nlf) : after;
-      return { have: units(t.slice(0, lf)), want: units(w), haveText: t.slice(0, lf), wantText: w, lf: true };
+      return { have: units(t.slice(0, lf)), want: units(after), haveText: t.slice(0, lf), wantText: after, lf: true };
     }
     const m = t.match(/^(.*?)\s+for\s+(.*)$/is);
     if (m) {

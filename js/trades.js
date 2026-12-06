@@ -58,7 +58,8 @@
       seen.add(group || img);
       out.push({ img, label });
     }
-    return out;
+    /* "any offers" is one thing: just Any. */
+    return seen.has("any") ? out.filter(g => g.img !== "offer") : out;
   }
   const MAXT = 8;
   function tiles(rows, text, big) {
@@ -86,13 +87,32 @@
     }
     return out;
   }
-  /* "LF ..." ads: the LF block emoji where the "has" side would be. */
-  function lfTile(big) {
-    const t = el("span", "ut word lf" + (big ? " big" : ""));
-    t.title = "Looking for";
-    const i = el("img"); i.src = "img/lf.png"; i.alt = "LF"; i.width = i.height = 48;
+  /* A block-emoji tile for a word: LF, NLF, Offers… */
+  function wordTile(img, label, big, cls) {
+    const t = el("span", "ut word" + (cls ? " " + cls : "") + (big ? " big" : ""));
+    t.title = label;
+    const i = el("img"); i.src = "img/" + img + ".png"; i.alt = label; i.loading = "lazy"; i.width = i.height = 48;
     t.append(i);
-    if (big) t.append(el("span", "ut-n", "Looking for"));
+    if (big) t.append(el("span", "ut-n", label));
+    return t;
+  }
+  const lfTile = big => wordTile("lf", "Looking for", big, "lf");
+  /* NLF units: the NLF emoji, then the units greyed out with a red cross. */
+  function nlfTiles(rows, big) {
+    if (!rows || !rows.length) return [];
+    const list = tiles(rows, "", big);
+    list.forEach(t => { if (!t.classList.contains("more")) { t.classList.add("no"); t.title = "Not looking for " + t.title; } });
+    return [wordTile("nlf", "Not looking for", big, "nlf"), ...list];
+  }
+  /* The ad's picture as a small tile; opens the ad. */
+  function picTile(a) {
+    const src = BB.safeUrl(a.image_url);
+    if (!src) return null;
+    const t = el("span", "ut pic");
+    t.title = "Has a picture";
+    const i = el("img"); i.src = src; i.alt = "Trade ad picture"; i.loading = "lazy"; i.referrerPolicy = "no-referrer";
+    i.onerror = () => t.remove();
+    t.append(i);
     return t;
   }
   /* Roblox-verified traders get the shield. Looked up once per trader. */
@@ -151,20 +171,25 @@
     const s = BB.adSidesNow ? BB.adSidesNow(a.content) : null;
     const body = el("div", "tr-units");
     const give = s ? tiles(s.have, s.haveText) : [], get = s ? tiles(s.want, s.wantText) : [];
-    if (give.length || get.length) {
-      /* "LF X": LF emoji, then what they want; no swap arrow (nothing on the "has" side). */
+    const pic = picTile(a);
+    if (s && (s.have.length || s.want.length)) {
+      /* "LF X": LF emoji, then what they want; no swap arrow (nothing on the "has" side).
+         Nothing named on one side otherwise means offers. */
       const lfOnly = !give.length && s && s.lf;
       if (lfOnly) give.push(lfTile());
+      else if (!give.length) give.push(wordTile("offer", "Offers"));
       const sw = el("span", "ut swap");
       sw.setAttribute("aria-label", "for");
       const si = el("img"); si.src = "img/swap.png"; si.alt = ""; si.width = si.height = 28;
       sw.append(si);
-      const any = el("span", "ut word"); any.title = "Open to offers";
-      const ai = el("img"); ai.src = "img/offer.png"; ai.alt = "Offers"; ai.loading = "lazy"; ai.width = ai.height = 48; any.append(ai);
-      body.append(...give, ...(lfOnly ? [] : [sw]), ...(get.length ? get : [any]));
+      const nlf = nlfTiles(s && s.nlf);
+      if (nlf.length) nlf.unshift(el("span", "ut gap"));
+      body.append(...give, ...(lfOnly ? [] : [sw]), ...(get.length ? get : [wordTile("offer", "Open to offers")]), ...nlf);
+      if (pic) body.append(pic);
     } else {
       body.classList.add("txt");
       body.append(adText(a.content));
+      if (pic) { body.classList.add("has-pic"); body.append(pic); }
     }
     body.onclick = e => { if (!e.target.closest("a")) view(a); };
     r.append(who, side, body);
@@ -236,22 +261,36 @@
       c.append(el("h3", null, label), t);
       return c;
     };
-    if (give.length || get.length) sides.append(
-      side(name + " Has", give, "Nothing listed"),
-      side(name + " Wants", get, "Open to offers"));
+    if (s && (s.have.length || s.want.length)) {
+      /* No empty sides: an LF ad pays with offers, an ad with no wants takes offers. */
+      if (!give.length) give.push(wordTile("offer", "Offers", true));
+      if (!get.length) get.push(wordTile("offer", "Open to offers", true));
+      sides.append(side(name + " Has", give, ""), side(name + " Wants", get, ""));
+    }
+    const nlf = nlfTiles(s && s.nlf, true);
+    if (nlf.length) {
+      const c = el("section", "tv-side tv-nlf");
+      const t = el("div", "tv-tiles");
+      t.append(...nlf);
+      c.append(el("h3", null, name + " Doesn’t Want"), t);
+      sides.append(c);
+    }
     const hit = own ? [] : wanted(a);
 
     /* ad text, picture, who */
     const more = el("div", "tv-more");
     if (hit.length) more.append(el("p", "tc-match", "Has " + hit.slice(0, 2).join(", ") + (hit.length > 2 ? " +" + (hit.length - 2) : "") + " from your wishlist"));
     const txt = el("div", "tv-text");
-    txt.append(el("h3", null, give.length || get.length ? "Ad text" : name + "’s ad"), adText(a.content));
+    txt.append(el("h3", null, sides.childElementCount ? "Ad text" : name + "’s ad"), adText(a.content));
     more.append(txt);
     const img = BB.safeUrl(a.image_url);
     if (img) {
+      const l = el("a", "tc-imgl");
+      l.href = img; l.target = "_blank"; l.rel = "noopener nofollow ugc"; l.title = "Open the picture";
       const i = el("img", "tc-img");
-      i.alt = "Trade ad picture"; i.loading = "lazy"; i.src = img; i.onerror = () => i.remove();
-      more.append(i);
+      i.alt = "Trade ad picture"; i.loading = "lazy"; i.src = img; i.referrerPolicy = "no-referrer"; i.onerror = () => l.remove();
+      l.append(i);
+      more.append(l);
     }
     const foot = el("div", "tv-foot");
     const who = el("a", "tr-who");
