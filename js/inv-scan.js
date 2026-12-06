@@ -141,6 +141,9 @@
       tries.push(r);
       if (n(r) >= 4 && (!grid || n(r) >= grid.xs.length * 2 || Math.abs(r.size - grid.size) <= grid.size * 0.07)) break;
     }
+    /* small tiles: frames of other rarities than purple may be too dim for the colour test */
+    const sz = (grid && grid.size) || Math.max(...tries.map(r => r.size));
+    if (!(sz >= 110)) tries.push(await findTilesWith(px, W, H, 4));
     if (grid) {
       const g = await fromGrid(px, W, H, grid);
       /* tiles of another size than the video's own are something else (the side buttons) */
@@ -209,12 +212,34 @@
     tiles.sort((a, b) => (Math.abs(a.y - b.y) > size * 0.3 ? a.y - b.y : a.x - b.x));
     return { size, tiles, fromGrid: true };
   }
+  /* Small tiles (a 720p recording): the frames are thin lines of any rarity's colour (red,
+     orange, green, blue, even grey) with a dark line on both sides. Mark those: a pixel brighter
+     than both its sides, a pixel or two away, across or down. */
+  async function ridges(px, W, H, m) {
+    const V = new Uint8Array(W * H);
+    for (let i = 0, o = 0; i < W * H; i++, o += 4) { const r = px[o], g = px[o + 1], b = px[o + 2]; V[i] = r > g ? (r > b ? r : b) : (g > b ? g : b); }
+    for (let y = 2; y < H - 2; y++) {
+      if (now() >= until) await pause();
+      for (let x = 2, i = y * W + 2; x < W - 2; x++, i++) {
+        const v = V[i];
+        if (v < 90) continue;
+        const lim = v * 0.55;
+        const a = V[i - 1] < V[i - 2] ? V[i - 1] : V[i - 2], b = V[i + 1] < V[i + 2] ? V[i + 1] : V[i + 2];
+        if (a < lim && b < lim) { m[i] = 1; continue; }
+        const c = V[i - W] < V[i - 2 * W] ? V[i - W] : V[i - 2 * W], e = V[i + W] < V[i + 2 * W] ? V[i + W] : V[i + 2 * W];
+        if (c < lim && e < lim) m[i] = 1;
+      }
+    }
+  }
   async function findTilesWith(px, W, H, mode) {
     const m = new Uint8Array(W * H);
-    const test = mode === 3 ? isFrame : isFrameSoft;
-    for (let y = 0; y < H; y++) {
-      if (now() >= until) await pause();
-      for (let i = y * W, e = i + W, o = i * 4; i < e; i++, o += 4) if (test(px[o], px[o + 1], px[o + 2])) m[i] = 1;
+    if (mode === 4) await ridges(px, W, H, m);
+    else {
+      const test = mode === 3 ? isFrame : isFrameSoft;
+      for (let y = 0; y < H; y++) {
+        if (now() >= until) await pause();
+        for (let i = y * W, e = i + W, o = i * 4; i < e; i++, o += 4) if (test(px[o], px[o + 1], px[o + 2])) m[i] = 1;
+      }
     }
     /* video: the colour of a frame bleeds a pixel into the dark gap next to it, and these thin
        lines join the tiles of a row. Drop frame pixels that are only one pixel thick. */
@@ -226,10 +251,10 @@
       }
       m.set(t);
     }
-    /* 0, 2: grown by one pixel so frames blurred by scaling or JPEG still close into rings;
+    /* 0, 2, 4: grown by one pixel so frames blurred by scaling or JPEG still close into rings;
        1, 3: as they are, for frames that bled into their neighbours */
     let d = m;
-    if (mode === 0 || mode === 2) {
+    if (mode === 0 || mode === 2 || mode === 4) {
       d = new Uint8Array(W * H);
       for (let y = 0; y < H; y++) {
         if (now() >= until) await pause();
@@ -374,6 +399,12 @@
       if (t.cutTop) t.y = t.y + t.h - size;
       t.h = size;
     }
+    /* one tile found twice (the inner and outer line of a thick frame): keep one */
+    const kept = [];
+    for (const t of tiles.slice().sort((a, b) => (b.full ? 1 : 0) - (a.full ? 1 : 0) || b.h - a.h)) {
+      if (!kept.some(k => Math.abs(k.x - t.x) < size * 0.3 && Math.abs(k.y - t.y) < size * 0.3)) kept.push(t);
+    }
+    tiles = kept;
     tiles.sort((a, b) => (Math.abs(a.y - b.y) > size * 0.3 ? a.y - b.y : a.x - b.x));
     return { size, tiles };
   }
@@ -502,32 +533,64 @@
     const x = t.x + k, y = t.y + k;
     const T = sat(px, W, H, { x: t.x - 2, y: t.y - 2, w: t.w + 4, h: t.h + 4 });
     /* the frame's colour says gift (gold) or unit (purple) */
-    let fr = 0, fb = 0, fn = 0;
+    let fr = 0, fg = 0, fb = 0, fn = 0;
     const frameAt = (xx, yy) => {
       if (xx < 0 || yy < 0 || xx >= W || yy >= H) return;
       const o = (yy * W + xx) * 4;
-      if (isFrame(px[o], px[o + 1], px[o + 2])) { fr += px[o]; fb += px[o + 2]; fn++; }
+      if (isFrame(px[o], px[o + 1], px[o + 2])) { fr += px[o]; fg += px[o + 1]; fb += px[o + 2]; fn++; }
     };
     /* a tile cut off at the top has its gold star row where the frame would be: use the sides */
     if (!t.cutTop && t.full) for (let xx = Math.round(t.x + t.w * 0.2); xx < t.x + t.w * 0.8; xx++) for (const yy of [t.y, t.y + 1, t.y + 2]) frameAt(xx, yy);
     if (!fn) for (let yy = Math.round(t.y + t.h * 0.3); yy < t.y + t.h * 0.9; yy++) for (const xx of [t.x, t.x + 1, t.x + 2, t.x + t.w - 3, t.x + t.w - 2, t.x + t.w - 1]) frameAt(xx, yy);
-    const gold = fn > 0 && fb < fr * 0.5;
-    const bg = background(px, W, x, y, size, gold);
+    /* gifts are yellow gold; the orange-brown and red frames are units of other rarities */
+    const gold = fn > 0 && fb < fr * 0.5 && fg > fr * 0.84;
+    const purple = fn > 0 && fb >= fr && fb > fg * 1.3;
+    const bg = background(px, W, x, y, size, gold ? true : purple ? false : null);
     const ref = refsOn(bg), wts = weights(g);
     /* an equipped unit has a big pure-green tick over its picture: leave those cells out */
     const gc = new Float32Array(g * g), cw = size / g;
     let green = 0, all = 0;
-    const st = Math.max(1, Math.round(size / 96));
-    for (let yy = 0; yy < size; yy += st) {
+    const st = Math.max(1, Math.round(size / 96)), nx = Math.ceil(size / st);
+    const gm = new Uint8Array(nx * nx);
+    for (let yy = 0, j = 0; yy < size; yy += st, j++) {
       const Y = Math.round(y + yy);
       if (Y < 0 || Y >= H) continue;
-      for (let xx = 0; xx < size; xx += st) {
+      for (let xx = 0, i = 0; xx < size; xx += st, i++) {
         const X = Math.round(x + xx), o = (Y * W + X) * 4;
         all++;
-        if (px[o] < 25 && px[o + 2] < 25 && px[o + 1] > 110) { green++; gc[Math.min(g - 1, (yy / cw) | 0) * g + Math.min(g - 1, (xx / cw) | 0)]++; }
+        if (px[o] < 25 && px[o + 2] < 25 && px[o + 1] > 110) { green++; gm[j * nx + i] = 1; gc[Math.min(g - 1, (yy / cw) | 0) * g + Math.min(g - 1, (xx / cw) | 0)]++; }
       }
     }
-    const equipped = green > all * 0.04;
+    /* the tick is one solid patch; a green plant (Holly, a leafy bulb) is many small ones */
+    let biggest = 0;
+    if (green > all * 0.04) {
+      const stack = [];
+      for (let k = 0; k < gm.length; k++) {
+        if (gm[k] !== 1) continue;
+        let n = 0;
+        gm[k] = 2; stack.push(k);
+        while (stack.length) {
+          const q = stack.pop(), qx = q % nx;
+          n++;
+          for (const r of [q - nx, q + nx, qx > 0 ? q - 1 : -1, qx < nx - 1 ? q + 1 : -1]) if (r >= 0 && r < gm.length && gm[r] === 1) { gm[r] = 2; stack.push(r); }
+        }
+        if (n > biggest) biggest = n;
+      }
+    }
+    const equipped = green > all * 0.04 && biggest >= green * 0.85 && biggest >= all * 0.06;
+    /* a tile whose picture hasn't loaded yet (the game draws them as you scroll): the middle is
+       all background. Only the label can tell what it is. */
+    let flat = 0, fn2 = 0;
+    for (let yy = size * 0.3; yy < size * 0.75; yy += st * 2) {
+      const Y = Math.round(y + yy);
+      if (Y < 0 || Y >= H) continue;
+      for (let xx = size * 0.15; xx < size * 0.85; xx += st * 2) {
+        const o = (Y * W + Math.round(x + xx)) * 4;
+        fn2++;
+        if (Math.abs(px[o] - bg[0]) + Math.abs(px[o + 1] - bg[1]) + Math.abs(px[o + 2] - bg[2]) < 40) flat++;
+      }
+    }
+    const blank = fn2 > 0 && flat > fn2 * 0.93;
     if (equipped) {
       const per = all / (g * g);
       for (let i = 0; i < g * g; i++) if (gc[i] > per * 0.2) wts[i] = 0;
@@ -535,7 +598,7 @@
     const step = Math.max(1, size * 0.012);
     const fs = [];
     for (const dk of [0, -1, 1]) for (const dx of [0, -1, 1]) for (const dy of [0, -1, 1]) fs.push(feat(T, x + dx * step - dk * step, y + dy * step - dk * step, size + 2 * dk * step, g));
-    return { bg, ref, wts, fs, equipped, gold };
+    return { bg, ref, wts, fs, equipped, gold, blank };
   }
   function iconCoarse(P) {
     const { items, g } = REFS, by = new Map();
@@ -557,10 +620,10 @@
 
   /* ── 3. name label ──────────────────────────────────────── */
   /* white letters with a dark outline: keep white bits whose edge is mostly dark */
-  function textMask(px, W, H, x, y, w, h) {
+  function textMask(px, W, H, x, y, w, h, test) {
     x = Math.max(0, Math.round(x)); y = Math.max(0, Math.round(y));
     w = Math.min(Math.round(w), W - x); h = Math.min(Math.round(h), H - y);
-    const ps = parts(isWhite, px, W, x, y, w, h, true);
+    const ps = parts(test || isWhite, px, W, x, y, w, h, true);
     const lab = ps.lab, keep = new Set();
     for (const p of ps) {
       if (p.n < 3) continue;
@@ -1071,9 +1134,11 @@
     return GLYPHS;
   }
   /* the letters of the "x12" badge in the top-right corner, left to right */
-  function badgeGlyphs(px, W, H, t) {
+  /* thin, blurred digits drawn bigger: greyer than the white test allows */
+  const isWhiteLoose = (r, g, b) => r > 105 && g > 105 && b > 105 && Math.max(r, g, b) - Math.min(r, g, b) < 70;
+  function badgeGlyphs(px, W, H, t, loose) {
     const k = t.w * INSET, size = t.w - 2 * k;
-    const B = textMask(px, W, H, t.x + k + size * 0.42, t.y + k - size * 0.03, size * 0.6, size * 0.3);
+    const B = textMask(px, W, H, t.x + k + size * 0.42, t.y + k - size * 0.03, size * 0.6, size * 0.3, loose ? isWhiteLoose : null);
     const raw = B.parts;
     let gl = B.parts.filter(p => p.h >= size * 0.035 && p.h <= size * 0.26 && p.w <= size * 0.22 && p.n >= 3).map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h }));
     /* thin digits can fall apart into a top and a bottom piece: join pieces stacked in one column */
@@ -1147,8 +1212,8 @@
     }
     return [...best].map(([ch, s]) => ({ ch, s })).sort((a, b) => b.s - a.s);
   }
-  function readBadge(px, W, H, t) {
-    const G = badgeGlyphs(px, W, H, t);
+  function readBadge(px, W, H, t, loose) {
+    const G = badgeGlyphs(px, W, H, t, loose);
     if (!G || !G.run.length) return { qty: 1, conf: 0.8, seen: false };
     let { run } = G;
     const first = run[0];
@@ -1191,7 +1256,11 @@
     x.drawImage(src, x0, y0, x1 - x0, y1 - y0, 0, 0, cw, ch);
     const big = x.getImageData(0, 0, cw, ch).data;
     const T = { x: (t.x - x0) * f, y: (t.y - y0) * f, w: t.w * f, h: t.h * f };
-    const q = readBadge(big, cw, ch, T);
+    let q = readBadge(big, cw, ch, T);
+    /* the digits of a video are thin and grey: read them with a looser white too, and keep the
+       clearer of the two reads */
+    const ql = readBadge(big, cw, ch, T, true);
+    if (ql.seen && (!q.seen || ql.conf > q.conf + 0.1)) q = ql;
     if (q.top != null) q.top = q.top / f + y0;
     /* the small read too. Both found a badge but disagree: a lost digit is likelier than an
        added one, so the longer number, and not sure */
@@ -1237,7 +1306,7 @@
     /* both judged by how far behind the best one a name is: the picture in colour distance,
        the label in how well it reads */
     const score = c => {
-      c.iconS = Math.exp(-(c.d - dBest) / 7);
+      c.iconS = P.blank ? 0 : Math.exp(-(c.d - dBest) / 7);
       if (c.text === undefined) c.text = lab ? textScore(lab, c.label) : null;
       if (c.text == null) return c.iconS;
       const textS = tBest == null ? Math.max(-0.2, c.text) : Math.exp(-(tBest - c.text) / 0.1);
@@ -1266,7 +1335,7 @@
       const t1 = byText[0];
       /* a label that reads well counts a bit more than the picture (the game often zooms the
          picture in); one that doesn't read well only helps a little */
-      if (t1) { tBest = t1.text; wText = t1.text >= 0.55 ? 0.6 : t1.text >= 0.3 ? 0.45 : 0.25; }
+      if (t1) { tBest = t1.text; wText = P.blank ? 1 : t1.text >= 0.55 ? 0.6 : t1.text >= 0.3 ? 0.45 : 0.25; }
       if (!names && cands.length > TOPN) {
         const keep = new Set(byText.slice(0, 12));
         cands = cands.sort((a, b) => a.d - b.d).filter((c, i) => i < TOPN || keep.has(c));
@@ -1291,69 +1360,14 @@
     r.conf = +Math.max(0, Math.min(1, margin * 1.8 + agree * 0.25 + Math.exp(-a.d / 40) * 0.3 + (boost || 0))).toFixed(2);
   }
 
-  async function scan(imageData, opts = {}) {
-    await loadRefs(opts.refs);
-    await loadFont(opts.base);
-    const { data: px, width: W, height: H } = imageData;
-    until = now() + SLICE;
-    const found = await findTiles(px, W, H, opts.grid);
-    /* a copy of the picture to draw small tiles bigger from (badges) */
-    let src = null;
-    if (found.size && found.size < 110 && typeof document !== "undefined") {
-      src = document.createElement("canvas");
-      src.width = W; src.height = H;
-      src.getContext("2d").putImageData(imageData, 0, 0);
-    }
-    if (opts.onTiles) opts.onTiles(found.tiles.map(t => ({ x: t.x, y: t.y, w: t.w, h: t.h, full: t.full })), found.size);
-    const out = [], ctxs = [];
-    const topFull = Math.min(Infinity, ...found.tiles.filter(t => t.full).map(t => t.y));
-    let i = 0;
-    for (const t of found.tiles) {
-      if (opts.onProgress) opts.onProgress(i, found.tiles.length);
-      i++;
-      const b = breathe();
-      if (b) await b;
-      const r = { x: t.x, y: t.y, w: t.w, h: t.h, full: t.full, vis: t.vis || 1, cutTop: !!t.cutTop, top: t.top == null ? t.y : t.top };
-      out.push(r);
-      if (!t.full && t.vis < 0.55) { r.skip = "cut"; continue; }
-      /* cut off at the bottom: its name label is hidden, and the picture alone is too often a
-         look-alike. The next screenshot (scrolled a little) shows it whole. */
-      if (!t.full && !t.cutTop && t.vis < 0.9 && t.y > topFull) { r.skip = "cut"; continue; }
-      const P = iconPrep(px, W, H, t);
-      const lab = t.full || t.cutTop ? readLabel(px, W, H, t) : null;
-      const ctx = { r, P, lab, icon: iconCoarse(P), px, W, H };
-      await ensure(ctx);
-      const cands = rank(ctx);
-      if (!cands.length) { r.skip = "unknown"; continue; }
-      /* a gift tile that looks like no gift picture and whose label doesn't read as one
-         either (a gift the reader doesn't know yet, or something gold that isn't a gift): don't
-         guess the nearest one (it used to come out as Golem Gift) */
-      if (P.gold && cands[0].d > 40 && !(cands[0].text >= 0.5)) { r.skip = "unknown"; continue; }
-      settle(r, cands);
-      r.gold = P.gold;
-      r.equipped = P.equipped;
-      r.lines = lab ? lab.lines.length : 0;
-      ctxs.push(ctx);
-      if (!t.cutTop) {
-        const q = readBadgeAny(src, px, W, H, t);
-        r.qty = q.qty; r.qtyConf = +q.conf.toFixed(2); r.badge = q.seen;
-      } else {
-        /* cut off at the top (the first row of a scrolled list): the "x4" badge is often still
-           on the screen. Use it when all of it is below the cut. */
-        const q = readBadgeAny(src, px, W, H, t), cut = (t.top - t.y) / t.w;
-        if (q.seen && q.top >= t.top + 1) { r.qty = q.qty; r.qtyConf = +Math.min(q.conf, 0.95).toFixed(2); r.badge = true; r.qtySeen = true; }
-        /* the badge's digits start about 12% down the tile: a smaller cut leaves all of it on show */
-        else if (!q.seen && cut <= 0.1) { r.qty = 1; r.qtyConf = 0.7; r.badge = false; r.qtySeen = true; }
-        else { r.qty = 1; r.qtyConf = 0; r.badge = false; }
-      }
-    }
-    /* The game lists units A to Z by default. When the sure tiles are in that order,
-       an unsure tile must fall between its sure neighbours: re-read it among only those names. */
-    const units = ctxs.filter(c => !c.r.gold);
+  /* The A-Z check for one section: when its sure tiles are in that order, an unsure tile must
+     fall between its sure neighbours: re-read it among only those names. null: too few to tell. */
+  async function inOrder(units) {
     const sure = units.filter(c => c.r.conf >= 0.6);
-    let inOrder = 0, pairs = 0;
-    for (let k = 1; k < sure.length; k++) { pairs++; if (before(sure[k - 1].r.name, sure[k].r.name)) inOrder++; }
-    const sorted = pairs >= 3 && inOrder >= pairs * 0.85;
+    let inOrd = 0, pairs = 0;
+    for (let k = 1; k < sure.length; k++) { pairs++; if (before(sure[k - 1].r.name, sure[k].r.name)) inOrd++; }
+    if (pairs < 3) return null;
+    const sorted = inOrd >= pairs * 0.85;
     /* the sure tiles that agree with each other on A-Z order (the longest run in order): one read
        as the wrong look-alike (Bronze for Silver) mustn't decide its neighbours */
     const anchor = new Set();
@@ -1392,6 +1406,161 @@
         c.r.byOrder = true;
       }
     }
+    return sorted;
+  }
+  /* the colour of the tile's frame (rarity), from its left and right sides, which the unit's
+     picture, the stars, the ribbon and the label don't cover: the commonest colour there */
+  function frameColour(px, W, H, t) {
+    const bins = new Map(), st = Math.max(1, Math.round(t.w / 72));
+    const add = (x, y) => {
+      x = Math.round(x); y = Math.round(y);
+      if (x < 0 || y < 0 || x >= W || y >= H || y < (t.top == null ? t.y : t.top)) return;
+      const o = (y * W + x) * 4, k = (px[o] >> 4) << 8 | (px[o + 1] >> 4) << 4 | (px[o + 2] >> 4);
+      let b = bins.get(k);
+      if (!b) { b = [0, 0, 0, 0]; bins.set(k, b); }
+      b[0] += px[o]; b[1] += px[o + 1]; b[2] += px[o + 2]; b[3]++;
+    };
+    /* the frame line: the brightest pixel across each side's outer 8% */
+    const n = Math.max(2, Math.round(t.w * 0.08));
+    const brightest = (x0, dir, y) => {
+      let best = -1, bx = x0;
+      for (let k = 0; k < n; k++) {
+        const x = Math.round(x0 + dir * k), yy = Math.round(y);
+        if (x < 0 || x >= W || yy < 0 || yy >= H) continue;
+        const o = (yy * W + x) * 4, v = Math.max(px[o], px[o + 1], px[o + 2]);
+        if (v > best && Math.min(px[o], px[o + 1], px[o + 2]) < 200) { best = v; bx = x; }   // not the white of a picture
+      }
+      return bx;
+    };
+    for (let v = t.w * 0.3; v < t.w * 0.75; v += st) { add(brightest(t.x, 1, t.y + v), t.y + v); add(brightest(t.x + t.w - 1, -1, t.y + v), t.y + v); }
+    let top = null;
+    for (const b of bins.values()) if (!top || b[3] > top[3]) top = b;
+    return top ? [top[0] / top[3], top[1] / top[3], top[2] / top[3]] : [0, 0, 0];
+  }
+  /* the dark line around a frame (how dark it is): on a faded tile it's half see-through */
+  function outline(px, W, H, t) {
+    const n = Math.max(3, Math.round(t.w * 0.06)), y0 = Math.max(t.y + t.w * 0.3, t.top == null ? t.y : t.top);
+    let sum = 0, rows = 0;
+    for (let y = Math.round(y0); y < t.y + t.w * 0.75 && y < H; y += 2) {
+      for (const [x0, dir] of [[t.x, 1], [t.x + t.w - 1, -1]]) {
+        let lo = 255;
+        for (let k = -2; k < n; k++) {
+          const x = Math.round(x0 + dir * k);
+          if (x < 0 || x >= W) continue;
+          const o = (y * W + x) * 4, v = Math.max(px[o], px[o + 1], px[o + 2]);
+          if (v < lo) lo = v;
+        }
+        sum += lo; rows++;
+      }
+    }
+    return rows >= 6 ? sum / rows : null;
+  }
+  /* a tile background's colour as hue (degrees), saturation and brightness */
+  function tone(c) {
+    const [r, g, b] = c, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0;
+    if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx];
+  }
+  const sameTone = (a, b) => {
+    const grey = t => t[1] < 0.25 || t[2] < 40;
+    if (grey(a) || grey(b)) return grey(a) === grey(b);
+    const dh = Math.abs(a[0] - b[0]);
+    return Math.min(dh, 360 - dh) <= 15;
+  };
+
+  async function scan(imageData, opts = {}) {
+    await loadRefs(opts.refs);
+    await loadFont(opts.base);
+    const { data: px, width: W, height: H } = imageData;
+    until = now() + SLICE;
+    const found = await findTiles(px, W, H, opts.grid);
+    /* a copy of the picture to draw small tiles bigger from (badges) */
+    let src = null;
+    if (found.size && found.size < 110 && typeof document !== "undefined") {
+      src = document.createElement("canvas");
+      src.width = W; src.height = H;
+      src.getContext("2d").putImageData(imageData, 0, 0);
+    }
+    if (opts.onTiles) opts.onTiles(found.tiles.map(t => ({ x: t.x, y: t.y, w: t.w, h: t.h, full: t.full })), found.size);
+    const out = [], ctxs = [];
+    const topFull = Math.min(Infinity, ...found.tiles.filter(t => t.full).map(t => t.y));
+    const fade = found.tiles.map(t => outline(px, W, H, t)), fs = fade.filter(v => v != null).sort((a, b) => a - b);
+    const fadeMid = fs.length >= 4 ? fs[fs.length >> 1] : null;
+    /* lighter than the rest of the picture, and than the rest of its row (a row blurred by
+       scrolling is lighter all along) */
+    const isFaded = k => {
+      const v = fade[k], t = found.tiles[k];
+      if (v == null || fadeMid == null || !(v > fadeMid + 18 && v > fadeMid * 1.8)) return false;
+      const row = found.tiles.map((u, j) => (Math.abs(u.y - t.y) < t.w * 0.3 && fade[j] != null ? fade[j] : null)).filter(x => x != null).sort((a, b) => a - b);
+      const base = row.length >= 3 ? row[row.length >> 1] : fadeMid;
+      return v > base * 3 && v > base + 18;
+    };
+    let i = 0;
+    for (const t of found.tiles) {
+      if (opts.onProgress) opts.onProgress(i, found.tiles.length);
+      i++;
+      const b = breathe();
+      if (b) await b;
+      const r = { x: t.x, y: t.y, w: t.w, h: t.h, full: t.full, vis: t.vis || 1, cutTop: !!t.cutTop, top: t.top == null ? t.y : t.top };
+      out.push(r);
+      if (!t.full && t.vis < 0.55) { r.skip = "cut"; continue; }
+      /* cut off at the bottom: its name label is hidden, and the picture alone is too often a
+         look-alike. The next screenshot (scrolled a little) shows it whole. */
+      if (!t.full && !t.cutTop && t.vis < 0.9 && t.y > topFull) { r.skip = "cut"; continue; }
+      /* a see-through (faded) tile: the game greys these out; its colours and label don't match
+         anything, so it isn't guessed */
+      if (isFaded(i - 1)) { r.skip = "faded"; continue; }
+      const P = iconPrep(px, W, H, t);
+      const lab = t.full || t.cutTop ? readLabel(px, W, H, t) : null;
+      const ctx = { r, P, lab, icon: iconCoarse(P), px, W, H };
+      await ensure(ctx);
+      const cands = rank(ctx);
+      if (!cands.length) { r.skip = "unknown"; continue; }
+      /* a gift tile that looks like no gift picture and whose label doesn't read as one
+         either (a gift the reader doesn't know yet, or something gold that isn't a gift): don't
+         guess the nearest one (it used to come out as Golem Gift) */
+      if (P.gold && cands[0].d > 40 && !(cands[0].text >= 0.5)) { r.skip = "unknown"; continue; }
+      /* no picture yet, and a label that doesn't read clearly: a later moment shows it */
+      if (P.blank && !(cands[0].text >= 0.5)) { r.skip = "loading"; continue; }
+      settle(r, cands);
+      if (P.blank) { r.blank = true; r.conf = Math.min(r.conf, 0.7); }
+      r.gold = P.gold;
+      r.equipped = P.equipped;
+      r.tone = tone(frameColour(px, W, H, t));
+      r.lines = lab ? lab.lines.length : 0;
+      ctxs.push(ctx);
+      if (!t.cutTop) {
+        const q = readBadgeAny(src, px, W, H, t);
+        r.qty = q.qty; r.qtyConf = +q.conf.toFixed(2); r.badge = q.seen;
+      } else {
+        /* cut off at the top (the first row of a scrolled list): the "x4" badge is often still
+           on the screen. Use it when all of it is below the cut. */
+        const q = readBadgeAny(src, px, W, H, t), cut = (t.top - t.y) / t.w;
+        if (q.seen && q.top >= t.top + 1) { r.qty = q.qty; r.qtyConf = +Math.min(q.conf, 0.95).toFixed(2); r.badge = true; r.qtySeen = true; }
+        /* the badge's digits start about 12% down the tile: a smaller cut leaves all of it on show */
+        else if (!q.seen && cut <= 0.1) { r.qty = 1; r.qtyConf = 0.7; r.badge = false; r.qtySeen = true; }
+        else { r.qty = 1; r.qtyConf = 0; r.badge = false; }
+      }
+    }
+    /* The game lists units by rarity (the tile's colour), then A to Z. Each run of tiles of one
+       colour is a section of its own. */
+    /* a big picture can reach the frame and give one tile a wrong colour: a new section starts
+       only where two tiles in a row (or the last one) have a colour unlike the section's */
+    const us = ctxs.filter(c => !c.r.gold), tn = us.map(c => c.r.tone);
+    let sec = 0, ref = tn[0];
+    for (let i = 0; i < us.length; i++) {
+      if (!sameTone(ref, tn[i]) && (i === us.length - 1 || sameTone(tn[i], tn[i + 1]))) { sec++; ref = tn[i]; }
+      us[i].r.sec = sec;
+    }
+    let sorted = true, anyOrder = false;
+    for (let k = 0; k <= sec; k++) {
+      const o = await inOrder(ctxs.filter(c => !c.r.gold && c.r.sec === k));
+      if (o == null) continue;
+      anyOrder = true;
+      if (!o) sorted = false;
+    }
+    sorted = sorted && anyOrder;
     if (opts.onProgress) opts.onProgress(found.tiles.length, found.tiles.length);
     /* the grid of this picture, for the next moments of the same video */
     let grid = null;

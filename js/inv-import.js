@@ -165,9 +165,42 @@
       /* 1. small copies along the whole video (more when the list moved too far between two) */
       const every = Math.max(0.2, dur / 240), S = [];
       const sample = async t => { await seek(t); px.drawImage(v, 0, 0, pv.width, pv.height); return { t, g: grey() }; };
-      for (let t = Math.min(0.05, dur / 2); t < dur; t += every) {
-        S.push(await sample(t));
-        tick(Math.min(1, t / dur) * 0.7, pv, t, dur);
+      /* Playing the video through (fast, muted) decodes each frame once; seeking to each moment
+         decodes from the last key frame every time, which recordings with few key frames make
+         slow. Seeking is the fallback (no frame callbacks, or playback stalls). */
+      const played = await new Promise(ok => {
+        if (!v.requestVideoFrameCallback) return ok(false);
+        let next = 0, done = false, guard = 0;
+        const stop = res => { if (done) return; done = true; clearTimeout(guard); v.removeEventListener("ended", end); v.pause(); v.playbackRate = 1; ok(res); };
+        const end = () => stop(true);
+        const arm = () => { clearTimeout(guard); guard = setTimeout(() => stop(false), 3000); };
+        const onFrame = (now, md) => {
+          if (done) return;
+          arm();
+          const t = md.mediaTime;
+          if (t >= next) {
+            px.drawImage(v, 0, 0, pv.width, pv.height);
+            S.push({ t, g: grey() });
+            next = t + every * 0.5;   // twice as often: cheap here, and fewer gaps to seek into later
+            tick(Math.min(1, t / dur) * 0.7, pv, t, dur);
+          }
+          v.requestVideoFrameCallback(onFrame);
+        };
+        v.addEventListener("ended", end);
+        seek(0).then(() => {
+          v.playbackRate = 3;
+          v.requestVideoFrameCallback(onFrame);
+          arm();
+          return v.play();
+        }).catch(() => stop(false));
+      });
+      /* the rest by seeking (all of it when playing didn't work) */
+      const from = S.length ? S[S.length - 1].t + every : Math.min(0.05, dur / 2);
+      if (!played || from < dur - every) {
+        for (let t = from; t < dur; t += every) {
+          S.push(await sample(t));
+          tick(Math.min(1, t / dur) * 0.7, pv, t, dur);
+        }
       }
       if (!S.length) throw new Error("video");
       for (let i = 1; i < S.length; i++) { S[i].mv = shiftOf(S[i - 1].g, S[i].g); S[i].mv.from = S[i - 1].t; }
@@ -204,13 +237,23 @@
         for (let i = 1; i < S.length; i++) if (!S[i].mv) { S[i].mv = shiftOf(S[i - 1].g, S[i].g); S[i].mv.from = S[i - 1].t; }
         tick(0.7 + 0.2 * (pass + 1) / 2, pv, dur, dur);
       }
+      /* a change that didn't match a scroll: a big one is a jump (a whole screen); a middling one
+         in the middle of scrolling (blur) moved about as far as its neighbours did */
+      const unmatched = i => {
+        const n = S[i].mv.n;
+        if (n >= band * sw * 0.3) return band;
+        if (n < band * sw * 0.08) return 0;
+        let near = 0;
+        for (const j of [i - 1, i + 1, i - 2, i + 2]) { const m = S[j] && S[j].mv; if (m && m.s != null) near = Math.max(near, Math.abs(m.s)); }
+        return near || GAP * 0.5;
+      };
       for (let i = 0; i < S.length; i++) {
         const a = S[i - 1], b = S[i + 1];
         S[i].m = Math.max(a ? diff(a.g, S[i].g) : 0, b ? diff(S[i].g, b.g) : 0);
         /* how far the list has moved since the start (a jump that can't be measured counts as a
            whole screen, so moments on both sides of it are read) */
         const mv = S[i].mv;
-        S[i].c = i ? S[i - 1].c + (mv.s == null ? (mv.n < band * sw * 0.3 ? 0 : band) : Math.abs(mv.s)) : 0;
+        S[i].c = i ? S[i - 1].c + (mv.s == null ? unmatched(i) : Math.abs(mv.s)) : 0;
       }
       /* 2. the moments to read: walking through the video, whenever the list would move more
          than GAP past the last chosen moment, the stillest moment before that is chosen */
@@ -292,11 +335,21 @@
       /* a vote: a read badge counts more than none, a whole tile more than a cut one */
       const votes = new Map();
       for (const o of b.obs) votes.set(o.qty, (votes.get(o.qty) || 0) + (o.badge ? 1 : 0.3) * (o.full ? 1 : 0.5) * Math.max(0.05, o.conf));
-      const qty = [...votes].sort((x, y) => y[1] - x[1] || y[0] - x[0])[0][0];
+      let qty = [...votes].sort((x, y) => y[1] - x[1] || y[0] - x[0])[0][0];
+      /* small badges lose a digit more often than they gain one (x45 read as x5): a read badge
+         with the winner's digits and more wins when it isn't far behind (and is checked below) */
+      const within = (a, b) => { const x = String(a), y = String(b); if (y.length <= x.length) return false; let i = 0; for (const ch of y) if (ch === x[i]) i++; return i === x.length; };
+      const longer = [...votes].filter(([q]) => within(qty, q) && b.obs.some(o => o.qty === q && o.badge)).sort((x, y) => y[1] - x[1])[0];
+      if (longer && longer[1] >= votes.get(qty) * 0.3) qty = longer[0];
       /* sure of the amount when a clear sighting (whole tile, badge read or clearly none) backs
          it and no clear sighting says otherwise; a video sees each tile many times, and a blurry
          look that disagrees shouldn't ask you to check */
-      const clear = b.obs.filter(o => o.full && o.conf >= QSURE && !o.small);
+      let clear = b.obs.filter(o => o.full && o.conf >= QSURE && !o.small);
+      /* small tiles (a 720p video) where no badge was found: two whole sightings that agree count */
+      if (!clear.length) {
+        const none = b.obs.filter(o => o.full && o.conf >= 0.8 && o.small);
+        if (none.length >= 2 && none.every(o => o.qty === none[0].qty)) clear = none;
+      }
       const unsure = !clear.some(o => o.qty === qty) || clear.some(o => o.qty !== qty);
       const name = k.split("\u0001")[0];
       const r = by.get(name) || { name, qty: 0, tiles: [], twice: false, unsure: false };
@@ -337,30 +390,38 @@
 
   /* Units you saved that no screenshot shows. One is surely gone when two tiles that sit next to
      each other in a screenshot, both read for sure and in A-Z order, are the names just before
-     and after it: it would have to be between them. Anything less sure is left alone. */
+     and after it: it would have to be between them. The game sorts by rarity first (each rarity
+     has its own frame colour), so the two tiles must share a colour, and the unit must have their
+     rarity. Anything less sure is left alone. */
   const key = n => String(n).toLowerCase();
-  function goneCheck(shots, gameNames, kindOf, foundGame, distrust) {
+  function goneCheck(shots, gameNames, kindOf, foundGame, distrust, rarOf, rarOfGame) {
+    rarOf = rarOf || (() => null); rarOfGame = rarOfGame || (() => null);
     return name => {
       const names = gameNames.get(name) || [];
       if (!names.length) return { sure: false, why: "unread" };
       if (kindOf(name) === "g") return { sure: false, why: "gift" };
+      const rar = rarOf(name);
+      if (!rar) return { sure: false, why: "unseen" };
       for (const s of shots) {
         if (!s.sorted) continue;
         const q = s.seq;
         const ok = t => t && t.sure && !distrust.has(t.name);
+        const same = (x, y) => x.sec === y.sec;
         for (let i = 0; i + 1 < q.length; i++) {
           const a = q[i], b = q[i + 1];
           if (!ok(a) || !ok(b) || b.gold) continue;
+          if (rarOfGame(b.name) !== rar) continue;
           const p = q[i - 1], n = q[i + 2];
           if (a.gold) {
-            /* the first unit after the gifts: every unit before it in A-Z would show here */
-            if (names.some(g => key(g) < key(b.name)) && (!ok(n) || n.gold || key(b.name) <= key(n.name))) return { sure: true, why: "start", b: b.name };
+            /* the first unit after the gifts: every unit of its rarity before it in A-Z would show here */
+            if (names.some(g => key(g) < key(b.name)) && (!ok(n) || n.gold || !same(b, n) || key(b.name) <= key(n.name))) return { sure: true, why: "start", b: b.name };
             continue;
           }
+          if (!same(a, b) || rarOfGame(a.name) !== rar) continue;
           if (!(key(a.name) < key(b.name))) continue;
           /* the neighbours must be in order too, so a misread tile can't fake a gap */
-          if (ok(p) && !p.gold && key(p.name) > key(a.name)) continue;
-          if (ok(n) && !n.gold && key(n.name) < key(b.name)) continue;
+          if (ok(p) && !p.gold && same(p, a) && key(p.name) > key(a.name)) continue;
+          if (ok(n) && !n.gold && same(n, b) && key(n.name) < key(b.name)) continue;
           if (names.some(g => key(a.name) < key(g) && key(g) < key(b.name))) return { sure: true, why: "between", a: a.name, b: b.name };
         }
       }
@@ -608,7 +669,7 @@
           small, cands: t.cands, thumb: crop(pic.c, t),
         };
         tiles.push(tile);
-        seq.push({ name: t.name, gold: !!t.gold, sure: !!t.full && t.conf >= 0.8 && !t.byOrder && !t.offOrder });
+        seq.push({ name: t.name, gold: !!t.gold, sec: t.sec, sure: !!t.full && t.conf >= 0.8 && !t.byOrder && !t.offOrder });
       }
       return { tiles, seq, sorted: !!res.sorted, small, none: !res.tiles.length, grid: res.fromGrid ? null : res.grid, whole: res.tiles.filter(t => t.full && !t.skip).length };
     }
@@ -770,7 +831,9 @@
       const kindOf = n => { const v = opts.values.find(x => x.name === n); return v && v.category === "gamepasses" ? "g" : "u"; };
       /* tiles you renamed were misread, so they can't vouch for a gap */
       const distrust = new Set(rows.filter(r => r.edited).map(r => r.found));
-      const check = goneCheck(shots, gameNames || new Map(), kindOf, have, distrust);
+      const rarOf = n => { const v = opts.values.find(x => x.name === n); return v && v.rarity ? String(v.rarity).toLowerCase() : null; };
+      const rarOfGame = g => { const v = match(g); return v ? rarOf(v.name) : null; };
+      const check = goneCheck(shots, gameNames || new Map(), kindOf, have, distrust, rarOf, rarOfGame);
       return opts.owned().filter(o => !have.has(o.name)).map(o => {
         const g = check(o.name);
         const e = goneEdits.get(o.name);
