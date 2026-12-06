@@ -335,6 +335,38 @@ NEWS_SECS = {
 }
 
 
+# GTD update posts look like the in-game Update Log: each "## Heading" + list is a coloured
+# section bar with beige rows. The colour follows what the section is about.
+UL_KINDS = [
+    (r"code", "purple", "news_codes"), (r"new units?|limited", "pink", "wish_star"), (r"boost", "orange", "lightning"),
+    (r"coming|next week|soon", "teal", "clock"), (r"fix|other|changes?$|heads up|what (?:happened|the team)|quality|balanc", "brown", "gear"),
+]
+
+
+def _ulog(html):
+    parts = re.split(r'(<h2 id="[^"]+">.*?</h2>)', html)
+    out = []
+    if parts[0].strip():
+        out.append(f'<div class="ul-intro">{parts[0]}</div>')
+    for i in range(1, len(parts), 2):
+        head, rest = parts[i], parts[i + 1] if i + 1 < len(parts) else ""
+        text = re.sub(r"<[^>]+>", "", head).lower()
+        color, icon = "blue", "tag_rocket"
+        for pat, c, ic in UL_KINDS:
+            if re.search(pat, text):
+                color, icon = c, ic
+                break
+        tail = ""
+        m = re.search(r'\n?<p class="nw-small">.*$', rest, re.S)   # the "From the official notes" line ends the log
+        if m:
+            rest, tail = rest[:m.start()], rest[m.start():]
+        if color == "purple":   # codes as purple chips
+            rest = re.sub(r"<li><code>([^<]+)</code>:?\s*(.*?)</li>", r'<li class="ul-code"><code>\1</code><span>\2</span></li>', rest)
+        head = head.replace('">', f'"><img src="img/{icon}.png" alt="">', 1)
+        out.append(f'<section class="ul-sec ul-{color}">{head}<div class="ul-rows">{rest}</div></section>{tail}')
+    return "\n".join(out)
+
+
 def _tag(p):
     t = TAG_ICONS.get(p["tag"].lower(), "news")
     return f'<span class="nw-tag"><img src="img/{t}.png" alt="">{_html.escape(p["tag"])}</span>'
@@ -1590,11 +1622,12 @@ def _news():
         toc = ('<nav class="nw-toc" aria-label="In this post"><span>In this post</span>'
                + "".join(f'<a href="{p["url"]}#{h}">{re.sub(r"<[^>]+>", "", t)}</a>' for h, t in heads) + "</nav>\n") if len(heads) >= 3 else ""
         # a # link next to each heading, to share one section
-        body_html = re.sub(r'<(h[23]) id="([^"]+)">(.*?)</\1>', lambda m: f'<{m.group(1)} id="{m.group(2)}">{m.group(3)}<a class="nw-anchor" href="{p["url"]}#{m.group(2)}" aria-label="Link to this section">#</a></{m.group(1)}>', p["html"])
+        ulog = p["sec"] == "gtd" and p["tag"].lower() in ("update", "event")
+        body_html = re.sub(r'<(h[23]) id="([^"]+)">(.*?)</\1>', lambda m: f'<{m.group(1)} id="{m.group(2)}">{m.group(3)}<a class="nw-anchor" href="{p["url"]}#{m.group(2)}" aria-label="Link to this section">#</a></{m.group(1)}>', _ulog(p["html"]) if ulog else p["html"])
         body = f"""<main class="wrap nw nw-post" id="main">
 <nav class="u-crumbs" aria-label="Breadcrumb"><a href="{spath}">{sname}</a><span aria-hidden="true">›</span><span>{e(p["title"])}</span></nav>
-<article class="panel nw-art">
-<header class="nw-head">
+<article class="panel nw-art{" ulog" if ulog else ""}">
+{'<div class="ul-top"><span>Update Log</span></div>' if ulog else ""}<header class="nw-head">
 <span class="nw-band weld g-{p["color"]}"><img src="img/{p["icon"]}.png" alt="">{_tag(p)}</span>
 <h1>{e(p["title"])}</h1>
 <p class="nw-meta"><time datetime="{p["date"].isoformat()}">{_nice_date(p["date"])}</time><span aria-hidden="true">·</span><span>{p["mins"]} min read</span><span aria-hidden="true">·</span><span>{"Bloombot team" if p["sec"] == "bloombot" else "GTD update notes"}</span>

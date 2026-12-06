@@ -7763,3 +7763,60 @@ html[data-auth=in] main.trades #loading:not([hidden]){min-height:120vh}
 [data-theme=light] .tv-sides .tv-nlf{background:rgba(200,60,40,.06)}
 [data-theme=light] .tc-imgl .tc-img{background:rgba(60,45,20,.1)}
 .of-cu.of-open{color:var(--muted);font-style:italic;font-weight:800}
+
+/* ── GTD update posts as the in-game "Update Log" (build.py _ulog) ──
+   Light = the game's cream panel; dark = the same layout, darker. */
+.nw-art.ulog{--ul-frame:#0c0e12;--ul-face:#1d1b17;--ul-row:#2a2722;--ul-row2:#24211d;--ul-ink:#ece6d6;--ul-soft:#b8ae98;--ul-line:rgba(0,0,0,.45);
+  padding:0;overflow:hidden;background:var(--ul-face);border:4px solid var(--ul-frame);border-radius:10px;box-shadow:0 0 0 3px #3a352c,0 18px 40px -20px rgba(0,0,0,.8);color:var(--ul-ink)}
+[data-theme=light] .nw-art.ulog{--ul-frame:#3a3326;--ul-face:#e4ddcc;--ul-row:#e4ddcc;--ul-row2:#d8d0bd;--ul-ink:#2b2518;--ul-soft:#5c5240;--ul-line:rgba(60,45,20,.22);box-shadow:0 0 0 4px #f3eee2,0 0 0 6px #3a3326,0 16px 34px -18px rgba(60,45,20,.5)}
+.ulog::before{display:none}
+.ul-top{position:relative;isolation:isolate;display:flex;align-items:center;padding:12px 18px;background:linear-gradient(180deg,#2f5a28,#264a20);border-bottom:3px solid var(--ul-frame)}
+[data-theme=light] .ul-top{background:linear-gradient(180deg,#3f7536,#33622c)}
+.ul-top::before,.ulog .nw-head::before,.ul-sec h2::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/studs.png) 0 0/60px 60px;opacity:.18;pointer-events:none}
+.ul-top span{color:#fff;font:900 1.35rem "Fredoka","Nunito",sans-serif;text-shadow:-1px -1px 0 #13250f,1px -1px 0 #13250f,-1px 1px 0 #13250f,1px 1px 0 #13250f,0 2px 0 #13250f}
+/* green "NEW!" box with the title */
+.ulog .nw-head{position:relative;isolation:isolate;margin:12px 12px 0;padding:14px 18px 16px;gap:8px;border:3px solid var(--ul-frame);border-radius:6px;background:linear-gradient(180deg,#3d8a2a,#2f7020);color:#fff}
+[data-theme=light] .ulog .nw-head{background:linear-gradient(180deg,#4aa236,#3c8a2a)}
+.ulog .nw-head h1{color:#fff;font-size:clamp(1.35rem,3.4vw,1.9rem);text-shadow:-1px -1px 0 #163010,1px -1px 0 #163010,-1px 1px 0 #163010,1px 1px 0 #163010,0 2px 0 #163010}
+.ulog .nw-band{background:rgba(0,0,0,.22)!important;border:0;box-shadow:none;border-radius:6px;padding:4px 10px}
+.ulog .nw-band::before,.ulog .nw-band::after{display:none}
+.ulog .nw-band>img{width:26px;height:26px}
+.ulog .nw-meta{color:#e6f5dc!important}
+.ulog .nw-meta time{color:#ffd84a;text-shadow:0 1px 0 rgba(0,0,0,.5)}
+.ulog .nw-share{background:#2f6fc4;color:#fff;border:2px solid #0c0e12;box-shadow:inset 0 0 0 2px rgba(170,210,255,.45)}
+.ulog .nw-toc{margin:12px 12px 0;background:var(--ul-row2);border:2px solid var(--ul-frame);border-radius:6px}
+.ulog .nw-toc a{color:var(--ul-ink)}
+.ulog .nw-hero-pic{display:block;width:calc(100% - 24px);margin:12px 12px 0;border:3px solid var(--ul-frame);border-radius:6px}
+.ulog .nw-body{padding:12px;display:flex;flex-direction:column;gap:12px;font-size:1rem;line-height:1.55}
+.ul-intro{padding:12px 16px;border:3px solid var(--ul-frame);border-radius:6px;background:var(--ul-row)}
+.ul-intro p{margin:0;font-size:1.02rem!important;color:var(--ul-ink)!important}
+/* sections: coloured studded bar + striped rows */
+.ul-sec{--c:#2f6fc4;border:3px solid var(--ul-frame);border-radius:6px;overflow:hidden;background:var(--ul-row)}
+.ul-sec h2{position:relative;isolation:isolate;display:flex;align-items:center;gap:8px;margin:0;padding:7px 12px;background:var(--c);border-bottom:3px solid var(--ul-frame);color:#fff;font:900 .98rem "Nunito",sans-serif;letter-spacing:.02em;text-transform:uppercase;text-shadow:-1px -1px 0 rgba(0,0,0,.75),1px -1px 0 rgba(0,0,0,.75),-1px 1px 0 rgba(0,0,0,.75),1px 1px 0 rgba(0,0,0,.75)}
+.ul-sec h2::before{opacity:.22}
+.ul-sec h2>img{width:22px;height:22px;flex:none;filter:drop-shadow(0 1px 0 rgba(0,0,0,.5))}
+.ul-sec h2 .nw-anchor{color:#fff}
+.ul-pink{--c:#c23a86}.ul-purple{--c:#6a3fc2}.ul-orange{--c:#d0801c}.ul-blue{--c:#2f6fc4}.ul-brown{--c:#4a3f33}.ul-teal{--c:#1f7d96}
+.ul-rows>ul{margin:0;padding:0;gap:0}
+.ul-rows li{padding:9px 14px 9px 34px;color:var(--ul-ink);border-bottom:1px solid var(--ul-line)}
+.ul-rows li:nth-child(even){background:var(--ul-row2)}
+.ul-rows li:last-child{border-bottom:0}
+.ul-rows li::before{left:14px;top:1.05em;background:var(--c);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.ul-rows>p{margin:0;padding:9px 14px;color:var(--ul-soft);border-top:1px solid var(--ul-line);font-size:.95rem}
+.ul-rows strong{color:var(--ul-ink)}
+.ul-rows a{color:#4aa3ff}
+[data-theme=light] .ul-rows a{color:#1f5fb0}
+/* codes: purple chips like the game */
+.ul-rows ul:has(.ul-code){display:flex;flex-direction:row;flex-wrap:wrap;gap:10px 22px;padding:12px 14px}
+.ul-rows li.ul-code{display:flex;align-items:center;gap:10px;padding:0;border:0;background:none}
+.ul-rows li.ul-code::before{display:none}
+.ul-code code{padding:6px 14px;border:2px solid var(--ul-frame);border-radius:3px;background:#6a3fc2;box-shadow:inset 0 0 0 2px rgba(210,190,255,.4);color:#fff;font:900 .95rem "Nunito",sans-serif;letter-spacing:.04em;text-shadow:0 1px 0 rgba(0,0,0,.6)}
+.ul-code span{font-weight:800}
+.ulog .nw-small{margin:2px 4px 0;color:var(--ul-soft)!important}
+.ulog .nw-end{margin:0 12px 12px;padding:12px 0 0;border-top-color:var(--ul-line)}
+.nw-art.ulog .nw-body{max-width:none}
+.nw-art.ulog .ul-sec h2{display:flex;margin:0;padding:7px 12px;font-size:.98rem;border-radius:0}
+.nw-art.ulog .ul-sec h2::after{display:none}
+.nw-art.ulog .ul-sec h2::before{content:"";position:absolute;inset:0;z-index:-1;display:block;width:auto;height:auto;margin:0;border-radius:0;background:url(img/studs.png) 0 0/60px 60px;opacity:.22}
+.ul-rows li:has(>.nw-ico:first-child){padding-left:48px}
+.ul-rows li>.nw-ico:first-child{left:12px;top:50%;width:26px;height:26px;transform:translateY(-50%)}

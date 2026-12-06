@@ -54,7 +54,14 @@ Classic Mode reward units, special effects for units and enemies, profile skins 
 
 Redeem them in the **Codes** menu in Garden Tower Defense. Codes stop working after a while.
 
-Next week: **Festive Frenzy**. Coming soon: a Survival Mode overhaul, attack combinations, a Trade Chat overhaul, speed running leaderboards, clan units and Clan Wars.
+## Coming soon
+
+- **Next week:** Festive Frenzy, the countdown is on!
+- Survival Mode overhaul
+- Attack combinations
+- Trade Chat overhaul
+- Speed running leaderboards
+- Clan units and Clan Wars
 
 Values often move after an update. Check the [value list](values.html) before you trade.
 
