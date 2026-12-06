@@ -7708,3 +7708,8 @@ html[data-auth=in] main.trades #loading:not([hidden]){min-height:120vh}
 .bbcap-go:focus-visible,.bbcap-x:focus-visible{outline:2px solid #9ec0ff;outline-offset:2px}
 [data-theme=light] .bbcap-box{background:#fff;color:#141b26;border-color:#e4e8f0}
 [data-theme=light] .bbcap-box p{color:#475467}
+
+/* Trade ad words as block emojis (BB.adWords): LF, add, offers, 3x… */
+.adws{display:inline-flex;align-items:center;gap:1px;vertical-align:middle;white-space:nowrap}
+.adw{height:1.9em;width:auto;margin:-.35em 0;image-rendering:auto;vertical-align:middle}
+.had-t .adw{height:1.6em}

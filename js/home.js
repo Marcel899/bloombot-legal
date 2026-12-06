@@ -26,7 +26,7 @@
     const top = el("div", "had-top");
     top.append(el("strong", null, BB.plain(a.discord_name || "") || "Trader"), el("span", null, BB.ago(a.created_at)));
     const t = el("p", "had-t");
-    BB.mdInline(t, String(a.content || "").replace(/\n+/g, " "));
+    BB.mdInline(t, String(a.content || "").replace(/\n+/g, " "), BB.adWords);
     b.append(top, t);
     r.append(av, b);
     return r;

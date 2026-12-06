@@ -15,11 +15,13 @@
     unitRe = names.length ? new RegExp("\\b(" + names.join("|") + ")\\b", "gi") : null;
   }
   /* Plain text pieces of an ad: unit names get their picture. */
+  /* Words between the units (LF, add, offers, 3x…) become the bot's block emojis. */
   function chips(parent, text) {
-    if (!unitRe) { parent.append(text); return; }
+    const words = s => BB.adWords(parent, s);
+    if (!unitRe) { words(text); return; }
     let last = 0;
     text.replace(unitRe, (m, _g, i) => {
-      if (i > last) parent.append(text.slice(last, i));
+      if (i > last) words(text.slice(last, i));
       const it = unitMap.get(m.toLowerCase());
       const chip = el("span", "uchip");
       chip.title = it.value > 0 ? `${it.name} · ${BB.fmt(it.value)}` : it.name;
@@ -28,7 +30,7 @@
       last = i + m.length;
       return m;
     });
-    if (last < text.length) parent.append(text.slice(last));
+    if (last < text.length) words(text.slice(last));
   }
   const adText = text => BB.md(text, { cls: "tc-text", onText: chips });
   const left = t => {
@@ -44,7 +46,9 @@
   const rcol = it => RCOL[String((it && it.rarity) || "").toLowerCase().replace(/\W/g, "")] || "#5b6b8a";
   /* Words that aren't units but still say something: "+ big add", "for offers", "overpay". */
   const TAGS = [
-    [/\bbig\s*add\b/i, "big_add", "Big add", "add"], [/\b(?:small|tiny|lil)\s*add\b/i, "tiny_add", "Small add", "add"], [/\badds?\b/i, "add", "Add", "add"],
+    [/\b(?:big|huge|large|good)\s*adds?\b(?!\s+(?:me|my|him|her|them|us|on|in)\b)/i, "big_add", "Big add", "add"],
+    [/\b(?:small|tiny|smol|lil|little)\s*adds?\b(?!\s+(?:me|my|him|her|them|us|on|in)\b)/i, "tiny_add", "Small add", "add"],
+    [/(?:^|[+,&(]|\band|\badn|\bw\/|\bwith|\bfor|\bplus|\bmedium|\bmed)\s*(?:an?\s+)?adds?\b(?!\s+(?:me|my|him|her|them|us|on|in)\b)/i, "add", "Add", "add"],
     [/\b(?:offers?|o\/c|ofs)\b/i, "offer", "Offers"], [/\bany(?:thing)?\b/i, "any", "Any"], [/\b(?:overpay|op)\b/i, "win", "Overpay"],
   ];
   function tagsOf(text) {
@@ -81,6 +85,15 @@
       out.push(t);
     }
     return out;
+  }
+  /* "LF ..." ads: the LF block emoji where the "has" side would be. */
+  function lfTile(big) {
+    const t = el("span", "ut word lf" + (big ? " big" : ""));
+    t.title = "Looking for";
+    const i = el("img"); i.src = "img/lf.png"; i.alt = "LF"; i.width = i.height = 48;
+    t.append(i);
+    if (big) t.append(el("span", "ut-n", "Looking for"));
+    return t;
   }
   /* Roblox-verified traders get the shield. Looked up once per trader. */
   const verified = new Map();
@@ -139,7 +152,7 @@
     const body = el("div", "tr-units");
     const give = s ? tiles(s.have, s.haveText) : [], get = s ? tiles(s.want, s.wantText) : [];
     if (give.length || get.length) {
-      if (!give.length && s && s.lf) { const l = el("span", "ut lf", "LF"); l.title = "Looking for"; give.push(l); }
+      if (!give.length && s && s.lf) give.push(lfTile());
       const sw = el("span", "ut swap");
       sw.setAttribute("aria-label", "for");
       const si = el("img"); si.src = "img/swap.png"; si.alt = ""; si.width = si.height = 28;

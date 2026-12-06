@@ -212,7 +212,7 @@
     const foot = el("div", "upop-adf");
     foot.append(el("span", "upop-ago", BB.ago(a.created_at)));
     if (own) foot.append(delBtn("trade_ad", a.id, "Delete this trade ad", a.discord_id));
-    c.append(BB.md(a.content, { cls: "tc-text" }), foot);
+    c.append(BB.md(a.content, { cls: "tc-text", onText: BB.adWords }), foot);
     return c;
   }
   function stratCard(s, own, did) {

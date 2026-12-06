@@ -165,6 +165,60 @@
     }
     return root;
   };
+  /* Trade ad words as the bot's block emojis (bot/ad_text.py): LF / NLF, "looking for",
+     add / big add / tiny add, offers, any, bulk and amounts ("3x", "x2", "2+").
+     Use as an onText handler: BB.md(text, { onText: BB.adWords }). `next` gets the plain text left over. */
+  const ADD_SIZE = { tiny: "tiny_add", small: "tiny_add", smol: "tiny_add", lil: "tiny_add", little: "tiny_add", big: "big_add", huge: "big_add", large: "big_add", good: "big_add", medium: "add", med: "add" };
+  const NOT_ADD = "(?!\\s+(?:me|my|him|her|them|us|on|in)\\b)";
+  const AD_WORDS = new RegExp([
+    "\\b(nlf|lf)\\b:?",
+    "\\b((?:not\\s+)?looking\\s+for)\\b",
+    "\\b(?:an?\\s+)?(" + Object.keys(ADD_SIZE).join("|") + ")\\s+adds?\\b" + NOT_ADD,
+    "(?<=(?:^|[+,&(]|\\band|\\badn|\\bw\\/|\\bwith|\\bfor|\\bplus)\\s*(?:an?\\s+)?)(adds?)\\b" + NOT_ADD,
+    "\\b(any\\s+(?:good\\s+)?offers?)\\b",
+    "(?<!\\b(?:i|we|to|you|u|will|can|ill|i'll|could|would)\\s+)\\b(offers?|o\\/c)(?![\\w/])",
+    "\\b(any)\\b(?!\\s*[a-z])",
+    "\\b(bulk)\\b(?=\\s*[a-z<])",
+    "(?<![\\w.,$])(\\d{1,2})(\\+|\\s?[x×])(?![a-z\\d])",
+    "(?<![a-z\\d])[x×]\\s?(\\d{1,2})\\b",
+  ].join("|"), "gi");
+  const ADW = { lf: "LF", nlf: "NLF", add: "Add", big_add: "Big add", tiny_add: "Small add", offer: "Offers", any: "Any", bulk: "Bulk" };
+  const wordImg = (key, label) => {
+    const i = BB.el("img", "adw");
+    i.src = /^(?:num|qty)_/.test(key) ? "img/q/" + key + ".webp" : "img/" + key + ".png";
+    i.alt = label; i.title = label; i.loading = "lazy"; i.draggable = false;
+    return i;
+  };
+  const amountImgs = (n, sign) => {
+    const d = String(n), out = [...d.slice(0, -1)].map(c => wordImg("num_" + c, c));
+    out.push(wordImg("qty_" + d.slice(-1) + (sign === "+" ? "_plus" : "x"), d + (sign === "+" ? "+" : "x")));
+    return out;
+  };
+  BB.adWords = (parent, text, next) => {
+    const plain = s => s && (next ? next(parent, s) : parent.append(s));
+    const re = new RegExp(AD_WORDS.source, "gi");
+    let last = 0, m;
+    while ((m = re.exec(text))) {
+      const add = [];
+      if (m[1]) add.push(wordImg(m[1].toLowerCase(), m[1].toUpperCase() === "NLF" ? "Not looking for" : "Looking for"));
+      else if (m[2]) { const nl = /^not/i.test(m[2]); add.push(wordImg(nl ? "nlf" : "lf", ADW[nl ? "nlf" : "lf"]), " " + m[2]); }
+      else if (m[3]) add.push(wordImg(ADD_SIZE[m[3].toLowerCase()], ADW[ADD_SIZE[m[3].toLowerCase()]]));
+      else if (m[4]) add.push(wordImg("add", ADW.add));
+      else if (m[5]) add.push(wordImg("any", ADW.any), wordImg("offer", ADW.offer));
+      else if (m[6]) add.push(wordImg("offer", ADW.offer));
+      else if (m[7]) add.push(wordImg("any", ADW.any));
+      else if (m[8]) add.push(wordImg("bulk", ADW.bulk));
+      else if (m[9]) add.push(...amountImgs(+m[9], m[10].trim()));
+      else if (m[11]) add.push(...amountImgs(+m[11], "x"));
+      if (!add.length) continue;
+      plain(text.slice(last, m.index));
+      const w = BB.el("span", "adws");
+      w.append(...add);
+      parent.append(w);
+      last = re.lastIndex;
+    }
+    plain(text.slice(last));
+  };
   /* The same text with the formatting taken out, for titles, previews and search. */
   BB.plain = text => String(text || "")
     .replace(/<a?:(\w+):\d+>/g, "").replace(/<(@[!&]?|#)\d+>/g, "")
