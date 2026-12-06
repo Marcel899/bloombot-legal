@@ -1192,7 +1192,8 @@ def _advent():
 <li>A unit nobody finds on its day stays hidden for the next days.</li>
 <li>Every door you open is one ticket for the Infectia. It's drawn after door 24 closes (25 December, 00:00 UTC), with the same rules.</li>
 <li>Open 12 doors for the Advent profile banner, all 24 for the Golden Advent banner.</li>
-<li>Winners get a DM from Bloombot and are traded the unit in Roblox by the Bloombot team. Alt accounts or cheating lose the prize.</li>
+<li>Winners get a DM (and an email, if your account has one) from Bloombot with an 8-digit claim code. Join the <a href="https://discord.gg/bloombot-support-1510747115872325684" target="_blank" rel="noopener">Bloombot server</a>, open a ticket and show the DM. Claims can take up to 72 hours; no ticket within 7 days voids the prize. Type <code>!claim</code> in the server to check your codes.</li>
+<li>Alt accounts or cheating lose the prize.</li>
 </ul></details>
 <section class="xm-board" aria-label="Advent calendar">
 <i class="xm-holly l" aria-hidden="true"></i><i class="xm-holly r" aria-hidden="true"></i>

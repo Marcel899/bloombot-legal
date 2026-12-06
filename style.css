@@ -5055,3 +5055,8 @@ body:has(.pedit.dirty:not([hidden])) .toasts{bottom:96px}
 @media (max-width:600px){.xm-rew{grid-template-columns:1fr;gap:12px}.xm-drops{grid-row:auto}.xm-rc{padding:14px}.xm-d{grid-template-columns:28px 1fr;padding:6px}.xm-di{width:28px;height:28px}.xm-dn{font-size:.82rem}}
 @media (prefers-reduced-motion:reduce){.xm-cell.can-open .xm-door,.xm-d.now,.xm-cell.opening .xm-door,.xm-cell.pop .xm-in,.xm-wpic{animation:none}}
 @media (max-width:400px){.xm-dl{grid-template-columns:1fr}.xm-d{padding:5px 8px}}
+.xm-wsteps{margin:0 0 12px;padding-left:22px;text-align:left;color:rgba(255,255,255,.9);line-height:1.45}
+.xm-wsteps li{margin:4px 0}
+.xm-win .xm-wnote{font-size:.88rem;margin:0 0 14px}
+.xm-win .brick+.brick{margin-top:8px}
+.xm-rules a{color:var(--link,#7aa7ff);font-weight:800}

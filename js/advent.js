@@ -297,9 +297,16 @@
     d.setAttribute("aria-labelledby", "xmwin-h");
     const pic = el("div", "xm-wpic"); pic.append(img(unit));
     const h = el("h2", null, "You found a " + unit + "!"); h.id = "xmwin-h";
-    const b = el("button", "brick green", "Yay!"); b.type = "button";
+    const b = el("button", "brick dark", "Close"); b.type = "button";
     b.onclick = () => d.close();
-    d.append(pic, h, el("p", null, "Bloombot will DM you on Discord. Someone from the Bloombot team trades it to your verified Roblox account, so keep your DMs open."), b);
+    const join = el("a", "brick green", "Join the Bloombot server");
+    join.href = "https://discord.gg/bloombot-support-1510747115872325684";
+    join.target = "_blank"; join.rel = "noopener";
+    const steps = el("ol", "xm-wsteps");
+    ["Check your Discord DMs from Bloombot for your 8-digit claim code.",
+     "Join the Bloombot server and open a ticket.",
+     "Show the DM as proof and wait for the team's instructions."].forEach(t => steps.append(el("li", null, t)));
+    d.append(pic, h, steps, el("p", "xm-wnote", "Claims can take up to 72 hours. Open your ticket within 7 days, or the prize is voided."), join, b);
     d.addEventListener("close", () => d.remove());
     document.body.append(d);
     d.showModal();
