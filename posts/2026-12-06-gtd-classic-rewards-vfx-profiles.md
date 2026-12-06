@@ -24,7 +24,7 @@ Redeem them in the **Codes** menu in Garden Tower Defense. Codes stop working af
 ## Active boosts
 
 - :tickets: **x2 Golden Tickets** active for 48 hours!
-- :luck: **x2 Seeds + x2 Luck** active for 4 hours!
+- :clover: **x2 Seeds + x2 Luck** active for 4 hours!
 - :seeds: **x2 Seeds** tomorrow for 6 hours!
 
 ## New features
