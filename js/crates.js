@@ -7,15 +7,16 @@
 
   /* ── crates (from the in-game shop) ────────────────────────────── */
   let CUR = {
+    candycanes: { name: "Candy Canes", icon: "img/cur/candycanes.webp" },
     candy: { name: "Candy", icon: "img/cur/candy-2.webp" },
     seeds: { name: "Seeds", icon: "img/cur/seeds.webp" },
     custom: { name: "currency", icon: "img/crate.png" },
   };
   // [name, stars, drop %, pity] ; pity = [count, progress] shared by the rarity
   let CRATES = [
-    { id: "skull", name: "Skull Summon", kind: "limited", tag: "Limited", cur: "candy", price: 666, pack: [13, 6666], units: [
-      ["Lanternwood", 1, 45], ["Cyclopsia", 2, 35], ["Draculaflora", 3, 15.8], ["Vitalily", 4, 2.64],
-      ["Skeleton Dragon", 4, 1.2], ["Coffinroot", 5, 0.26], ["Stringshade", 5, 0.095], ["Grim Gardener", 5, 0.005]] },
+    { id: "santa", name: "Santa Summon", kind: "limited", tag: "Limited", cur: "candycanes", price: 500, pack: [10, 4500], units: [
+      ["Hollycopter Bush", 0, 45], ["Everglow Fern", 1, 35], ["Permaflora", 2, 15.8], ["Jinglesprout", 3, 2.7],
+      ["Cryothorn", 4, 1.2], ["Snowball", 5, 0.23], ["Iced Shatterbud", 5, 0.065], ["Frostfang Root", 5, 0.005]] },
     { id: "mushroom", name: "Mushroom Summon", cur: "seeds", price: 300, pack: [10, 2700], units: [
       ["Pine Tree", 0, 45], ["Groundbreaker", 1, 35], ["Gooseberries", 2, 14], ["Fragpetal", 3, 4.75],
       ["Rosemire", 4, 1], ["Rangeleaf", 5, 0.24], ["Fungal Barrage", 5, 0.01]] },
@@ -31,7 +32,7 @@
   const MILESTONES = [0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99];
   const CAP = 2e7; // most crates the pity maths walks through
 
-  const S = { crate: "skull", unit: 7, luck: 1 };
+  const S = { crate: "santa", unit: 7, luck: 1 };
   let values = new Map();
 
   /* ── formatting ───────────────────────────────────────────────── */

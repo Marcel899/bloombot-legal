@@ -28,7 +28,7 @@ PAGE_KW = {
     "calculator.html": "GTD trade calculator, Garden Tower Defense trade calculator, win or loss, WFL, fair trade",
     "levels.html": "Bloombot levels, GTD Discord bot XP, rank perks, XP tasks, Garden Tower Defense trading rank",
     "farm.html": "GTD seeds per hour, Garden Tower Defense fertilizer per hour, farm calculator, best farming, seeds calculator, fertilizer calculator, grind time",
-    "crates.html": "GTD crate calculator, Garden Tower Defense summon calculator, drop chance, summon odds, pity, luck, how many summons, Skull Summon, Classic Summon",
+    "crates.html": "GTD crate calculator, Garden Tower Defense summon calculator, drop chance, summon odds, pity, luck, how many summons, Santa Summon, Classic Summon",
     "trades.html": "GTD trade ads, Garden Tower Defense trading server, trade ads, LF NLF",
     "strategies.html": "GTD strategies, Garden Tower Defense strategy, best units, meta units, loadouts, map guides",
     "features.html": "Discord trading bot, Roblox trading bot, slash commands, wishlist, trade check",
@@ -859,7 +859,7 @@ crates_body = hero("crate", "Crate calculator", "Your real chance to pull a unit
 <h2 class="weld g-orange kh"><img src="img/num_1.png" alt="1">Pick a crate, then the unit you want</h2>
 <div class="kcrates" id="kcrates"></div>
 <section class="smw" id="sw" aria-label="Summon window">
-<div class="sw-top"><h3 class="sw-title" id="swtitle">Skull Summon</h3><span class="sw-sub" id="swsub" hidden></span></div>
+<div class="sw-top"><h3 class="sw-title" id="swtitle">Santa Summon</h3><span class="sw-sub" id="swsub" hidden></span></div>
 <button class="sw-x" id="swx" type="button" aria-label="Reset pretend pulls" title="Reset pretend pulls">X</button>
 <div class="sw-grid" id="kunits"></div>
 <div class="sw-buy"><kbd class="sw-key">E</kbd><button class="sw-btn" id="buy1" type="button"><span id="buy1n">Buy 1 -</span><img src="img/candy.png" alt=""><span id="buy1p">666</span></button><button class="sw-btn" id="buyn" type="button"><span id="buynn">Buy 13 -</span><img src="img/candy.png" alt=""><span id="buynp">6666</span></button><kbd class="sw-key">T</kbd></div>
