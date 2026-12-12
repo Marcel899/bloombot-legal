@@ -30,14 +30,19 @@
   const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   async function load() {
     if (vals) return vals;
-    vals = (await BB.loadValues()).filter(v => v.name && v.category !== "gamepasses");
-    vals.forEach(v => {
+    const [list, extras] = await Promise.all([BB.loadValues(), BB.extraUnits()]);
+    if (vals) return vals;
+    const got = list.filter(v => v.name && v.category !== "gamepasses");
+    got.forEach(v => {
       byName.set(v.name.toLowerCase(), v);
       const id = (String(v.icon_url || "").match(/emojis\/(\d{15,22})/) || [])[1];
       if (id) byIcon.set(id, v);
     });
+    /* Units not on the value list yet still show in ads (not offered: they have no value). */
+    for (const x of extras) if (!byName.has(x.name.toLowerCase())) byName.set(x.name.toLowerCase(), x);
     const names = [...byName.keys()].sort((a, b) => b.length - a.length).map(esc);
     nameRe = new RegExp("(?<![a-z0-9])(?:(bulk)\\s+)?(?:(\\d{1,3})\\s*x\\s*)?(" + names.join("|") + ")s?(?:\\s*x\\s*(\\d{1,3}))?(?![a-z0-9])", "gi");
+    vals = got;
     return vals;
   }
   /* The units mentioned in a piece of text (unit emojis or names), with amounts. */
@@ -45,7 +50,8 @@
     const got = new Map();
     const add = (it, q, b) => { const r = got.get(it.name) || { item: it, qty: 0 }; r.qty = Math.min(999, r.qty + Math.max(1, parseInt(q) || 1)); if (b) r.bulk = true; got.set(it.name, r); };
     const rest = String(text || "").replace(/(?:(bulk)\s+)?(?:(\d{1,3})\s*x\s*)?<a?:(\w{2,32}):(\d{15,22})>(?:\s*x\s*(\d{1,3}))?/gi, (m, b, q1, nm, id, q2) => {
-      const it = byIcon.get(id) || byName.get(nm.replace(/_/g, " ").toLowerCase());
+      /* Hand-added bot icons are named like "local_frostfang_root_v2". */
+      const it = byIcon.get(id) || byName.get(nm.replace(/^local_/i, "").replace(/_v\d+$/i, "").replace(/_/g, " ").toLowerCase());
       if (it) add(it, q1 || q2, b);
       return " ";
     });

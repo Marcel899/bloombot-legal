@@ -624,11 +624,43 @@
     try { localStorage.setItem(UKEY, JSON.stringify({ t: Date.now(), d })); } catch (e) { /* full or blocked */ }
     return d;
   }
+  /* New units the value list doesn't have yet, with our own pictures in img/units:
+     every crate unit in data/crates.json plus its "extras" (exclusives, units still
+     waiting for their crate). Value 0, so they never count in a trade's total. */
+  let xLoading = null;
+  BB.extraUnits = () => {
+    if (!xLoading) xLoading = fetch("/data/crates.json").then(r => (r.ok ? r.json() : {})).then(d => {
+      const out = new Map();
+      const add = (name, img) => {
+        name = String(name || "").trim();
+        const k = ukey(name);
+        if (!k || out.has(k) || !/^img\/units\/[a-z0-9_]+\.webp$/.test(img || "")) return;
+        out.set(k, { name, icon_url: location.origin + "/" + img, category: "unit", value: 0, est: 0, extra: true });
+      };
+      for (const c of (d && d.crates) || []) for (const u of c.units || []) add(u[0], u[4]);
+      for (const u of (d && d.extras) || []) add(u[0], u[1]);
+      return [...out.values()];
+    }).catch(() => { xLoading = null; return []; });
+    return xLoading.then(list => list.map(x => ({ ...x })));
+  };
+  /* A value list with the extra units it is missing added, and our pictures for listed units that have none. */
+  BB.withExtras = (vals, extras) => {
+    const have = new Map(vals.filter(v => v.name).map(v => [ukey(v.name), v]));
+    const out = vals.slice();
+    for (const x of extras || []) {
+      const it = have.get(ukey(x.name));
+      if (!it) out.push(x);
+      else if (!BB.safeUrl(it.icon_url) && !BB.safeUrl(it.image_url)) it.image_url = x.icon_url;
+    }
+    return out;
+  };
   BB.loadUnits = async () => {
-    const [vals, cdn] = await Promise.all([
+    const [vals0, cdn, extras] = await Promise.all([
       BB.loadValues().catch(() => []),
       cdnUnits().catch(() => []),
+      BB.extraUnits(),
     ]);
+    const vals = BB.withExtras(vals0, extras);
     const out = new Map();
     for (const it of vals) if (it.name && it.category !== "gamepass") out.set(ukey(it.name), it);
     for (const [name, id] of cdn) {
