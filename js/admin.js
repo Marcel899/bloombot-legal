@@ -323,7 +323,7 @@
   // ---------- navigation ----------
   const NAV = [
     ["Dashboard", [["overview", "Overview", "gem"], ["analytics", "Analytics", "chart_up"], ["users", "Users", "task_user"]]],
-    ["Bot", [["ads", "Trade ads", "swap"], ["commands", "Commands", "lightning"], ["moderation", "Moderation", "shield"], ["servers", "Servers", "discord_stud_white"], ["values", "Values & demand", "dollar"], ["giveaways", "Giveaways", "gift"], ["advent", "Advent prizes", "gift"]]],
+    ["Bot", [["ads", "Trade ads", "swap"], ["commands", "Commands", "lightning"], ["moderation", "Moderation", "shield"], ["collections", "Collection abuse", "collection"], ["servers", "Servers", "discord_stud_white"], ["values", "Values & demand", "dollar"], ["giveaways", "Giveaways", "gift"], ["advent", "Advent prizes", "gift"]]],
     ["Site & system", [["website", "Website", "task_about"], ["logs", "Activity log", "task_addbot"], ["system", "System health", "lightning"], ["security", "Security", "shield"], ["dms", "Message reports", "report"], ["reports", "Reports", "calculator"]]],
     ["Open on the website", [["x-values", "Value list", "dollar", "values.html"], ["x-trades", "Trade ads", "swap", "trades.html"], ["x-strat", "Strategies", "bullseye", "strategies.html"], ["x-dash", "Server dashboard", "gear", "dashboard.html"]]],
   ];
@@ -912,6 +912,112 @@
         }));
       },
     });
+  };
+  // COLLECTION ABUSE (sql/collection-abuse.sql): collections Bloombot flagged for a staff check
+  R.collections = async (v) => {
+    v.innerHTML = `<div class="phead"><div><h1>Collection abuse</h1><p>Website collections that look made up: absurd amounts, value that appeared overnight, scripted edits, reports. New cases also go to the Bloombot server's mod log. Verify the real ones, hide or wipe the rest.</p></div><div class="acts"><button class="btn g-dark" type="button" id="cascan"><img src="img/clock.png" alt="">Scan now</button></div></div><div id="cak"></div><div class="mt" id="catabs"></div><div class="filters"><label class="srch"><span class="sr">Search or check a Discord ID</span>${SRCH}<input class="inp" id="caq" placeholder="Name, reason or Discord ID"></label><button class="btn g-blue sm" type="button" id="cachk">Check this ID</button></div><div id="cat">${skel(6)}</div>`;
+    const TAB = { flagged: "To check", hidden: "Hidden", wiped: "Wiped", cleared: "Verified" };
+    const PILL = { flagged: ["To check", "yellow"], cleared: ["Verified", "green"], hidden: ["Hidden", "red"], wiped: ["Wiped", "red"], none: ["Not flagged", "gray"] };
+    let tab = S.caTab || "flagged", q = "", data;
+    const load = async () => {
+      try { data = await rpc("admin_col_flags", { p_status: tab }); } catch (e) {
+        empty($("#cat"), "Couldn't load collection cases", /function|schema/i.test(e.message) ? "Run sql/collection-abuse.sql in Supabase." : e.message);
+        return false;
+      }
+      return location.hash === "#collections";
+    };
+    const pic = (c) => /^https:\/\/(cdn|media)\.discordapp\.(com|net)\//.test(c.avatar || "") ? c.avatar : "";
+    const reasonsHtml = (c, n) => `<div class="rep-tags">${(c.reasons || []).slice(0, n || 9).map((r) => `<span class="pill ${r.strong ? "red" : "yellow"}" data-r></span>`).join("")}</div>`;
+    const fillReasons = (host, c, n) => $$("[data-r]", host).forEach((s, i) => { s.textContent = (c.reasons || [])[i].text; });
+    const pill = (s) => { const p = PILL[s] || PILL.none; return `<span class="pill ${p[1]}">${p[0]}</span>`; };
+    const act = async (c, action) => {
+      const name = c.name || c.id;
+      let opt = { reason: "" };
+      if (action === "wipe") {
+        opt = await confirmBox({ title: "Wipe " + name + "'s collection?", text: "Deletes all " + full(c.kinds || 0) + (c.kinds === 1 ? " unit" : " units") + " (worth " + compact(c.worth || 0) + ") and hides the collection. A copy is kept, so you can undo it here. Saved in the activity log.", ok: "Wipe collection", danger: true, typed: "WIPE", reason: "need" });
+      } else if (action === "hide") {
+        opt = await confirmBox({ title: "Hide " + name + "'s collection?", text: "Off the leaderboard, no rank XP and no collection role until you show it again. Their units stay.", ok: "Hide", danger: true, reason: "opt" });
+      } else if (action === "restore") {
+        opt = await confirmBox({ title: "Undo the wipe for " + name + "?", text: "Puts the saved units back and shows the collection again.", ok: "Undo wipe" });
+      }
+      if (!opt) return;
+      try {
+        const r = await rpc("admin_col_action", { p_user: c.id, p_action: action, p_reason: opt.reason || null, p_confirm: action === "wipe" ? "WIPE" : null });
+        toast({ clear: "Marked verified", hide: "Collection hidden", unhide: "Shown again", wipe: "Wiped " + full((r && r.units) || 0) + " units", restore: "Wipe undone", reopen: "Back in the list" }[action], action === "wipe" ? "ban_hammer" : "shield");
+        closeModal();
+        if (await load()) draw();
+      } catch (e) { toast("Couldn't do it: " + e.message, "warning"); }
+    };
+    const buttons = (c) => {
+      const b = [];
+      if (c.status === "flagged" || c.status === "hidden" || c.status === "none") b.push(["clear", "Verified", ""]);
+      if (!c.hidden && c.status !== "wiped") b.push(["hide", "Hide", "danger"]);
+      if (c.hidden && c.status !== "wiped") b.push(["unhide", "Show again", ""]);
+      if (c.status === "cleared") b.push(["reopen", "Check again", ""]);
+      if (c.kinds > 0) b.push(["wipe", "Wipe", "danger"]);
+      if (c.wipe && !c.wipe.restored) b.push(["restore", "Undo wipe", ""]);
+      return b;
+    };
+    const detail = (c) => {
+      const m = openModal(`<h3></h3><div class="who">${avatar({ avatar: pic(c) })}<div><b data-n></b><small>${esc(c.id)} · ${c.roblox ? "Roblox <span data-rb></span>" + (c.verified ? " (verified)" : " (not verified)") : "no Roblox account"}</small></div></div>
+        <p class="mt">${pill(c.status)} Worth <b>${compact(c.worth || 0)}</b> · ${full(c.kinds || 0)} units · ${c.public ? "public" : "private"}${c.hidden ? " · hidden" : ""}${c.changes_24h ? " · " + full(c.changes_24h) + " edits in 24h" : ""}${c.reports ? " · " + full(c.reports) + " reports" : ""}</p>
+        ${reasonsHtml(c)}
+        ${(c.top || []).length ? `<div class="tw mt"><table class="t"><thead><tr><th>Unit</th><th class="n">Amount</th><th class="n">Worth</th></tr></thead><tbody>${c.top.map(() => '<tr><td data-it></td><td class="n" data-q></td><td class="n" data-w></td></tr>').join("")}</tbody></table></div>` : ""}
+        ${c.handled_by ? `<p class="muted mt"><small>Last handled by ${esc(nameOf(c.handled_by))} ${c.handled_at ? ago(toDate(c.handled_at)) : ""}<span data-hn></span></small></p>` : ""}
+        ${c.wipe ? `<p class="muted"><small>Wiped ${ago(toDate(c.wipe.at))} by ${esc(nameOf(c.wipe.by))}: ${full(c.wipe.units)} units, worth ${compact(c.wipe.worth || 0)}${c.wipe.restored ? " (undone)" : ""}</small></p>` : ""}
+        <div class="mf">${buttons(c).map(([a, l, d]) => `<button class="btn ${d ? "g-red" : "g-dark"}" data-a="${a}" type="button">${l}</button>`).join("")}<button class="btn g-dark" data-no type="button">Close</button></div>`);
+      m.querySelector("h3").textContent = "Collection check";
+      m.querySelector("[data-n]").textContent = c.name || c.id;
+      if (m.querySelector("[data-rb]")) m.querySelector("[data-rb]").textContent = c.roblox;
+      if (m.querySelector("[data-hn]") && c.handled_note) m.querySelector("[data-hn]").textContent = ": " + c.handled_note;
+      fillReasons(m, c);
+      $$("tbody tr", m).forEach((tr, i) => { const t = c.top[i]; tr.querySelector("[data-it]").textContent = t.item; tr.querySelector("[data-q]").textContent = full(t.qty); tr.querySelector("[data-w]").textContent = compact(t.worth || 0); });
+      m._close = closeModal;
+      m.querySelector("[data-no]").addEventListener("click", closeModal);
+      $$("[data-a]", m).forEach((b) => b.addEventListener("click", () => act(c, b.dataset.a)));
+    };
+    const draw = () => {
+      S.caTab = tab;
+      const rows = data.rows || [], k = data.counts || {};
+      setCount("collections", tab === "flagged" ? rows.length : (k.flagged || 0) - (k.quiet || 0), true);
+      renderKpis($("#cak"), [
+        kpi("To check", "warning", full(tab === "flagged" ? rows.length : Math.max(0, (k.flagged || 0) - (k.quiet || 0))), null, null, null, null, data.scanned_at ? "scanned " + ago(toDate(data.scanned_at)) : "no scan yet"),
+        kpi("Verified", "verified_stud", full(k.cleared || 0), null, null, null, null, "checked, real"),
+        kpi("Hidden", "block", full(k.hidden || 0), null, null, null, null, "off the leaderboard"),
+        kpi("Wiped", "ban_hammer", full(k.wiped || 0), null, null, null, null, "can be undone"),
+      ]);
+      const has = (c) => !q || [c.id, c.name, c.roblox, ...(c.reasons || []).map((r) => r.text)].some((x) => String(x || "").toLowerCase().includes(q));
+      table($("#cat"), {
+        rows: () => rows.filter(has), sort: "score", dir: -1, per: 15,
+        empty: tab === "flagged" ? "Nothing to check. Bloombot scans every 30 minutes." : "Nothing here.",
+        onRow: detail,
+        cols: [
+          { key: "name", label: "User", render: (c) => userCell({ id: c.id, name: c.name || c.id, avatar: pic(c) }) },
+          { key: "worth", label: "Worth", n: true, render: (c) => compact(c.worth || 0) },
+          { key: "kinds", label: "Units", n: true, hide: true, render: (c) => full(c.kinds || 0) },
+          { key: "score", label: "Score", n: true },
+          { key: "reasons", label: "Why", cls: "msg", nosort: true, render: (c) => reasonsHtml(c, 3) },
+          { key: "x", label: "", nosort: true, render: (c) => `<div class="acts">${tab === "flagged" ? "" : pill(c.status)}${buttons(c).filter(([a]) => a !== "wipe" && a !== "restore").slice(0, 2).map(([a, l, d]) => `<button class="mini-btn ${d}" data-a="${a}" data-id="${esc(c.id)}" type="button">${l}</button>`).join("")}</div>` },
+        ],
+        after: (host, sl) => {
+          $$("tbody tr[data-i]", host).forEach((tr) => fillReasons(tr, sl[+tr.dataset.i], 3));
+          $$("[data-a]", host).forEach((b) => b.addEventListener("click", () => act(rows.find((r) => r.id === b.dataset.id), b.dataset.a)));
+        },
+      });
+    };
+    $("#cascan").addEventListener("click", async () => {
+      try { const r = await rpc("admin_col_action", { p_user: null, p_action: "scan" }); toast("Scanned: " + full(r.new || 0) + " new, " + full(r.open || 0) + " open", "shield"); if (await load()) draw(); } catch (e) { toast("Scan failed: " + e.message, "warning"); }
+    });
+    const check = async () => {
+      const id = $("#caq").value.trim();
+      if (!isId(id)) { toast("Type a Discord ID to check", "warning"); return; }
+      try { const c = await rpc("admin_col_case", { p_user: id }); if (!c.kinds && c.status === "none" && !c.wipe) toast("They have no collection", "warning"); else detail(c); } catch (e) { toast("Couldn't check: " + e.message, "warning"); }
+    };
+    $("#cachk").addEventListener("click", check);
+    $("#caq").addEventListener("keydown", (e) => { if (e.key === "Enter" && isId(e.target.value.trim())) check(); });
+    $("#caq").addEventListener("input", (e) => { q = e.target.value.trim().toLowerCase(); if (data) draw(); });
+    tabs($("#catabs"), Object.entries(TAB), tab, async (x) => { tab = x; $("#cat").innerHTML = skel(6); if (await load()) draw(); });
+    if (await load()) draw();
   };
   R.dms = async (v) => {
     v.innerHTML = `<div class="phead"><div><h1>Message reports</h1><p>Website messages people reported. A reported picture stays saved as evidence.</p></div><div class="acts"><button class="btn g-dark" type="button" id="dmref"><img src="img/clock.png" alt="">Refresh</button></div></div><div id="dmk"></div><div class="mt" id="dmtabs"></div><div class="filters"><label class="srch"><span class="sr">Search message reports</span>${SRCH}<input class="inp" id="dmq" placeholder="Text, user or reason"></label></div><div id="dmt">${skel(6)}</div>`;
