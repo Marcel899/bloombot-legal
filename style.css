@@ -7936,3 +7936,4 @@ html[data-auth=in] main.trades #loading:not([hidden]){min-height:120vh}
 .xm-win .xm-wnote{margin:0 0 12px}
 [data-theme=light] .claim-steps li{background:rgba(20,32,52,.06)}
 [data-theme=light] .gww .gww-h3{color:#b8860b}
+.lb-rep.done{opacity:.6}

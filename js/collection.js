@@ -809,12 +809,14 @@
       const name = BB.plain(r.name || "") || "Trader";
       const t = el("div", "lb-rt");
       const a = el("a", null, name); a.href = "collection.html?id=" + encodeURIComponent(r.id);
-      t.append(a, el("small", null, r.n + (r.n === 1 ? " report" : " reports") + (r.hidden ? " · off the board" : "")));
+      const st = r.status && r.status !== "open" ? (r.status === "actioned" ? " · handled" : " · dismissed") : "";
+      t.append(a, el("small", null, r.n + (r.n === 1 ? " report" : " reports") + st + (r.hidden ? " · off the board" : "")));
+      if (st) li.classList.add("done");
       for (const n of (r.notes || [])) t.append(el("q", null, BB.plain(n)));
       const acts = el("div", "lb-ra");
       const mk = (label, cls, fn) => { const b = el("button", "brick sm " + cls, label); b.type = "button"; b.onclick = fn; acts.append(b); };
       mk("Moderate", "purple", () => moderate(r.id, name, r.hidden));
-      mk("Dismiss", "dark", () => modAct(r.id, "dismiss"));
+      if (!st) mk("Dismiss", "dark", () => modAct(r.id, "dismiss"));
       li.append(t, acts);
       return li;
     }));

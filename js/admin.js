@@ -916,11 +916,15 @@
   // COLLECTION ABUSE (sql/collection-abuse.sql): collections Bloombot flagged for a staff check
   R.collections = async (v) => {
     v.innerHTML = `<div class="phead"><div><h1>Collection abuse</h1><p>Website collections that look made up: absurd amounts, value that appeared overnight, scripted edits, reports. New cases also go to the Bloombot server's mod log. Verify the real ones, hide or wipe the rest.</p></div><div class="acts"><button class="btn g-dark" type="button" id="cascan"><img src="img/clock.png" alt="">Scan now</button></div></div><div id="cak"></div><div class="mt" id="catabs"></div><div class="filters"><label class="srch"><span class="sr">Search or check a Discord ID</span>${SRCH}<input class="inp" id="caq" placeholder="Name, reason or Discord ID"></label><button class="btn g-blue sm" type="button" id="cachk">Check this ID</button></div><div id="cat">${skel(6)}</div>`;
-    const TAB = { flagged: "To check", hidden: "Hidden", wiped: "Wiped", cleared: "Verified" };
+    const TAB = { flagged: "To check", hidden: "Hidden", wiped: "Wiped", cleared: "Verified", reports: "Reports", caps: "Supply limits" };
     const PILL = { flagged: ["To check", "yellow"], cleared: ["Verified", "green"], hidden: ["Hidden", "red"], wiped: ["Wiped", "red"], none: ["Not flagged", "gray"] };
     let tab = S.caTab || "flagged", q = "", data;
     const load = async () => {
-      try { data = await rpc("admin_col_flags", { p_status: tab }); } catch (e) {
+      try {
+        if (tab === "reports") data = { rows: [], reps: await rpc("admin_col_reports") };
+        else if (tab === "caps") data = { rows: [], caps: await rpc("admin_col_caps") };
+        else data = await rpc("admin_col_flags", { p_status: tab });
+      } catch (e) {
         empty($("#cat"), "Couldn't load collection cases", /function|schema/i.test(e.message) ? "Run sql/collection-abuse.sql in Supabase." : e.message);
         return false;
       }
@@ -976,8 +980,59 @@
       m.querySelector("[data-no]").addEventListener("click", closeModal);
       $$("[data-a]", m).forEach((b) => b.addEventListener("click", () => act(c, b.dataset.a)));
     };
+    const drawReports = () => {
+      const reps = (data.reps || []).filter((r) => !q || [r.target, r.target_name, r.reporter_name, r.note].some((x) => String(x || "").toLowerCase().includes(q)));
+      table($("#cat"), {
+        rows: () => reps, sort: "created_at", dir: -1, per: 20, empty: "No collection reports yet.",
+        onRow: async (r) => { try { detail(await rpc("admin_col_case", { p_user: r.target })); } catch (e) { toast("Couldn't open: " + e.message, "warning"); } },
+        cols: [
+          { key: "created_at", label: "When", sort: (r) => toDate(r.created_at), render: (r) => ago(toDate(r.created_at)) },
+          { key: "target_name", label: "Reported", render: (r) => userCell({ id: r.target, name: r.target_name || r.target }) },
+          { key: "note", label: "Note", cls: "msg", nosort: true, render: () => '<span class="rep-txt"></span>' },
+          { key: "reporter_name", label: "By", hide: true, render: (r) => esc(r.reporter_name || r.reporter) },
+          { key: "status", label: "Status", render: (r) => `<span class="pill ${r.status === "open" ? "yellow" : r.status === "actioned" ? "red" : "gray"}">${r.status === "open" ? "Open" : r.status === "actioned" ? "Acted on" : "Dismissed"}</span>` },
+        ],
+        after: (host, sl) => $$(".rep-txt", host).forEach((x) => { x.textContent = sl[+x.closest("tr").dataset.i].note || ""; }),
+      });
+    };
+    const drawCaps = () => {
+      const own = new Map((data.caps.caps || []).map((c) => [c.item, c]));
+      const units = (data.caps.units || []).map((u) => ({ ...u, max: own.has(u.item) ? own.get(u.item).max : null, note: own.has(u.item) ? own.get(u.item).note : "" }))
+        .filter((u) => !q || u.item.toLowerCase().includes(q));
+      table($("#cat"), {
+        rows: () => units, sort: "max", dir: -1, per: 25, empty: "No units match.",
+        cols: [
+          { key: "item", label: "Unit", render: (u) => `<b>${esc(u.item)}</b>${u.note ? `<small class="muted"> ${esc(u.note)}</small>` : ""}` },
+          { key: "rarity", label: "Rarity", hide: true, render: (u) => esc(u.rarity || "") },
+          { key: "max", label: "Max per person", n: true, sort: (u) => (u.max == null ? -1 : u.max), render: (u) => (u.max == null ? `<span class="muted">${full(u.default)} (default)</span>` : `<b>${full(u.max)}</b>`) },
+          { key: "x", label: "", nosort: true, render: (u) => `<div class="acts"><button class="mini-btn" data-cap="${esc(u.item)}" type="button">Set</button>${u.max == null ? "" : `<button class="mini-btn" data-uncap="${esc(u.item)}" type="button">Use default</button>`}</div>` },
+        ],
+        after: (h) => {
+          $$("[data-cap]", h).forEach((b) => b.addEventListener("click", async () => {
+            const u = units.find((x) => x.item === b.dataset.cap);
+            const n = await new Promise((res) => {
+              const m = openModal('<h3></h3><div class="field"><label for="mcap">Most one person can really own</label><input class="inp" id="mcap" type="number" min="1" max="9999"></div><p class="muted"><small></small></p><div class="mf"><button class="btn g-dark" data-no type="button">Cancel</button><button class="btn g-green" data-yes type="button">Save</button></div>');
+              m.querySelector("h3").textContent = u.item;
+              m.querySelector("small").textContent = "Default for this unit: " + u.default + ". More than this flags the collection.";
+              m.querySelector("#mcap").value = u.max || u.default;
+              const done = (v) => { closeModal(); res(v); };
+              m.querySelector("[data-yes]").addEventListener("click", () => done(parseInt(m.querySelector("#mcap").value, 10)));
+              m.querySelector("[data-no]").addEventListener("click", () => done(null));
+              m._close = () => done(null);
+            });
+            if (!(n > 0)) return;
+            try { await rpc("admin_col_set_cap", { p_item: u.item, p_max: n, p_note: null }); toast(u.item + ": max " + n, "shield"); if (await load()) draw(); } catch (e) { toast("Couldn't save: " + e.message, "warning"); }
+          }));
+          $$("[data-uncap]", h).forEach((b) => b.addEventListener("click", async () => {
+            try { await rpc("admin_col_set_cap", { p_item: b.dataset.uncap, p_max: 0, p_note: null }); toast("Back to the default", "shield"); if (await load()) draw(); } catch (e) { toast("Couldn't save: " + e.message, "warning"); }
+          }));
+        },
+      });
+    };
     const draw = () => {
       S.caTab = tab;
+      if (tab === "reports") return drawReports();
+      if (tab === "caps") return drawCaps();
       const rows = data.rows || [], k = data.counts || {};
       setCount("collections", tab === "flagged" ? rows.length : (k.flagged || 0) - (k.quiet || 0), true);
       renderKpis($("#cak"), [
